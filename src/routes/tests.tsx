@@ -16,7 +16,7 @@ import { sortForYardages } from "@/lib/clubOrder";
 import { loadCombineAttempts, syncCombineAttempts, type CombineAttempt } from "@/lib/combine";
 import { canStartCombine } from "@/lib/combineShare";
 import {
-  TESTS, SET_SIZE, LADDER_BALLS_PER_RUNG, LADDER_RUNGS, RESULT_LABELS,
+  TESTS, SET_SIZE, LADDER_RUNGS, RESULT_LABELS, ballsFor, ballsPerRung, isFullLength,
   testDef, passMark, defaultWindow, windowLabel, targetFor, ladderRungs,
   classifyMonitorShot, summarize, missPattern, missTip, attemptKey,
   loadActiveRun, saveActiveRun, clearActiveRun,
@@ -69,7 +69,7 @@ function TestsInner({ isPro }: { isPro: boolean }) {
     const run: ActiveRun = { config, shots: [] };
     saveActiveRun(run);
     markTestActive(testDef(config.testId).name);
-    track("test_started", { test: config.testId, monitor: config.monitor, club_type: config.clubType, window: config.window });
+    track("test_started", { test: config.testId, monitor: config.monitor, club_type: config.clubType, window: config.window, balls: ballsFor(config) });
     setScreen({ kind: "run", run });
     try { window.scrollTo({ top: 0 }); } catch {}
   };
@@ -92,7 +92,7 @@ function TestsInner({ isPro }: { isPro: boolean }) {
       test: attempt.testId,
       hits: attempt.hits,
       total: attempt.total,
-      passed: attempt.hits >= passMark(def),
+      passed: attempt.hits >= passMark(def, attempt.total),
       monitor: attempt.monitor,
       club_type: attempt.clubType,
     });
@@ -213,6 +213,7 @@ function CombineCard({ attempts, isPro }: { attempts: CombineAttempt[]; isPro: b
 // "7 Iron · 150 yds · within 10" for the Run again button
 function describeConfig(c: TestConfig): string {
   const parts: string[] = [];
+  if (ballsFor(c) !== testDef(c.testId).balls) parts.push(`${ballsFor(c)} balls`);
   if (c.testId === "ladder") {
     const r = ladderRungs(c);
     parts.push(`${r[0]} to ${r[r.length - 1]} yds`, `within ${c.window}`);
@@ -234,6 +235,7 @@ function configOf(a: TestAttempt): TestConfig {
     ...(a.step !== undefined ? { step: a.step } : {}),
     window: a.window,
     monitor: a.monitor,
+    balls: a.total,
   };
 }
 
@@ -241,7 +243,10 @@ function TestCard({ def, attempts, onPick, onRunAgain }: {
   def: TestDef; attempts: TestAttempt[]; onPick: () => void; onRunAgain: (c: TestConfig) => void;
 }) {
   const last = attempts[attempts.length - 1];
-  const best = attempts.reduce<TestAttempt | null>((b, a) => (!b || a.hits / a.total > b.hits / b.total ? a : b), null);
+  // Best at the same length as the last test, so 10/10 never beats 27/30
+  const best = last
+    ? attempts.filter((a) => a.total === last.total).reduce((b, a) => (a.hits > b.hits ? a : b), last)
+    : null;
   return (
     <div className="overflow-hidden rounded-[22px] border border-border bg-card">
       <button type="button" onClick={onPick} className="w-full p-4 text-left transition active:bg-muted/60">
@@ -257,8 +262,8 @@ function TestCard({ def, attempts, onPick, onRunAgain }: {
           <ChevronRight className="mt-3 h-5 w-5 shrink-0 text-muted-foreground" />
         </div>
         <div className="mt-3 flex flex-wrap items-center gap-2">
-          <Chip>{def.balls} balls</Chip>
-          <Chip>Pass {passMark(def)}/{def.balls}</Chip>
+          <Chip>{def.lengths.join(" / ")} balls</Chip>
+          <Chip>Pass {Math.round(def.passPct * 100)}%</Chip>
           {last && (
             <span className="ml-auto text-[13px] font-semibold tabular-nums text-muted-foreground">
               Last <span className="text-foreground">{last.hits}/{last.total}</span>
@@ -351,6 +356,7 @@ function SetupView({ testId, onBack, onStart }: { testId: TestId; onBack: () => 
   const [target, setTarget] = useState<number | null>(null);
   const [step, setStep] = useState(10);
   const [win, setWin] = useState<number | null>(null);
+  const [balls, setBalls] = useState(def.balls);
   const [monitor, setMonitor] = useState<boolean>(() => {
     try { return localStorage.getItem(MONITOR_KEY) === "true"; } catch { return false; }
   });
@@ -376,6 +382,7 @@ function SetupView({ testId, onBack, onStart }: { testId: TestId; onBack: () => 
     ...(testId === "ladder" ? { step } : {}),
     window: effectiveWindow,
     monitor,
+    balls,
   };
 
   return (
@@ -415,7 +422,7 @@ function SetupView({ testId, onBack, onStart }: { testId: TestId; onBack: () => 
             <Section label="Step between rungs">
               <Stepper value={step} unit="yds" step={5} min={5} max={20} onChange={setStep} />
               <p className="mt-2 text-[13px] text-muted-foreground tabular-nums">
-                Rungs: {ladderRungs({ target: effectiveTarget, step }).join(", ")} yds. {LADDER_BALLS_PER_RUNG} balls each.
+                Rungs: {ladderRungs({ target: effectiveTarget, step }).join(", ")} yds. {ballsPerRung({ testId, balls })} balls each.
               </p>
             </Section>
           </>
@@ -437,6 +444,19 @@ function SetupView({ testId, onBack, onStart }: { testId: TestId; onBack: () => 
           </p>
         </Section>
 
+        <Section label="Length">
+          <div className="grid gap-2" style={{ gridTemplateColumns: `repeat(${def.lengths.length}, minmax(0, 1fr))` }}>
+            {def.lengths.map((n) => (
+              <PillBtn key={n} active={balls === n} onClick={() => setBalls(n)} block>{n} balls</PillBtn>
+            ))}
+          </div>
+          <p className="mt-2 text-[13px] text-muted-foreground">
+            {balls === def.balls
+              ? "Full length. The truest read on your consistency."
+              : `A quick check. Each ball is ${Math.round(100 / balls)}% of your score, so ${def.balls} balls gives a truer number.`}
+          </p>
+        </Section>
+
         <Section label="Where are you hitting?">
           <div className="grid grid-cols-2 gap-2">
             <PillBtn active={!monitor} onClick={() => chooseMonitor(false)} block>At the range</PillBtn>
@@ -451,7 +471,7 @@ function SetupView({ testId, onBack, onStart }: { testId: TestId; onBack: () => 
 
         <div className="mt-6 rounded-2xl border border-border bg-muted/40 px-4 py-3">
           <p className="text-[14px] font-semibold">
-            Pass: {passMark(def)} of {def.balls} {testId === "fairway" ? `in a ${effectiveWindow} yd fairway` : `within ${effectiveWindow} yds`}.
+            Pass: {passMark(def, balls)} of {balls} {testId === "fairway" ? `in a ${effectiveWindow} yd fairway` : `within ${effectiveWindow} yds`}.
           </p>
           <p className="mt-0.5 text-[13px] text-muted-foreground">No mulligans. Every ball counts.</p>
         </div>
@@ -491,13 +511,14 @@ function RunView({ initial, onFinish, onQuit }: { initial: ActiveRun; onFinish: 
   }, []);
 
   const idx = shots.length;
-  const total = def.balls;
+  const total = ballsFor(config);
+  const perRung = ballsPerRung(config);
   const target = targetFor(config, idx);
   const hits = shots.filter((s) => s.result === "in").length;
   const setStart = Math.floor(Math.min(idx, total - 1) / SET_SIZE) * SET_SIZE;
   const currentSet = shots.slice(setStart, setStart + SET_SIZE);
   const setLen = Math.min(SET_SIZE, total - setStart);
-  const rung = config.testId === "ladder" ? Math.floor(idx / LADDER_BALLS_PER_RUNG) : 0;
+  const rung = config.testId === "ladder" ? Math.floor(idx / perRung) : 0;
 
   const record = (shot: TestShot) => {
     const next = [...shots, shot];
@@ -512,7 +533,7 @@ function RunView({ initial, onFinish, onQuit }: { initial: ActiveRun; onFinish: 
     if (next.length % SET_SIZE === 0) {
       const setHits = next.slice(-SET_SIZE).filter((s) => s.result === "in").length;
       text = `Set ${next.length / SET_SIZE} done: ${setHits} of ${SET_SIZE}`;
-    } else if (config.testId === "ladder" && next.length % LADDER_BALLS_PER_RUNG === 0) {
+    } else if (config.testId === "ladder" && next.length % perRung === 0) {
       text = `Next rung: ${targetFor(config, next.length)} yds`;
     }
     if (flashTimer.current) clearTimeout(flashTimer.current);
@@ -780,13 +801,14 @@ function ResultsView({ attempt, attempts, isPro, onAgain, onDone }: {
 }) {
   const def = testDef(attempt.testId);
   const s = summarize(attempt.shots, attempt.testId);
-  const mark = passMark(def);
+  const mark = passMark(def, attempt.total);
   const passed = attempt.hits >= mark;
-  const same = attempts.filter((a) => attemptKey(a) === attemptKey(attempt) && a.id !== attempt.id);
-  const prevBest = same.reduce((b, a) => Math.max(b, a.hits / a.total), -1);
-  const isPb = same.length > 0 && attempt.hits / attempt.total > prevBest;
+  // Best and "vs last time" only compare tests of the same length
+  const same = attempts.filter((a) => attemptKey(a) === attemptKey(attempt) && a.total === attempt.total && a.id !== attempt.id);
+  const prevBest = same.reduce((b, a) => Math.max(b, a.hits), -1);
+  const isPb = same.length > 0 && attempt.hits > prevBest;
   const prev = same[same.length - 1];
-  const diff = prev ? attempt.hits - Math.round((prev.hits / prev.total) * attempt.total) : null;
+  const diff = prev ? attempt.hits - prev.hits : null;
   const pattern = missPattern(s.misses);
   const tip = missTip(s.misses);
   const [showPro, setShowPro] = useState(false);
@@ -890,7 +912,7 @@ function LadderBreakdown({ attempt }: { attempt: TestAttempt }) {
       <p className="text-[13px] font-bold uppercase tracking-[0.2em] text-muted-foreground mb-3">Rung by rung</p>
       <div className="space-y-2">
         {rungs.map((y, i) => {
-          const shots = attempt.shots.slice(i * LADDER_BALLS_PER_RUNG, (i + 1) * LADDER_BALLS_PER_RUNG);
+          const shots = attempt.shots.slice(i * ballsPerRung(attempt), (i + 1) * ballsPerRung(attempt));
           const h = shots.filter((s) => s.result === "in").length;
           return (
             <div key={y} className="flex items-center gap-3">
@@ -1064,7 +1086,9 @@ function ProgressSection({ attempts, combine, isPro }: { attempts: TestAttempt[]
   const pcts = list.map((a) => Math.round((a.hits / a.total) * 100));
   const recent = pcts.slice(-5);
   const avgRecent = Math.round(recent.reduce((a, b) => a + b, 0) / recent.length);
-  const best = Math.max(...pcts);
+  // A short test's 10/10 shouldn't set the best: use full-length tests when there are any
+  const full = list.filter(isFullLength);
+  const best = Math.max(...(full.length ? full : list).map((a) => Math.round((a.hits / a.total) * 100)));
   const early = pcts.slice(0, Math.min(5, Math.floor(pcts.length / 2)));
   const change = early.length > 0 && pcts.length >= 4
     ? avgRecent - Math.round(early.reduce((a, b) => a + b, 0) / early.length)
@@ -1096,7 +1120,8 @@ function ProgressSection({ attempts, combine, isPro }: { attempts: TestAttempt[]
           <p className="text-[15px] font-bold">{first.testId === "ladder" ? def.name : `${def.name} · ${first.club}`}</p>
           <p className="text-[12px] font-semibold text-muted-foreground">% in</p>
         </div>
-        <TrendChart points={pcts.slice(-12)} pass={Math.round(def.passPct * 100)} />
+        <TrendChart points={pcts.slice(-12)} short={list.slice(-12).map((a) => !isFullLength(a))} pass={Math.round(def.passPct * 100)} />
+        {list.some((a) => !isFullLength(a)) && <p className="mt-1 text-[12px] text-muted-foreground">Hollow dots are shorter tests, a rougher read.</p>}
         {windows.size > 1 && <p className="mt-1 text-[12px] text-muted-foreground">Includes tests at different windows ({[...windows].sort((a, b) => a - b).join(", ")} yds).</p>}
         <div className="mt-3 grid grid-cols-3 gap-2">
           <MiniStat label="Tests" value={String(list.length)} />
@@ -1136,11 +1161,11 @@ function ProgressSection({ attempts, combine, isPro }: { attempts: TestAttempt[]
             <div className="min-w-0 flex-1">
               <p className="text-[14px] font-semibold">
                 {new Date(a.completedAt).toLocaleDateString(undefined, { month: "short", day: "numeric" })}
-                <span className="ml-2 text-[12px] font-medium text-muted-foreground">{windowLabel(a.testId, a.window)}{a.monitor ? " · monitor" : ""}</span>
+                <span className="ml-2 text-[12px] font-medium text-muted-foreground">{windowLabel(a.testId, a.window)}{!isFullLength(a) ? ` · ${a.total} balls` : ""}{a.monitor ? " · monitor" : ""}</span>
               </p>
             </div>
             <span className="font-stats text-[22px] leading-none tabular-nums">{a.hits}/{a.total}</span>
-            {a.hits >= passMark(def) && <Check className="h-4 w-4 text-ok" />}
+            {a.hits >= passMark(def, a.total) && <Check className="h-4 w-4 text-ok" />}
           </div>
         ))}
       </div>
@@ -1184,7 +1209,7 @@ function MiniStat({ label, value }: { label: string; value: string }) {
 }
 
 // Small line chart, one point per test, oldest on the left
-function TrendChart({ points, pass, invert = false }: { points: number[]; pass?: number; invert?: boolean }) {
+function TrendChart({ points, pass, invert = false, short }: { points: number[]; pass?: number; invert?: boolean; short?: boolean[] }) {
   const W = 320, H = 110, P = 10;
   if (points.length < 2) {
     return <p className="mt-3 text-[13px] text-muted-foreground">Take this test again to start your trend line.</p>;
@@ -1204,7 +1229,9 @@ function TrendChart({ points, pass, invert = false }: { points: number[]; pass?:
       )}
       <path d={d} fill="none" stroke="currentColor" className="text-primary" strokeWidth={2.5} strokeLinejoin="round" strokeLinecap="round" />
       {points.map((v, i) => (
-        <circle key={i} cx={x(i)} cy={y(v)} r={i === points.length - 1 ? 4.5 : 3} className="fill-primary" />
+        short?.[i]
+          ? <circle key={i} cx={x(i)} cy={y(v)} r={3} className="fill-background stroke-primary" strokeWidth={1.5} />
+          : <circle key={i} cx={x(i)} cy={y(v)} r={i === points.length - 1 ? 4.5 : 3} className="fill-primary" />
       ))}
     </svg>
   );
