@@ -24,6 +24,14 @@ Pro is checked with `isPro` from `src/context/AuthContext.tsx` (reads `profiles.
 - Promo codes: entered on Stripe's hosted checkout (`allow_promotion_codes: true` in `api/create-checkout-session.ts`). No in-app code field.
 - Only `profiles.is_pro` is stored from Stripe; the customer is found by email. Deleting an account (`api/delete-account.ts`) cancels every live Stripe subscription for that email first, and keeps the account if Stripe fails.
 
+## Consistency tests (2026-11-28)
+
+- `/tests` (Home "Test" card): Stock Club Test (30 balls, one club, pass 21), Distance Ladder (5 wedge rungs x 4 balls, pass 12), Fairway Finder (20 tee shots, pass 12). Engine and storage in `src/lib/tests.ts`, screen in `src/routes/tests.tsx`.
+- Range mode: one tap per ball (In, Left, Right, Short, Long). Monitor mode: carry and offline per ball, classified by `classifyMonitorShot`, plus carry spread, bias and offline spread.
+- Free: take any test, results screen, last and best on each card, share. Pro: progress section (trend, carry spread trend, all-time miss pattern, history). Raised by paying user Hari (dispersion and distance consistency).
+- Results save to `test_attempts` (`supabase-migration-test-attempts.sql`, with grants) plus a per-account localStorage copy; an unfinished test resumes from localStorage `range-rat:active-test`. Events: `test_started`, `test_completed`, `test_shared`.
+- Next: progressive targets, shareable weekly challenge, scored blocks in custom sessions, results feeding Built for you.
+
 ## Range practice (redesigned 2026-11-08)
 
 - Engine: `src/lib/practicePlan.ts`. A fixed list of block templates (club slot, balls, one-line cue, Tip detail) resolved against the user's bag. No stats are tracked in a session; finishing saves only balls hit and blocks done to `sessions` (Home's weekly ball count reads it).
@@ -53,7 +61,7 @@ Pro is checked with `isPro` from `src/context/AuthContext.tsx` (reads `profiles.
 
 - Table `public.app_events` (`supabase-migration-app-events.sql`, run with its grant): insert own rows only, no select policy, so query it in the SQL Editor. `user_id` is set null when an account is deleted.
 - Helpers in `src/lib/trackEvent.ts`: `track` (fire and forget), `trackSettled` (one event after autosave edits settle), `trackBeforeLeaving` (waits up to 0.8s before a full page navigation), `useTrackOnce` (once on mount). Logged-out users are skipped. Properties never hold names, emails or typed text.
-- Events: `tab_viewed` (`__root.tsx`), `game_started` / `game_completed` (every game and the Combine), `session_started` / `session_completed` / `first_session_completed` (`practice.tsx`), `bag_saved`, `yardages_saved`, `paywall_viewed` (`ProModal`; ProGate pages send a feature name, other locked cards send the path), `upgrade_clicked`.
+- Events: `tab_viewed` (`__root.tsx`), `game_started` / `game_completed` (every game and the Combine), `session_started` / `session_completed` / `first_session_completed` (`practice.tsx`), `test_started` / `test_completed` / `test_shared` (`tests.tsx`), `bag_saved`, `yardages_saved`, `paywall_viewed` (`ProModal`; ProGate pages send a feature name, other locked cards send the path), `upgrade_clicked`.
 - The privacy policy (`src/routes/privacy.tsx`, effective 2026-11-18) describes this tracking, Sentry, and account deletion. Update it when data handling changes.
 
 ## Planned: miss direction tracking (not built yet)

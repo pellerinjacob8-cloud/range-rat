@@ -1,6 +1,6 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useState, useEffect, useCallback } from "react";
-import { Check, ChevronRight, Flag, Ruler, Flame, RotateCcw, Shuffle, Target, Trophy, X, Zap, AlertCircle } from "lucide-react";
+import { Check, ChevronRight, Crosshair, Flag, Ruler, Flame, RotateCcw, Shuffle, Target, Trophy, X, Zap, AlertCircle } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { loadProfileName } from "@/lib/profile";
 import { loadActiveMarker, clearActiveSession } from "@/lib/active-session";
@@ -9,6 +9,7 @@ import { ProModal } from "@/components/ProModal";
 import { fetchPlayableBag, fetchSessions, fetchYardages } from "@/lib/db";
 import { fetchTrainingAids } from "@/lib/trainingAids";
 import { loadCombineAttempts } from "@/lib/combine";
+import { loadTestAttempts, testDef } from "@/lib/tests";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -80,6 +81,7 @@ function Home() {
   // This device's copy only; the Combine lobby checks the database before a retake
   const [freeCombineLeft] = useState(() => loadCombineAttempts().length === 0);
   const [proReason, setProReason] = useState<string | null>(null);
+  const [lastTest] = useState(() => { const all = loadTestAttempts(); return all[all.length - 1] ?? null; });
   const [stats, setStats] = useState({ sessions: 0, balls: 0, streak: 0 });
   const [hasHistory, setHasHistory] = useState(false);
   const [statsStatus, setStatsStatus] = useState<"loading" | "ready" | "error">("loading");
@@ -248,6 +250,30 @@ function Home() {
         <NavCard to="/round-warmup" title="Round Warm Up" subtitle="A timed pre-round checklist." Icon={Flame} />
         <NavCard to="/practice" title="Practice" subtitle="A simple range session built from your bag." Icon={Target} />
       </div>
+
+      {/* Test section: consistency tests get their own spot */}
+      <p className="mt-6 text-xs font-bold uppercase tracking-[0.2em] text-muted-foreground">
+        Test
+      </p>
+      <Link
+        to="/tests"
+        className="mt-3 block rounded-[22px] bg-primary p-4 shadow-[0_12px_30px_-14px_rgba(13,45,90,0.5)] transition active:scale-[0.99]"
+      >
+        <div className="flex items-center gap-3.5">
+          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-white/10 border border-white/[0.18]">
+            <Crosshair className="h-5 w-5 text-white" />
+          </div>
+          <div className="flex-1 min-w-0">
+            <h2 className="font-display text-[24px] leading-none text-white">Consistency Tests</h2>
+            <p className="mt-1 text-[14px] text-white/70 leading-snug">
+              {lastTest
+                ? `Last: ${lastTest.hits}/${lastTest.total} on the ${testDef(lastTest.testId).name}. Beat it.`
+                : "Score your dispersion and distance control. Same test every time."}
+            </p>
+          </div>
+          <ChevronRight className="h-5 w-5 text-white/70 shrink-0" />
+        </div>
+      </Link>
 
       {/* Games section */}
       <p className="mt-6 text-xs font-bold uppercase tracking-[0.2em] text-muted-foreground">

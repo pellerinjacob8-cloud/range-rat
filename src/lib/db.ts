@@ -6,6 +6,7 @@ import { supabase } from "./supabase";
 import type { GenerateInput, SessionDrill } from "./drills";
 import type { PracticeArea } from "./areas";
 import type { CombineAttempt } from "./combine";
+import type { TestAttempt } from "./tests";
 
 async function getLocalUser() {
   const { data: { session } } = await supabase.auth.getSession();
@@ -519,6 +520,61 @@ export async function insertCombineAttempts(attempts: CombineAttempt[]): Promise
       shots: a.shots,
       category_scores: a.categoryScores,
       overall_score: a.overallScore,
+    }))
+  );
+  if (error) throw new Error(error.message);
+}
+
+// ─── Consistency tests ────────────────────────────────────────────────────────
+
+// Throws if the query fails (e.g. the test_attempts migration hasn't run),
+// so callers can keep using the local copy.
+export async function fetchTestAttempts(): Promise<TestAttempt[]> {
+  const user = await getLocalUser();
+  if (!user) return [];
+
+  const { data, error } = await supabase
+    .from("test_attempts")
+    .select("*")
+    .eq("user_id", user.id)
+    .order("completed_at", { ascending: true });
+  if (error) throw new Error(error.message);
+
+  return (data ?? []).map((r) => ({
+    id: r.id,
+    completedAt: r.completed_at,
+    testId: r.test_id,
+    club: r.club,
+    clubType: r.club_type,
+    target: r.target_yards ?? null,
+    step: r.step_yards ?? undefined,
+    window: r.window_yards,
+    monitor: !!r.monitor,
+    shots: r.shots,
+    hits: r.hits,
+    total: r.total,
+  }));
+}
+
+export async function insertTestAttempts(attempts: TestAttempt[]): Promise<void> {
+  const user = await getLocalUser();
+  if (!user || attempts.length === 0) return;
+
+  const { error } = await supabase.from("test_attempts").upsert(
+    attempts.map((a) => ({
+      id: a.id,
+      user_id: user.id,
+      completed_at: a.completedAt,
+      test_id: a.testId,
+      club: a.club,
+      club_type: a.clubType,
+      target_yards: a.target,
+      step_yards: a.step ?? null,
+      window_yards: a.window,
+      monitor: a.monitor,
+      shots: a.shots,
+      hits: a.hits,
+      total: a.total,
     }))
   );
   if (error) throw new Error(error.message);

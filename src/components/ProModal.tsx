@@ -11,6 +11,7 @@ const PERKS = [
   "Round stat tiles, trends, and history",
   "Random Practice mode",
   "Range Rat Combine benchmark and history",
+  "Consistency test trends and miss patterns",
   "Grid Game and Fairway Game",
   "Custom sessions and unlimited saves",
 ];
