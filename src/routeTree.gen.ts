@@ -11,6 +11,7 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as CombineRouteImport } from './routes/combine'
 import { Route as YardagesRouteImport } from './routes/yardages'
+import { Route as TestsRouteImport } from './routes/tests'
 import { Route as ChallengeRouteImport } from './routes/challenge'
 import { Route as SCodeRouteImport } from './routes/s.$code'
 import { Route as RoundWarmupRouteImport } from './routes/round-warmup'
@@ -46,6 +47,11 @@ const CombineRoute = CombineRouteImport.update({
 const YardagesRoute = YardagesRouteImport.update({
   id: '/yardages',
   path: '/yardages',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const TestsRoute = TestsRouteImport.update({
+  id: '/tests',
+  path: '/tests',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ChallengeRoute = ChallengeRouteImport.update({
@@ -183,6 +189,7 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/combine': typeof CombineRoute
   '/yardages': typeof YardagesRoute
+  '/tests': typeof TestsRoute
   '/challenge': typeof ChallengeRoute
   '/s/$code': typeof SCodeRoute
   '/custom-session': typeof CustomSessionRoute
@@ -212,6 +219,7 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/combine': typeof CombineRoute
   '/yardages': typeof YardagesRoute
+  '/tests': typeof TestsRoute
   '/challenge': typeof ChallengeRoute
   '/s/$code': typeof SCodeRoute
   '/custom-session': typeof CustomSessionRoute
@@ -242,6 +250,7 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/combine': typeof CombineRoute
   '/yardages': typeof YardagesRoute
+  '/tests': typeof TestsRoute
   '/challenge': typeof ChallengeRoute
   '/s/$code': typeof SCodeRoute
   '/custom-session': typeof CustomSessionRoute
@@ -273,6 +282,7 @@ export interface FileRouteTypes {
     | '/'
     | '/combine'
     | '/yardages'
+    | '/tests'
     | '/challenge'
     | '/s/$code'
     | '/custom-session'
@@ -302,6 +312,7 @@ export interface FileRouteTypes {
     | '/'
     | '/combine'
     | '/yardages'
+    | '/tests'
     | '/challenge'
     | '/s/$code'
     | '/custom-session'
@@ -331,6 +342,7 @@ export interface FileRouteTypes {
     | '/'
     | '/combine'
     | '/yardages'
+    | '/tests'
     | '/challenge'
     | '/s/$code'
     | '/custom-session'
@@ -361,6 +373,7 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   CombineRoute: typeof CombineRoute
   YardagesRoute: typeof YardagesRoute
+  TestsRoute: typeof TestsRoute
   ChallengeRoute: typeof ChallengeRoute
   SCodeRoute: typeof SCodeRoute
   GamesRoute: typeof GamesRouteWithChildren
@@ -396,6 +409,13 @@ declare module '@tanstack/react-router' {
       path: '/yardages'
       fullPath: '/yardages'
       preLoaderRoute: typeof YardagesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/tests': {
+      id: '/tests'
+      path: '/tests'
+      fullPath: '/tests'
+      preLoaderRoute: typeof TestsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/challenge': {
@@ -613,6 +633,7 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   CombineRoute: CombineRoute,
   YardagesRoute: YardagesRoute,
+  TestsRoute: TestsRoute,
   ChallengeRoute: ChallengeRoute,
   SCodeRoute: SCodeRoute,
   GamesRoute: GamesRouteWithChildren,

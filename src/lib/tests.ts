@@ -1,0 +1,325 @@
+// Consistency tests: repeatable, scored range tests for dispersion and
+// distance control. One tap per ball (In, Left, Right, Short, Long), or a
+// carry and offline number from a launch monitor. Taking a test and seeing
+// today's result, last score and best is free; history and trends are Pro.
+
+// ─── Types ────────────────────────────────────────────────────────────────────
+
+export type TestId = "stock" | "ladder" | "fairway";
+export type ShotResult = "in" | "left" | "right" | "short" | "long";
+
+export interface TestShot {
+  target: number | null; // carry target in yards; null for Fairway Finder
+  result: ShotResult;
+  carry?: number;   // launch monitor carry, yards
+  offline?: number; // launch monitor offline, yards; negative = left
+}
+
+export interface TestConfig {
+  testId: TestId;
+  club: string;      // club name, e.g. "7 Iron"
+  clubType: string;  // bag type: driver, wood, hybrid, iron, wedge
+  target: number | null; // Stock: target carry. Ladder: first rung. Fairway: null
+  step?: number;     // Ladder only: yards between rungs
+  window: number;    // Stock and Ladder: yards from the pin. Fairway: fairway width
+  monitor: boolean;
+}
+
+export interface TestAttempt extends TestConfig {
+  id: string;
+  completedAt: string;
+  shots: TestShot[];
+  hits: number;
+  total: number;
+}
+
+export interface TestDef {
+  id: TestId;
+  name: string;
+  focus: string;   // short label: what it measures
+  blurb: string;
+  balls: number;
+  passPct: number; // share of balls that must be "in" to pass
+  results: ShotResult[];
+}
+
+// ─── Tests ────────────────────────────────────────────────────────────────────
+
+export const LADDER_RUNGS = 5;
+export const LADDER_BALLS_PER_RUNG = 4;
+export const SET_SIZE = 10;
+
+export const TESTS: TestDef[] = [
+  {
+    id: "stock",
+    name: "Stock Club Test",
+    focus: "Dispersion",
+    blurb: "30 balls, one club, one target. How many finish inside your window?",
+    balls: 30,
+    passPct: 0.7,
+    results: ["in", "left", "right", "short", "long"],
+  },
+  {
+    id: "ladder",
+    name: "Distance Ladder",
+    focus: "Carry control",
+    blurb: "Wedges at 5 targets, 4 balls each. Land every rung inside the window.",
+    balls: LADDER_RUNGS * LADDER_BALLS_PER_RUNG,
+    passPct: 0.6,
+    results: ["in", "left", "right", "short", "long"],
+  },
+  {
+    id: "fairway",
+    name: "Fairway Finder",
+    focus: "Tee shots",
+    blurb: "20 tee shots into a fairway you pick. Count the ones that stay in it.",
+    balls: 20,
+    passPct: 0.6,
+    results: ["in", "left", "right"],
+  },
+];
+
+export function testDef(id: TestId): TestDef {
+  return TESTS.find((t) => t.id === id) ?? TESTS[0];
+}
+
+export function passMark(def: TestDef): number {
+  return Math.ceil(def.balls * def.passPct);
+}
+
+// Club number from a free-text name ("7 Iron", "7i") for window defaults
+function ironNumber(name: string): number | null {
+  const m = name.toLowerCase().match(/\b(\d{1,2})\s*-?\s*(i|iron)\b/);
+  return m ? Number(m[1]) : null;
+}
+
+// Default window by club: tight for wedges, wider as clubs get longer.
+// Fairway Finder uses a fairway width instead.
+export function defaultWindow(testId: TestId, club: { name: string; type: string }): number {
+  if (testId === "fairway") return 30;
+  if (testId === "ladder") return 5;
+  if (club.type === "wedge") return 5;
+  if (club.type === "iron") {
+    const n = ironNumber(club.name);
+    if (n !== null && n >= 8) return 7;
+    if (n !== null && n <= 4) return 15;
+    return 10;
+  }
+  return 15; // hybrids, woods, driver
+}
+
+export function windowLabel(testId: TestId, window: number): string {
+  return testId === "fairway" ? `${window} yd fairway` : `Within ${window} yds`;
+}
+
+// Carry target for each ball: Ladder climbs one rung every 4 balls
+export function targetFor(config: TestConfig, ballIdx: number): number | null {
+  if (config.testId === "fairway") return null;
+  if (config.testId === "ladder") {
+    const rung = Math.min(LADDER_RUNGS - 1, Math.floor(ballIdx / LADDER_BALLS_PER_RUNG));
+    return (config.target ?? 50) + rung * (config.step ?? 10);
+  }
+  return config.target;
+}
+
+export function ladderRungs(config: Pick<TestConfig, "target" | "step">): number[] {
+  return Array.from({ length: LADDER_RUNGS }, (_, i) => (config.target ?? 50) + i * (config.step ?? 10));
+}
+
+// ─── Monitor entry ────────────────────────────────────────────────────────────
+
+// A monitor shot is "in" when it finishes within the window of the pin
+// (straight-line distance from carry error and offline). A miss is named by
+// whichever is bigger: the line (left / right) or the distance (short / long).
+// Fairway Finder only looks at offline against half the fairway width.
+export function classifyMonitorShot(
+  testId: TestId,
+  target: number | null,
+  window: number,
+  carry: number | undefined,
+  offline: number | undefined,
+): ShotResult {
+  const off = offline ?? 0;
+  if (testId === "fairway" || target === null || carry === undefined) {
+    if (Math.abs(off) <= window / 2) return "in";
+    return off < 0 ? "left" : "right";
+  }
+  const err = carry - target;
+  if (Math.hypot(err, off) <= window) return "in";
+  if (Math.abs(off) > Math.abs(err)) return off < 0 ? "left" : "right";
+  return err < 0 ? "short" : "long";
+}
+
+// ─── Summaries ────────────────────────────────────────────────────────────────
+
+export interface TestSummary {
+  hits: number;
+  total: number;
+  pct: number; // 0-100
+  misses: Record<Exclude<ShotResult, "in">, number>;
+  sets: { hits: number; total: number }[];
+  // Monitor only: carry error against each ball's target (yards)
+  carryBias?: number;   // average; negative = short
+  carrySpread?: number; // standard deviation
+  offlineSpread?: number; // standard deviation of offline yards
+  avgCarry?: number;    // Stock and Fairway only (one target)
+}
+
+function mean(xs: number[]): number {
+  return xs.reduce((a, b) => a + b, 0) / xs.length;
+}
+
+function sd(xs: number[]): number {
+  if (xs.length < 2) return 0;
+  const m = mean(xs);
+  return Math.sqrt(xs.reduce((a, x) => a + (x - m) ** 2, 0) / (xs.length - 1));
+}
+
+const round1 = (n: number) => Math.round(n * 10) / 10;
+
+export function summarize(shots: TestShot[], testId?: TestId): TestSummary {
+  const hits = shots.filter((s) => s.result === "in").length;
+  const misses = { left: 0, right: 0, short: 0, long: 0 };
+  for (const s of shots) if (s.result !== "in") misses[s.result]++;
+
+  const sets: TestSummary["sets"] = [];
+  for (let i = 0; i < shots.length; i += SET_SIZE) {
+    const chunk = shots.slice(i, i + SET_SIZE);
+    sets.push({ hits: chunk.filter((s) => s.result === "in").length, total: chunk.length });
+  }
+
+  const summary: TestSummary = {
+    hits,
+    total: shots.length,
+    pct: shots.length ? Math.round((hits / shots.length) * 100) : 0,
+    misses,
+    sets,
+  };
+
+  const withCarry = shots.filter((s) => s.carry !== undefined);
+  if (withCarry.length >= 2) {
+    const errs = withCarry.filter((s) => s.target !== null).map((s) => s.carry! - s.target!);
+    if (errs.length >= 2) {
+      summary.carryBias = round1(mean(errs));
+      summary.carrySpread = round1(sd(errs));
+    } else {
+      summary.carrySpread = round1(sd(withCarry.map((s) => s.carry!)));
+    }
+    if (testId !== "ladder") summary.avgCarry = round1(mean(withCarry.map((s) => s.carry!)));
+  }
+  const withOffline = shots.filter((s) => s.offline !== undefined);
+  if (withOffline.length >= 2) summary.offlineSpread = round1(sd(withOffline.map((s) => s.offline!)));
+
+  return summary;
+}
+
+export const RESULT_LABELS: Record<ShotResult, string> = {
+  in: "In", left: "Left", right: "Right", short: "Short", long: "Long",
+};
+
+// "Most misses went right (9 of 13)" once there are enough misses to say so
+export function missPattern(misses: TestSummary["misses"]): string | null {
+  const entries = Object.entries(misses) as [Exclude<ShotResult, "in">, number][];
+  const totalMisses = entries.reduce((a, [, n]) => a + n, 0);
+  if (totalMisses < 3) return null;
+  const [dir, n] = entries.sort((a, b) => b[1] - a[1])[0];
+  if (n / totalMisses < 0.5) return "Your misses are spread around. No single pattern yet.";
+  return `Most misses went ${dir} (${n} of ${totalMisses}).`;
+}
+
+// One line on what to work on, from the miss pattern
+export function missTip(misses: TestSummary["misses"]): string | null {
+  const entries = Object.entries(misses) as [Exclude<ShotResult, "in">, number][];
+  const totalMisses = entries.reduce((a, [, n]) => a + n, 0);
+  if (totalMisses < 3) return null;
+  const [dir, n] = entries.sort((a, b) => b[1] - a[1])[0];
+  if (n / totalMisses < 0.5) return null;
+  switch (dir) {
+    case "left":
+    case "right":
+      return "Lay a club on the ground for alignment and check your start line before blaming the swing.";
+    case "short":
+      return "Club up or make a fuller turn. Most amateurs miss short, so aim for the back half.";
+    case "long":
+      return "Your carry is longer than your number. Re-check your yardage or take a smoother swing.";
+  }
+}
+
+export function attemptKey(a: Pick<TestConfig, "testId" | "club">): string {
+  return a.testId === "ladder" ? "ladder" : `${a.testId}:${a.club}`;
+}
+
+// ─── Active run (survives a reload mid-test) ─────────────────────────────────
+
+const RUN_KEY = "range-rat:active-test";
+
+export interface ActiveRun {
+  config: TestConfig;
+  shots: TestShot[];
+}
+
+export function loadActiveRun(): ActiveRun | null {
+  try {
+    const raw = localStorage.getItem(RUN_KEY);
+    return raw ? (JSON.parse(raw) as ActiveRun) : null;
+  } catch { return null; }
+}
+
+export function saveActiveRun(run: ActiveRun): void {
+  try { localStorage.setItem(RUN_KEY, JSON.stringify(run)); } catch {}
+}
+
+export function clearActiveRun(): void {
+  try { localStorage.removeItem(RUN_KEY); } catch {}
+}
+
+// ─── Storage ──────────────────────────────────────────────────────────────────
+
+// Attempts live in the database (test_attempts) with a per-user copy in
+// localStorage so the lobby renders instantly and works offline.
+const STORAGE_KEY = "range-rat:test-attempts";
+
+function storageKey(): string {
+  let uid = "";
+  try { uid = localStorage.getItem("rangeRat_profile_uid") ?? ""; } catch {}
+  return `${STORAGE_KEY}:${uid}`;
+}
+
+export function loadTestAttempts(): TestAttempt[] {
+  try { return JSON.parse(localStorage.getItem(storageKey()) ?? "[]") as TestAttempt[]; }
+  catch { return []; }
+}
+
+function writeLocal(attempts: TestAttempt[]): void {
+  try { localStorage.setItem(storageKey(), JSON.stringify(attempts)); } catch {}
+}
+
+export function saveTestAttempt(attempt: TestAttempt): void {
+  writeLocal([...loadTestAttempts().filter((a) => a.id !== attempt.id), attempt]);
+  import("./db")
+    .then(({ insertTestAttempts }) => insertTestAttempts([attempt]))
+    .catch(() => {}); // stays local; syncTestAttempts uploads it later
+}
+
+// Merge the database copy with this browser's copy and upload anything only
+// stored here. Falls back to the local copy on any failure (e.g. the
+// test_attempts migration hasn't run yet).
+export async function syncTestAttempts(): Promise<TestAttempt[]> {
+  const local = loadTestAttempts();
+  try {
+    const { fetchTestAttempts, insertTestAttempts } = await import("./db");
+    const remote = await fetchTestAttempts();
+    const remoteIds = new Set(remote.map((a) => a.id));
+    const localOnly = local.filter((a) => !remoteIds.has(a.id));
+    await insertTestAttempts(localOnly);
+    const merged = [...remote, ...localOnly].sort((a, b) => a.completedAt.localeCompare(b.completedAt));
+    writeLocal(merged);
+    return merged;
+  } catch {
+    return local;
+  }
+}
+
+export function newAttemptId(): string {
+  return `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+}

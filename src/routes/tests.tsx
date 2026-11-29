@@ -1,0 +1,1139 @@
+import { createFileRoute } from "@tanstack/react-router";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { toast } from "sonner";
+import {
+  ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Check, ChevronRight, Crosshair,
+  Lock, Minus, Plus, RotateCcw, Share, Target, Trophy, Undo2, Zap,
+} from "lucide-react";
+import { AppShell } from "@/components/AppShell";
+import { ProModal } from "@/components/ProModal";
+import { useAuth } from "@/context/AuthContext";
+import { cn } from "@/lib/utils";
+import { track } from "@/lib/trackEvent";
+import { saveActiveMarker, clearActiveSession, loadActiveMarker } from "@/lib/active-session";
+import { fetchPlayableBag, fetchYardages, type Club, type YardageMap } from "@/lib/db";
+import { sortForYardages } from "@/lib/clubOrder";
+import {
+  TESTS, SET_SIZE, LADDER_BALLS_PER_RUNG, LADDER_RUNGS, RESULT_LABELS,
+  testDef, passMark, defaultWindow, windowLabel, targetFor, ladderRungs,
+  classifyMonitorShot, summarize, missPattern, missTip, attemptKey,
+  loadActiveRun, saveActiveRun, clearActiveRun,
+  loadTestAttempts, saveTestAttempt, syncTestAttempts, newAttemptId,
+  type ActiveRun, type ShotResult, type TestAttempt, type TestConfig, type TestDef,
+  type TestId, type TestShot, type TestSummary,
+} from "@/lib/tests";
+
+export const Route = createFileRoute("/tests")({
+  head: () => ({ meta: [{ title: "Consistency Tests | Range Rat" }] }),
+  component: TestsPage,
+});
+
+const MONITOR_KEY = "range-rat:test-monitor";
+
+// Home's Resume card holds one thing. A test only claims it when nothing
+// else is in progress, and only clears it when it is the test's own marker,
+// so a practice session in progress is never lost.
+function markTestActive(label: string) {
+  const existing = loadActiveMarker();
+  if (existing && existing.type !== "test") return;
+  saveActiveMarker({ type: "test", route: "/tests", label, subtitle: "Test in progress" });
+}
+
+function clearTestMarker() {
+  if (loadActiveMarker()?.type === "test") clearActiveSession();
+}
+
+type Screen =
+  | { kind: "lobby" }
+  | { kind: "setup"; testId: TestId }
+  | { kind: "run"; run: ActiveRun }
+  | { kind: "results"; attempt: TestAttempt };
+
+function TestsPage() {
+  const { isPro, loading } = useAuth();
+  if (loading) return null;
+  return <TestsInner isPro={isPro} />;
+}
+
+function TestsInner({ isPro }: { isPro: boolean }) {
+  const [attempts, setAttempts] = useState<TestAttempt[]>(loadTestAttempts);
+  useEffect(() => { syncTestAttempts().then(setAttempts); }, []);
+  const [screen, setScreen] = useState<Screen>(() => {
+    const run = loadActiveRun();
+    return run ? { kind: "run", run } : { kind: "lobby" };
+  });
+
+  const start = (config: TestConfig) => {
+    const run: ActiveRun = { config, shots: [] };
+    saveActiveRun(run);
+    markTestActive(testDef(config.testId).name);
+    track("test_started", { test: config.testId, monitor: config.monitor, club_type: config.clubType, window: config.window });
+    setScreen({ kind: "run", run });
+    try { window.scrollTo({ top: 0 }); } catch {}
+  };
+
+  const finish = (run: ActiveRun) => {
+    const s = summarize(run.shots, run.config.testId);
+    const attempt: TestAttempt = {
+      ...run.config,
+      id: newAttemptId(),
+      completedAt: new Date().toISOString(),
+      shots: run.shots,
+      hits: s.hits,
+      total: s.total,
+    };
+    saveTestAttempt(attempt);
+    clearActiveRun();
+    clearTestMarker();
+    const def = testDef(attempt.testId);
+    track("test_completed", {
+      test: attempt.testId,
+      hits: attempt.hits,
+      total: attempt.total,
+      passed: attempt.hits >= passMark(def),
+      monitor: attempt.monitor,
+      club_type: attempt.clubType,
+    });
+    setAttempts((prev) => [...prev, attempt]);
+    setScreen({ kind: "results", attempt });
+    try { window.scrollTo({ top: 0 }); } catch {}
+  };
+
+  const quit = () => {
+    clearActiveRun();
+    clearTestMarker();
+    setScreen({ kind: "lobby" });
+  };
+
+  if (screen.kind === "setup") {
+    return <SetupView testId={screen.testId} onBack={() => setScreen({ kind: "lobby" })} onStart={start} />;
+  }
+  if (screen.kind === "run") {
+    return <RunView initial={screen.run} onFinish={finish} onQuit={quit} />;
+  }
+  if (screen.kind === "results") {
+    return (
+      <ResultsView
+        attempt={screen.attempt}
+        attempts={attempts}
+        isPro={isPro}
+        onAgain={() => setScreen({ kind: "setup", testId: screen.attempt.testId })}
+        onDone={() => setScreen({ kind: "lobby" })}
+      />
+    );
+  }
+  return <LobbyView attempts={attempts} isPro={isPro} onPick={(testId) => setScreen({ kind: "setup", testId })} />;
+}
+
+// ─── Lobby ────────────────────────────────────────────────────────────────────
+
+function LobbyView({ attempts, isPro, onPick }: { attempts: TestAttempt[]; isPro: boolean; onPick: (id: TestId) => void }) {
+  return (
+    <AppShell showBack>
+      <div className="pb-8">
+        <p className="pt-2 text-[13px] font-bold uppercase tracking-[0.2em] text-muted-foreground">Test your game</p>
+        <h1 className="mt-2 font-display text-[42px] leading-[0.98] tracking-[-0.01em]">
+          Consistency<br />Tests.
+        </h1>
+        <p className="mt-3 text-[15px] text-muted-foreground">
+          Same test, same targets, every time. Score your dispersion and distance control, then see if it's getting tighter.
+        </p>
+
+        <div className="mt-6 space-y-3">
+          {TESTS.map((def) => (
+            <TestCard key={def.id} def={def} attempts={attempts.filter((a) => a.testId === def.id)} onPick={() => onPick(def.id)} />
+          ))}
+        </div>
+
+        <p className="mt-8 text-[13px] font-bold uppercase tracking-[0.2em] text-muted-foreground">Your progress</p>
+        <ProgressSection attempts={attempts} isPro={isPro} />
+      </div>
+    </AppShell>
+  );
+}
+
+function TestCard({ def, attempts, onPick }: { def: TestDef; attempts: TestAttempt[]; onPick: () => void }) {
+  const last = attempts[attempts.length - 1];
+  const best = attempts.reduce<TestAttempt | null>((b, a) => (!b || a.hits / a.total > b.hits / b.total ? a : b), null);
+  return (
+    <button
+      type="button"
+      onClick={onPick}
+      className="w-full rounded-[22px] border border-border bg-card p-4 text-left transition active:scale-[0.99]"
+    >
+      <div className="flex items-start gap-3.5">
+        <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-[14px] bg-primary text-primary-foreground">
+          {def.id === "fairway" ? <Target className="h-5 w-5" /> : def.id === "ladder" ? <ArrowUp className="h-5 w-5" /> : <Crosshair className="h-5 w-5" />}
+        </div>
+        <div className="min-w-0 flex-1">
+          <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-primary">{def.focus}</p>
+          <h2 className="mt-0.5 font-display text-[24px] leading-none">{def.name}</h2>
+          <p className="mt-1.5 text-[14px] text-muted-foreground leading-snug">{def.blurb}</p>
+        </div>
+        <ChevronRight className="mt-3 h-5 w-5 shrink-0 text-muted-foreground" />
+      </div>
+      <div className="mt-3 flex flex-wrap items-center gap-2">
+        <Chip>{def.balls} balls</Chip>
+        <Chip>Pass {passMark(def)}/{def.balls}</Chip>
+        {last && (
+          <span className="ml-auto text-[13px] font-semibold text-muted-foreground tabular-nums">
+            Last <span className="text-foreground">{last.hits}/{last.total}</span>
+            {best && <> · Best <span className="text-primary">{best.hits}/{best.total}</span></>}
+          </span>
+        )}
+      </div>
+    </button>
+  );
+}
+
+// ─── Setup ────────────────────────────────────────────────────────────────────
+
+const FALLBACK_CLUBS: Record<TestId, { name: string; type: string }[]> = {
+  stock: [{ name: "7 Iron", type: "iron" }],
+  ladder: [{ name: "Wedge", type: "wedge" }],
+  fairway: [{ name: "Driver", type: "driver" }],
+};
+
+function clubsFor(testId: TestId, bag: Club[]): Club[] {
+  const playable = sortForYardages(bag);
+  if (testId === "ladder") {
+    const wedges = playable.filter((c) => c.type === "wedge" || c.ironNumber === 10);
+    return wedges;
+  }
+  if (testId === "fairway") {
+    // Longest first: driver, woods, hybrids, then long irons
+    return [...playable].reverse().filter((c) => c.type !== "wedge");
+  }
+  return playable;
+}
+
+function defaultTarget(club: { id?: string; type: string; name: string }, yardages: YardageMap): number {
+  const saved = club.id ? yardages[club.id]?.fullSwing : null;
+  if (saved) return saved;
+  if (club.type === "wedge") return 100;
+  if (club.type === "hybrid") return 180;
+  if (club.type === "wood") return 200;
+  if (club.type === "driver") return 230;
+  return 150;
+}
+
+// Ladder starts at the shortest saved wedge number (half swings first)
+function defaultLadderStart(wedges: Club[], yardages: YardageMap): number {
+  const nums = wedges.flatMap((c) => {
+    const y = yardages[c.id];
+    return y ? [y.halfSwing, y.threeQuarterSwing, y.fullSwing].filter((n): n is number => !!n) : [];
+  });
+  if (nums.length === 0) return 50;
+  return Math.max(20, Math.round(Math.min(...nums) / 5) * 5);
+}
+
+function SetupView({ testId, onBack, onStart }: { testId: TestId; onBack: () => void; onStart: (c: TestConfig) => void }) {
+  const def = testDef(testId);
+  const [bag, setBag] = useState<Club[] | null>(null);
+  const [yardages, setYardages] = useState<YardageMap>({});
+  useEffect(() => {
+    Promise.all([fetchPlayableBag(), fetchYardages()])
+      .then(([b, y]) => { setBag(b); setYardages(y); })
+      .catch(() => setBag([]));
+  }, []);
+
+  const clubs = useMemo(() => {
+    const fromBag = bag ? clubsFor(testId, bag) : [];
+    return fromBag.length > 0
+      ? fromBag.map((c) => ({ id: c.id, name: c.name, type: c.type }))
+      : FALLBACK_CLUBS[testId].map((c) => ({ id: undefined as string | undefined, ...c }));
+  }, [bag, testId]);
+
+  const [clubIdx, setClubIdx] = useState(0);
+  const club = clubs[Math.min(clubIdx, clubs.length - 1)];
+  const [target, setTarget] = useState<number | null>(null);
+  const [step, setStep] = useState(10);
+  const [win, setWin] = useState<number | null>(null);
+  const [monitor, setMonitor] = useState<boolean>(() => {
+    try { return localStorage.getItem(MONITOR_KEY) === "true"; } catch { return false; }
+  });
+  const chooseMonitor = (on: boolean) => {
+    setMonitor(on);
+    try { localStorage.setItem(MONITOR_KEY, String(on)); } catch {}
+  };
+
+  // Defaults follow the club until the golfer changes them
+  const ready = bag !== null;
+  const effectiveTarget = target ?? (testId === "ladder"
+    ? defaultLadderStart(bag ? clubsFor("ladder", bag) : [], yardages)
+    : defaultTarget(club, yardages));
+  const effectiveWindow = win ?? defaultWindow(testId, club);
+
+  const pickClub = (i: number) => { setClubIdx(i); if (testId === "stock") setTarget(null); setWin(null); };
+
+  const config: TestConfig = {
+    testId,
+    club: club.name,
+    clubType: club.type,
+    target: testId === "fairway" ? null : effectiveTarget,
+    ...(testId === "ladder" ? { step } : {}),
+    window: effectiveWindow,
+    monitor,
+  };
+
+  return (
+    <AppShell showBack onBack={onBack}>
+      <div className="pb-36">
+        <p className="pt-2 text-[13px] font-bold uppercase tracking-[0.2em] text-muted-foreground">{def.focus}</p>
+        <h1 className="mt-2 font-display text-[40px] leading-[0.98] tracking-[-0.01em]">{def.name}.</h1>
+        <p className="mt-3 text-[15px] text-muted-foreground">{def.blurb}</p>
+
+        <Section label={testId === "ladder" ? "Wedge" : "Club"}>
+          {!ready ? (
+            <div className="h-10 rounded-full bg-muted animate-pulse" />
+          ) : (
+            <div className="flex flex-wrap gap-2">
+              {clubs.map((c, i) => (
+                <PillBtn key={`${c.name}-${i}`} active={c === club} onClick={() => pickClub(i)}>{c.name}</PillBtn>
+              ))}
+            </div>
+          )}
+          {testId === "ladder" && <p className="mt-2 text-[13px] text-muted-foreground">Use whichever wedge fits each rung. This just labels your results.</p>}
+        </Section>
+
+        {testId === "stock" && (
+          <Section label="Target carry">
+            <Stepper value={effectiveTarget} unit="yds" step={5} min={30} max={320} onChange={setTarget} />
+            <p className="mt-2 text-[13px] text-muted-foreground">
+              {club.id && yardages[club.id]?.fullSwing ? "From your saved full swing yardage." : "Set it to your stock carry with this club."}
+            </p>
+          </Section>
+        )}
+
+        {testId === "ladder" && (
+          <>
+            <Section label="First rung">
+              <Stepper value={effectiveTarget} unit="yds" step={5} min={20} max={150} onChange={setTarget} />
+            </Section>
+            <Section label="Step between rungs">
+              <Stepper value={step} unit="yds" step={5} min={5} max={20} onChange={setStep} />
+              <p className="mt-2 text-[13px] text-muted-foreground tabular-nums">
+                Rungs: {ladderRungs({ target: effectiveTarget, step }).join(", ")} yds. {LADDER_BALLS_PER_RUNG} balls each.
+              </p>
+            </Section>
+          </>
+        )}
+
+        <Section label={testId === "fairway" ? "Fairway width" : "Window"}>
+          <Stepper
+            value={effectiveWindow}
+            unit={testId === "fairway" ? "yds wide" : "yds from pin"}
+            step={testId === "fairway" ? 5 : 1}
+            min={testId === "fairway" ? 15 : 2}
+            max={testId === "fairway" ? 60 : 30}
+            onChange={setWin}
+          />
+          <p className="mt-2 text-[13px] text-muted-foreground">
+            {testId === "fairway"
+              ? "Pick two markers on the range about this far apart. A typical fairway is 30 to 35 yards."
+              : "A ball counts if it finishes this close to the target. Tighten it as you improve."}
+          </p>
+        </Section>
+
+        <Section label="Where are you hitting?">
+          <div className="grid grid-cols-2 gap-2">
+            <PillBtn active={!monitor} onClick={() => chooseMonitor(false)} block>At the range</PillBtn>
+            <PillBtn active={monitor} onClick={() => chooseMonitor(true)} block>Launch monitor</PillBtn>
+          </div>
+          <p className="mt-2 text-[13px] text-muted-foreground">
+            {monitor
+              ? `Type carry${testId === "fairway" ? " (optional)" : ""} and offline for each ball. You also get carry spread and bias.`
+              : "Tap where each ball finished. One tap per ball."}
+          </p>
+        </Section>
+
+        <div className="mt-6 rounded-2xl border border-border bg-muted/40 px-4 py-3">
+          <p className="text-[14px] font-semibold">
+            Pass: {passMark(def)} of {def.balls} {testId === "fairway" ? `in a ${effectiveWindow} yd fairway` : `within ${effectiveWindow} yds`}.
+          </p>
+          <p className="mt-0.5 text-[13px] text-muted-foreground">No mulligans. Every ball counts.</p>
+        </div>
+      </div>
+
+      <BottomBar>
+        <button
+          type="button"
+          disabled={!ready}
+          onClick={() => onStart(config)}
+          className="h-14 w-full rounded-[14px] bg-primary text-primary-foreground font-bold text-[15px] uppercase tracking-[0.06em] active:opacity-90 disabled:opacity-40"
+        >
+          Start test
+        </button>
+      </BottomBar>
+    </AppShell>
+  );
+}
+
+// ─── Run ──────────────────────────────────────────────────────────────────────
+
+function RunView({ initial, onFinish, onQuit }: { initial: ActiveRun; onFinish: (r: ActiveRun) => void; onQuit: () => void }) {
+  const { config } = initial;
+  const def = testDef(config.testId);
+  const [shots, setShots] = useState<TestShot[]>(initial.shots);
+  const [confirmQuit, setConfirmQuit] = useState(false);
+  const [flash, setFlash] = useState<{ key: number; text: string; good: boolean } | null>(null);
+  const flashTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => () => { if (flashTimer.current) clearTimeout(flashTimer.current); }, []);
+
+  // Keep the screen on during a test, like the practice runner
+  useEffect(() => {
+    let lock: { release: () => Promise<void> } | null = null;
+    const nav = navigator as Navigator & { wakeLock?: { request: (t: "screen") => Promise<{ release: () => Promise<void> }> } };
+    nav.wakeLock?.request("screen").then((l) => { lock = l; }).catch(() => {});
+    return () => { lock?.release().catch(() => {}); };
+  }, []);
+
+  const idx = shots.length;
+  const total = def.balls;
+  const target = targetFor(config, idx);
+  const hits = shots.filter((s) => s.result === "in").length;
+  const setStart = Math.floor(Math.min(idx, total - 1) / SET_SIZE) * SET_SIZE;
+  const currentSet = shots.slice(setStart, setStart + SET_SIZE);
+  const setLen = Math.min(SET_SIZE, total - setStart);
+  const rung = config.testId === "ladder" ? Math.floor(idx / LADDER_BALLS_PER_RUNG) : 0;
+
+  const record = (shot: TestShot) => {
+    const next = [...shots, shot];
+    if (next.length >= total) {
+      onFinish({ config, shots: next });
+      return;
+    }
+    setShots(next);
+    saveActiveRun({ config, shots: next });
+    // Set break: show the set's score when one finishes
+    let text = shot.result === "in" ? "In" : RESULT_LABELS[shot.result];
+    if (next.length % SET_SIZE === 0) {
+      const setHits = next.slice(-SET_SIZE).filter((s) => s.result === "in").length;
+      text = `Set ${next.length / SET_SIZE} done: ${setHits} of ${SET_SIZE}`;
+    } else if (config.testId === "ladder" && next.length % LADDER_BALLS_PER_RUNG === 0) {
+      text = `Next rung: ${targetFor(config, next.length)} yds`;
+    }
+    if (flashTimer.current) clearTimeout(flashTimer.current);
+    setFlash({ key: next.length, text, good: shot.result === "in" });
+    flashTimer.current = setTimeout(() => setFlash(null), 1400);
+    try { navigator.vibrate?.(12); } catch {}
+  };
+
+  const undo = () => {
+    if (shots.length === 0) return;
+    const next = shots.slice(0, -1);
+    setShots(next);
+    saveActiveRun({ config, shots: next });
+    setFlash(null);
+  };
+
+  return (
+    <AppShell showBack onBack={() => setConfirmQuit(true)}>
+      <div className="-mx-4 h-1 overflow-hidden bg-muted" style={{ width: "calc(100% + 2rem)" }}>
+        <div className="h-full bg-primary transition-all duration-300" style={{ width: `${(idx / total) * 100}%` }} />
+      </div>
+
+      <div className="pt-4 pb-40">
+        <div className="flex items-center justify-between">
+          <p className="text-[13px] font-bold uppercase tracking-[0.2em] text-muted-foreground tabular-nums">
+            Ball {idx + 1} of {total}
+          </p>
+          <span className="rounded-full border border-border bg-muted px-3 py-1 text-[12px] font-bold uppercase tracking-[0.1em] text-muted-foreground">
+            {def.name}
+          </span>
+        </div>
+
+        {/* Target card */}
+        <div className="mt-3 rounded-2xl border border-border bg-card px-5 py-4">
+          <div className="flex items-end justify-between gap-3">
+            <div className="flex items-baseline gap-2">
+              {target !== null ? (
+                <>
+                  <span key={target} className="font-stats text-[56px] leading-none tabular-nums text-primary motion-safe:animate-in motion-safe:fade-in duration-300">{target}</span>
+                  <span className="text-[15px] font-bold uppercase tracking-[0.1em] text-muted-foreground">yds</span>
+                </>
+              ) : (
+                <span className="font-stats text-[44px] leading-none text-primary">{config.club}</span>
+              )}
+            </div>
+            <div className="text-right">
+              <p className="font-stats text-[36px] leading-none tabular-nums">{hits}<span className="text-muted-foreground">/{idx}</span></p>
+              <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-muted-foreground">In so far</p>
+            </div>
+          </div>
+          <div className="mt-3 flex flex-wrap gap-2">
+            {target !== null && <Chip>{config.club}</Chip>}
+            <Chip>{windowLabel(config.testId, config.window)}</Chip>
+            {config.testId === "ladder" && <Chip>Rung {Math.min(rung + 1, LADDER_RUNGS)} of {LADDER_RUNGS}</Chip>}
+          </div>
+
+          {/* Current set of 10 */}
+          <div className="mt-4">
+            <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-muted-foreground mb-1.5">
+              Set {setStart / SET_SIZE + 1} of {Math.ceil(total / SET_SIZE)}
+            </p>
+            <div className="flex gap-1.5">
+              {Array.from({ length: setLen }, (_, i) => {
+                const s = currentSet[i];
+                return (
+                  <span
+                    key={i}
+                    className={cn(
+                      "h-2.5 flex-1 rounded-full",
+                      !s ? (setStart + i === idx ? "bg-primary/30" : "bg-muted") : s.result === "in" ? "bg-ok" : "bg-destructive/60",
+                    )}
+                  />
+                );
+              })}
+            </div>
+          </div>
+        </div>
+
+        {config.monitor
+          ? <MonitorEntry key={idx} config={config} target={target} onLog={record} />
+          : <TapPad testId={config.testId} onTap={(result) => record({ target, result })} />}
+      </div>
+
+      <BottomBar>
+        {flash && (
+          <div
+            key={flash.key}
+            role="status"
+            className={cn(
+              "mb-2 flex items-center justify-center gap-2 rounded-[14px] py-2 text-[14px] font-bold motion-safe:animate-in motion-safe:fade-in motion-safe:zoom-in-95 duration-200",
+              flash.good ? "bg-ok/15 text-ok" : "bg-muted text-foreground",
+            )}
+          >
+            {flash.good && <Check className="h-4 w-4" />}
+            Ball {flash.key}: {flash.text}
+          </div>
+        )}
+        <div className="flex gap-2">
+          <button
+            type="button"
+            disabled={idx === 0}
+            onClick={undo}
+            className="flex flex-1 items-center justify-center gap-1.5 rounded-[14px] border border-border bg-card py-3.5 text-[13px] font-bold uppercase tracking-[0.06em] text-muted-foreground disabled:opacity-30 active:bg-muted"
+          >
+            <Undo2 className="h-4 w-4" /> Undo
+          </button>
+          <button
+            type="button"
+            onClick={() => setConfirmQuit(true)}
+            className="flex flex-1 items-center justify-center rounded-[14px] border border-border bg-card py-3.5 text-[13px] font-bold uppercase tracking-[0.06em] text-muted-foreground active:bg-muted"
+          >
+            End test
+          </button>
+        </div>
+      </BottomBar>
+
+      {confirmQuit && (
+        <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 px-4 pb-8" onClick={(e) => { if (e.target === e.currentTarget) setConfirmQuit(false); }}>
+          <div className="w-full max-w-[430px] rounded-[24px] bg-background p-5">
+            <p className="font-display text-[26px] leading-none">End this test?</p>
+            <p className="mt-2 text-[14px] text-muted-foreground">
+              Tests only count when every ball is hit, so this one won't be saved.
+            </p>
+            <div className="mt-4 flex gap-2">
+              <button type="button" onClick={() => setConfirmQuit(false)} className="flex-1 h-12 rounded-[14px] bg-primary text-primary-foreground text-[14px] font-bold uppercase tracking-[0.06em]">Keep going</button>
+              <button type="button" onClick={onQuit} className="flex-1 h-12 rounded-[14px] border border-border text-[14px] font-bold uppercase tracking-[0.06em] text-destructive">End test</button>
+            </div>
+          </div>
+        </div>
+      )}
+    </AppShell>
+  );
+}
+
+// Compass pad: where did the ball finish relative to the window?
+function TapPad({ testId, onTap }: { testId: TestId; onTap: (r: ShotResult) => void }) {
+  const inLabel = testId === "fairway" ? "Fairway" : "In";
+  if (testId === "fairway") {
+    return (
+      <div className="mt-5 grid grid-cols-3 gap-2.5">
+        <PadBtn onClick={() => onTap("left")} Icon={ArrowLeft}>Left</PadBtn>
+        <PadBtn primary onClick={() => onTap("in")} Icon={Check}>{inLabel}</PadBtn>
+        <PadBtn onClick={() => onTap("right")} Icon={ArrowRight}>Right</PadBtn>
+      </div>
+    );
+  }
+  return (
+    <div className="mt-4 grid grid-cols-3 gap-2.5">
+      <span />
+      <PadBtn onClick={() => onTap("long")} Icon={ArrowUp}>Long</PadBtn>
+      <span />
+      <PadBtn onClick={() => onTap("left")} Icon={ArrowLeft}>Left</PadBtn>
+      <PadBtn primary onClick={() => onTap("in")} Icon={Check}>{inLabel}</PadBtn>
+      <PadBtn onClick={() => onTap("right")} Icon={ArrowRight}>Right</PadBtn>
+      <span />
+      <PadBtn onClick={() => onTap("short")} Icon={ArrowDown}>Short</PadBtn>
+      <span />
+    </div>
+  );
+}
+
+function PadBtn({ children, onClick, Icon, primary }: { children: React.ReactNode; onClick: () => void; Icon: React.ComponentType<{ className?: string }>; primary?: boolean }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={cn(
+        "flex h-[84px] flex-col items-center justify-center gap-1 rounded-[20px] border text-[15px] font-bold uppercase tracking-[0.06em] transition active:scale-[0.96] select-none",
+        primary
+          ? "border-ok bg-ok text-white shadow-[0_10px_24px_-12px_rgba(0,0,0,0.45)]"
+          : "border-border bg-card text-foreground active:bg-muted",
+      )}
+    >
+      <Icon className={primary ? "h-7 w-7" : "h-5 w-5 text-muted-foreground"} />
+      {children}
+    </button>
+  );
+}
+
+function MonitorEntry({ config, target, onLog }: { config: TestConfig; target: number | null; onLog: (s: TestShot) => void }) {
+  const carryRef = useRef<HTMLInputElement>(null);
+  const [carry, setCarry] = useState("");
+  const [offline, setOffline] = useState("");
+  const [side, setSide] = useState<"L" | "R">("R");
+  useEffect(() => { carryRef.current?.focus({ preventScroll: true }); }, []);
+
+  const needCarry = config.testId !== "fairway";
+  const carryNum = carry.trim() === "" ? undefined : Number(carry);
+  const offNum = offline.trim() === "" ? undefined : Number(offline) * (side === "L" ? -1 : 1);
+  const valid = (!needCarry || (carryNum !== undefined && carryNum > 0 && carryNum < 450))
+    && (carryNum === undefined || Number.isFinite(carryNum))
+    && (offNum === undefined || Number.isFinite(offNum))
+    && (needCarry || offNum !== undefined);
+  const preview = valid ? classifyMonitorShot(config.testId, target, config.window, carryNum, offNum) : null;
+
+  const log = () => {
+    if (!valid || !preview) return;
+    onLog({
+      target,
+      result: preview,
+      ...(carryNum !== undefined ? { carry: carryNum } : {}),
+      ...(offNum !== undefined ? { offline: offNum } : {}),
+    });
+  };
+
+  return (
+    <div className="mt-5 space-y-3">
+      <div className="grid grid-cols-2 gap-2.5">
+        <label className="rounded-2xl border border-border bg-card px-4 py-3">
+          <span className="text-[11px] font-bold uppercase tracking-[0.14em] text-muted-foreground">Carry{needCarry ? "" : " (optional)"}</span>
+          <input
+            ref={carryRef}
+            inputMode="decimal"
+            value={carry}
+            onChange={(e) => setCarry(e.target.value.replace(/[^0-9.]/g, ""))}
+            placeholder={target ? String(target) : "yds"}
+            className="mt-1 w-full bg-transparent font-stats text-[34px] leading-none tabular-nums outline-none placeholder:text-muted-foreground/40"
+          />
+        </label>
+        <div className="rounded-2xl border border-border bg-card px-4 py-3">
+          <span className="text-[11px] font-bold uppercase tracking-[0.14em] text-muted-foreground">Offline</span>
+          <div className="mt-1 flex items-center gap-2">
+            <input
+              inputMode="decimal"
+              value={offline}
+              onChange={(e) => setOffline(e.target.value.replace(/[^0-9.]/g, ""))}
+              onKeyDown={(e) => { if (e.key === "Enter") log(); }}
+              placeholder="0"
+              className="w-full min-w-0 bg-transparent font-stats text-[34px] leading-none tabular-nums outline-none placeholder:text-muted-foreground/40"
+            />
+            <div className="flex shrink-0 overflow-hidden rounded-[10px] border border-border">
+              {(["L", "R"] as const).map((s) => (
+                <button
+                  key={s}
+                  type="button"
+                  onClick={() => setSide(s)}
+                  className={cn("px-2.5 py-1.5 text-[13px] font-bold", side === s ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground")}
+                >
+                  {s}
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+      </div>
+      <button
+        type="button"
+        disabled={!valid}
+        onClick={log}
+        className={cn(
+          "h-14 w-full rounded-[14px] text-[15px] font-bold uppercase tracking-[0.06em] transition-colors disabled:opacity-40",
+          preview === "in" ? "bg-ok text-white" : "bg-primary text-primary-foreground",
+        )}
+      >
+        {preview ? `Log ball: ${preview === "in" ? (config.testId === "fairway" ? "Fairway" : "In") : RESULT_LABELS[preview]}` : "Log ball"}
+      </button>
+    </div>
+  );
+}
+
+// ─── Results ──────────────────────────────────────────────────────────────────
+
+function ResultsView({ attempt, attempts, isPro, onAgain, onDone }: {
+  attempt: TestAttempt; attempts: TestAttempt[]; isPro: boolean; onAgain: () => void; onDone: () => void;
+}) {
+  const def = testDef(attempt.testId);
+  const s = summarize(attempt.shots, attempt.testId);
+  const mark = passMark(def);
+  const passed = attempt.hits >= mark;
+  const same = attempts.filter((a) => attemptKey(a) === attemptKey(attempt) && a.id !== attempt.id);
+  const prevBest = same.reduce((b, a) => Math.max(b, a.hits / a.total), -1);
+  const isPb = same.length > 0 && attempt.hits / attempt.total > prevBest;
+  const prev = same[same.length - 1];
+  const diff = prev ? attempt.hits - Math.round((prev.hits / prev.total) * attempt.total) : null;
+  const pattern = missPattern(s.misses);
+  const tip = missTip(s.misses);
+  const [showPro, setShowPro] = useState(false);
+
+  return (
+    <AppShell showBack onBack={onDone}>
+      <div className="pb-36">
+        <p className="pt-2 text-[13px] font-bold uppercase tracking-[0.2em] text-muted-foreground">{def.name} · {attempt.club}</p>
+
+        <div className="mt-3 flex items-end gap-4">
+          <span className="font-stats text-[84px] leading-none tabular-nums text-primary">
+            {attempt.hits}<span className="text-muted-foreground/60">/{attempt.total}</span>
+          </span>
+          <div className="pb-2">
+            <span className={cn(
+              "inline-flex items-center gap-1 rounded-full px-3 py-1 text-[12px] font-bold uppercase tracking-[0.1em]",
+              passed ? "bg-ok/15 text-ok" : "bg-muted text-muted-foreground",
+            )}>
+              {passed ? <><Check className="h-3.5 w-3.5" /> Passed</> : `Pass is ${mark}`}
+            </span>
+            {isPb && (
+              <p className="mt-1.5 flex items-center gap-1 text-[13px] font-bold text-gold"><Trophy className="h-3.5 w-3.5" /> New best</p>
+            )}
+          </div>
+        </div>
+        <p className="mt-2 text-[15px] text-muted-foreground">
+          {s.pct}% {attempt.testId === "fairway" ? `in a ${attempt.window} yd fairway` : `within ${attempt.window} yds`}
+          {diff !== null && diff !== 0 && <> · <span className={diff > 0 ? "text-ok font-semibold" : "font-semibold"}>{diff > 0 ? `+${diff}` : diff} vs last time</span></>}
+          {diff === 0 && <> · same as last time</>}
+        </p>
+
+        {/* Sets */}
+        <div className="mt-5 grid gap-2.5" style={{ gridTemplateColumns: `repeat(${s.sets.length}, minmax(0, 1fr))` }}>
+          {s.sets.map((set, i) => (
+            <div key={i} className="rounded-2xl border border-border bg-card p-3 text-center">
+              <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-muted-foreground">Set {i + 1}</p>
+              <p className="mt-1 font-stats text-[30px] leading-none tabular-nums">{set.hits}<span className="text-muted-foreground/60 text-[20px]">/{set.total}</span></p>
+            </div>
+          ))}
+        </div>
+
+        {/* Ladder: rung by rung */}
+        {attempt.testId === "ladder" && <LadderBreakdown attempt={attempt} />}
+
+        {/* Miss compass */}
+        <div className="mt-4 rounded-2xl border border-border bg-card p-4">
+          <p className="text-[13px] font-bold uppercase tracking-[0.2em] text-muted-foreground">Where the misses went</p>
+          <MissCompass misses={s.misses} hits={s.hits} fairway={attempt.testId === "fairway"} />
+          {pattern && <p className="mt-3 text-[14px] font-semibold">{pattern}</p>}
+          {tip && <p className="mt-1 text-[13px] text-muted-foreground">{tip}</p>}
+        </div>
+
+        {/* Monitor numbers */}
+        {attempt.monitor && <MonitorStats s={s} testId={attempt.testId} />}
+
+        {/* Pro: trend tease for free accounts */}
+        {!isPro && (
+          <button
+            type="button"
+            onClick={() => setShowPro(true)}
+            className="mt-4 w-full flex items-center gap-3 rounded-[22px] border border-gold-border bg-gold-bg px-4 py-3.5 text-left active:opacity-80"
+          >
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-gold-border">
+              <Zap className="h-4 w-4 text-gold" />
+            </div>
+            <div className="min-w-0 flex-1">
+              <p className="text-sm font-bold">Is it getting tighter?</p>
+              <p className="text-xs text-muted-foreground mt-0.5">Pro tracks every test: trend, carry spread and your miss pattern over time.</p>
+            </div>
+            <ChevronRight className="h-4 w-4 text-muted-foreground shrink-0" />
+          </button>
+        )}
+
+        <ShareButton attempt={attempt} />
+      </div>
+
+      <BottomBar>
+        <div className="flex gap-2">
+          <button type="button" onClick={onAgain} className="flex flex-1 items-center justify-center gap-1.5 h-14 rounded-[14px] border border-border bg-card text-[14px] font-bold uppercase tracking-[0.06em] active:bg-muted">
+            <RotateCcw className="h-4 w-4" /> Again
+          </button>
+          <button type="button" onClick={onDone} className="flex-[2] h-14 rounded-[14px] bg-primary text-primary-foreground text-[15px] font-bold uppercase tracking-[0.06em] active:opacity-90">
+            Done
+          </button>
+        </div>
+      </BottomBar>
+      <ProModal
+        open={showPro}
+        onClose={() => setShowPro(false)}
+        feature="test_history"
+        reason="Pro saves every test and shows your trend, carry spread and miss pattern over time, so you know the work is paying off."
+      />
+    </AppShell>
+  );
+}
+
+function LadderBreakdown({ attempt }: { attempt: TestAttempt }) {
+  const rungs = ladderRungs(attempt);
+  return (
+    <div className="mt-4 rounded-2xl border border-border bg-card p-4">
+      <p className="text-[13px] font-bold uppercase tracking-[0.2em] text-muted-foreground mb-3">Rung by rung</p>
+      <div className="space-y-2">
+        {rungs.map((y, i) => {
+          const shots = attempt.shots.slice(i * LADDER_BALLS_PER_RUNG, (i + 1) * LADDER_BALLS_PER_RUNG);
+          const h = shots.filter((s) => s.result === "in").length;
+          return (
+            <div key={y} className="flex items-center gap-3">
+              <span className="w-14 font-stats text-[20px] leading-none tabular-nums">{y}<span className="text-[12px] text-muted-foreground"> yd</span></span>
+              <div className="flex flex-1 gap-1.5">
+                {shots.map((s, j) => (
+                  <span key={j} className={cn("h-2.5 flex-1 rounded-full", s.result === "in" ? "bg-ok" : "bg-destructive/60")} />
+                ))}
+              </div>
+              <span className="w-10 text-right text-[13px] font-bold tabular-nums">{h}/{shots.length}</span>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+function MissCompass({ misses, hits, fairway }: { misses: TestSummary["misses"]; hits: number; fairway: boolean }) {
+  const cell = (label: string, n: number, center = false) => (
+    <div className={cn(
+      "flex flex-col items-center justify-center rounded-[14px] py-2.5",
+      center ? "bg-ok/15 text-ok" : n > 0 ? "bg-muted" : "bg-muted/40 text-muted-foreground",
+    )}>
+      <span className="font-stats text-[26px] leading-none tabular-nums">{n}</span>
+      <span className="mt-0.5 text-[11px] font-bold uppercase tracking-[0.1em]">{label}</span>
+    </div>
+  );
+  if (fairway) {
+    return (
+      <div className="mt-3 grid grid-cols-3 gap-2">
+        {cell("Left", misses.left)}
+        {cell("Fairway", hits, true)}
+        {cell("Right", misses.right)}
+      </div>
+    );
+  }
+  return (
+    <div className="mt-3 grid grid-cols-3 gap-2">
+      <span />{cell("Long", misses.long)}<span />
+      {cell("Left", misses.left)}{cell("In", hits, true)}{cell("Right", misses.right)}
+      <span />{cell("Short", misses.short)}<span />
+    </div>
+  );
+}
+
+function MonitorStats({ s, testId }: { s: TestSummary; testId: TestId }) {
+  const items: { label: string; value: string; sub?: string }[] = [];
+  if (s.avgCarry !== undefined) items.push({ label: "Avg carry", value: `${s.avgCarry}`, sub: "yds" });
+  if (s.carrySpread !== undefined) items.push({ label: "Carry spread", value: `±${s.carrySpread}`, sub: "yds (1 SD)" });
+  if (s.carryBias !== undefined && testId !== "fairway") {
+    items.push({ label: "Carry bias", value: `${Math.abs(s.carryBias)}`, sub: s.carryBias === 0 ? "yds, dead on" : s.carryBias < 0 ? "yds short" : "yds long" });
+  }
+  if (s.offlineSpread !== undefined) items.push({ label: "Offline spread", value: `±${s.offlineSpread}`, sub: "yds (1 SD)" });
+  if (items.length === 0) return null;
+  return (
+    <div className="mt-4 grid grid-cols-2 gap-2.5">
+      {items.map((it) => (
+        <div key={it.label} className="rounded-2xl border border-border bg-card p-3.5">
+          <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-muted-foreground">{it.label}</p>
+          <p className="mt-1 font-stats text-[30px] leading-none tabular-nums text-primary">{it.value}</p>
+          {it.sub && <p className="mt-0.5 text-[12px] font-semibold text-muted-foreground">{it.sub}</p>}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function ShareButton({ attempt }: { attempt: TestAttempt }) {
+  const def = testDef(attempt.testId);
+  const share = async () => {
+    const what = attempt.testId === "fairway"
+      ? `${attempt.hits}/${attempt.total} fairways (${attempt.window} yd wide) with my ${attempt.club}`
+      : attempt.testId === "ladder"
+        ? `${attempt.hits}/${attempt.total} on the wedge ladder, all within ${attempt.window} yds`
+        : `${attempt.hits}/${attempt.total} within ${attempt.window} yds with my ${attempt.club}`;
+    const text = `I hit ${what} on the Range Rat ${def.name}. Can you beat it?`;
+    const url = `${window.location.origin}/tests`;
+    track("test_shared", { test: attempt.testId });
+    try {
+      if (navigator.share) { await navigator.share({ text, url }); return; }
+    } catch (e) {
+      if ((e as Error)?.name === "AbortError") return;
+    }
+    try {
+      await navigator.clipboard.writeText(`${text} ${url}`);
+      toast.success("Copied to clipboard");
+    } catch {
+      toast.error("Couldn't share. Try again.");
+    }
+  };
+  return (
+    <button
+      type="button"
+      onClick={share}
+      className="mt-4 w-full flex items-center justify-center gap-2 rounded-[14px] border border-primary/40 bg-primary/5 py-3.5 text-[14px] font-bold uppercase tracking-[0.06em] text-primary active:opacity-80"
+    >
+      <Share className="h-4 w-4" /> Share my score
+    </button>
+  );
+}
+
+// ─── Progress (Pro) ───────────────────────────────────────────────────────────
+
+function ProgressSection({ attempts, isPro }: { attempts: TestAttempt[]; isPro: boolean }) {
+  const [showPro, setShowPro] = useState(false);
+  // One line per test and club: "Stock Club Test · 7 Iron"
+  const groups = useMemo(() => {
+    const map = new Map<string, TestAttempt[]>();
+    for (const a of attempts) {
+      const k = attemptKey(a);
+      map.set(k, [...(map.get(k) ?? []), a]);
+    }
+    return [...map.entries()].sort((a, b) => b[1][b[1].length - 1].completedAt.localeCompare(a[1][a[1].length - 1].completedAt));
+  }, [attempts]);
+  const [key, setKey] = useState<string | null>(null);
+  const active = groups.find(([k]) => k === key) ?? groups[0];
+
+  if (!isPro) {
+    return (
+      <div className="relative mt-3 overflow-hidden rounded-[22px] border border-border bg-card">
+        <div className="blur-[6px] pointer-events-none select-none p-4" aria-hidden>
+          <TrendChart points={[52, 58, 55, 63, 60, 67, 70, 73]} pass={70} />
+          <div className="mt-3 grid grid-cols-3 gap-2">
+            {["Tests", "Avg", "Best"].map((l) => (
+              <div key={l} className="rounded-xl bg-muted p-2.5 text-center"><p className="font-stats text-[22px]">24</p><p className="text-[11px]">{l}</p></div>
+            ))}
+          </div>
+        </div>
+        <div className="absolute inset-0 flex flex-col items-center justify-center bg-background/40 px-6 text-center">
+          <div className="flex h-11 w-11 items-center justify-center rounded-2xl border border-gold-border bg-gold-bg">
+            <Lock className="h-5 w-5 text-gold" />
+          </div>
+          <p className="mt-2 text-[16px] font-bold">See your trend over time</p>
+          <p className="mt-1 text-[13px] text-muted-foreground">Every test saved, per club, with carry spread and miss pattern.</p>
+          <button
+            type="button"
+            onClick={() => setShowPro(true)}
+            className="mt-3 inline-flex items-center gap-1.5 rounded-[12px] bg-primary px-4 py-2.5 text-[13px] font-bold uppercase tracking-[0.06em] text-primary-foreground"
+          >
+            <Zap className="h-3.5 w-3.5" /> Unlock with Pro
+          </button>
+        </div>
+        <ProModal
+          open={showPro}
+          onClose={() => setShowPro(false)}
+          feature="test_history"
+          reason="Pro saves every test and shows your trend, carry spread and miss pattern over time, so you know the work is paying off."
+        />
+      </div>
+    );
+  }
+
+  if (!active) {
+    return (
+      <div className="mt-3 rounded-[22px] border border-dashed border-border p-5 text-center">
+        <p className="text-[15px] font-semibold">No tests yet</p>
+        <p className="mt-1 text-[13px] text-muted-foreground">Finish a test and your trend shows up here.</p>
+      </div>
+    );
+  }
+
+  const [, list] = active;
+  const first = list[0];
+  const def = testDef(first.testId);
+  const pcts = list.map((a) => Math.round((a.hits / a.total) * 100));
+  const recent = pcts.slice(-5);
+  const avgRecent = Math.round(recent.reduce((a, b) => a + b, 0) / recent.length);
+  const best = Math.max(...pcts);
+  const early = pcts.slice(0, Math.min(5, Math.floor(pcts.length / 2)));
+  const change = early.length > 0 && pcts.length >= 4
+    ? avgRecent - Math.round(early.reduce((a, b) => a + b, 0) / early.length)
+    : null;
+  const allShots = list.flatMap((a) => a.shots);
+  const all = summarize(allShots, first.testId);
+  const pattern = missPattern(all.misses);
+  const spreads = list
+    .filter((a) => a.monitor)
+    .map((a) => summarize(a.shots, a.testId).carrySpread)
+    .filter((n): n is number => n !== undefined);
+  const windows = new Set(list.map((a) => a.window));
+
+  return (
+    <div className="mt-3 space-y-3">
+      {groups.length > 1 && (
+        <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none]">
+          {groups.map(([k, l]) => (
+            <PillBtn key={k} active={k === active[0]} onClick={() => setKey(k)}>
+              {l[0].testId === "ladder" ? "Distance Ladder" : `${testDef(l[0].testId).name.replace(" Test", "")} · ${l[0].club}`}
+            </PillBtn>
+          ))}
+        </div>
+      )}
+
+      <div className="rounded-[22px] border border-border bg-card p-4">
+        <div className="flex items-baseline justify-between">
+          <p className="text-[15px] font-bold">{first.testId === "ladder" ? def.name : `${def.name} · ${first.club}`}</p>
+          <p className="text-[12px] font-semibold text-muted-foreground">% in</p>
+        </div>
+        <TrendChart points={pcts.slice(-12)} pass={Math.round(def.passPct * 100)} />
+        {windows.size > 1 && <p className="mt-1 text-[12px] text-muted-foreground">Includes tests at different windows ({[...windows].sort((a, b) => a - b).join(", ")} yds).</p>}
+        <div className="mt-3 grid grid-cols-3 gap-2">
+          <MiniStat label="Tests" value={String(list.length)} />
+          <MiniStat label="Last 5 avg" value={`${avgRecent}%`} />
+          <MiniStat label="Best" value={`${best}%`} />
+        </div>
+        {change !== null && change !== 0 && (
+          <p className={cn("mt-3 text-[14px] font-semibold", change > 0 ? "text-ok" : "text-foreground")}>
+            {change > 0 ? `Up ${change} points since your first tests.` : `Down ${Math.abs(change)} points since your first tests.`}
+          </p>
+        )}
+      </div>
+
+      {spreads.length >= 2 && (
+        <div className="rounded-[22px] border border-border bg-card p-4">
+          <div className="flex items-baseline justify-between">
+            <p className="text-[15px] font-bold">Carry spread</p>
+            <p className="text-[12px] font-semibold text-muted-foreground">yds, lower is better</p>
+          </div>
+          <TrendChart points={spreads.slice(-12)} invert />
+          <p className="mt-1 text-[13px] text-muted-foreground tabular-nums">
+            First ±{spreads[0]} yds, latest ±{spreads[spreads.length - 1]} yds.
+          </p>
+        </div>
+      )}
+
+      <div className="rounded-[22px] border border-border bg-card p-4">
+        <p className="text-[15px] font-bold">Miss pattern, all tests</p>
+        <MissCompass misses={all.misses} hits={all.hits} fairway={first.testId === "fairway"} />
+        {pattern && <p className="mt-3 text-[14px] font-semibold">{pattern}</p>}
+      </div>
+
+      <div className="rounded-[22px] border border-border bg-card overflow-hidden">
+        <p className="px-4 pt-3.5 pb-2 text-[15px] font-bold">History</p>
+        {[...list].reverse().slice(0, 10).map((a) => (
+          <div key={a.id} className="flex items-center gap-3 border-t border-border px-4 py-2.5">
+            <div className="min-w-0 flex-1">
+              <p className="text-[14px] font-semibold">
+                {new Date(a.completedAt).toLocaleDateString(undefined, { month: "short", day: "numeric" })}
+                <span className="ml-2 text-[12px] font-medium text-muted-foreground">{windowLabel(a.testId, a.window)}{a.monitor ? " · monitor" : ""}</span>
+              </p>
+            </div>
+            <span className="font-stats text-[22px] leading-none tabular-nums">{a.hits}/{a.total}</span>
+            {a.hits >= passMark(def) && <Check className="h-4 w-4 text-ok" />}
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function MiniStat({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="rounded-xl bg-muted/60 p-2.5 text-center">
+      <p className="font-stats text-[24px] leading-none tabular-nums">{value}</p>
+      <p className="mt-1 text-[11px] font-bold uppercase tracking-[0.1em] text-muted-foreground">{label}</p>
+    </div>
+  );
+}
+
+// Small line chart, one point per test, oldest on the left
+function TrendChart({ points, pass, invert = false }: { points: number[]; pass?: number; invert?: boolean }) {
+  const W = 320, H = 110, P = 10;
+  if (points.length < 2) {
+    return <p className="mt-3 text-[13px] text-muted-foreground">Take this test again to start your trend line.</p>;
+  }
+  const lo = invert ? 0 : Math.min(...points, pass ?? 100) - 5;
+  const hi = invert ? Math.max(...points) * 1.2 : 100;
+  const x = (i: number) => P + (i * (W - 2 * P)) / (points.length - 1);
+  const y = (v: number) => H - P - ((v - Math.max(0, lo)) / (hi - Math.max(0, lo) || 1)) * (H - 2 * P);
+  const d = points.map((v, i) => `${i === 0 ? "M" : "L"}${x(i).toFixed(1)},${y(v).toFixed(1)}`).join(" ");
+  return (
+    <svg viewBox={`0 0 ${W} ${H}`} className="mt-2 w-full h-[110px]" role="img" aria-label="Trend">
+      {pass !== undefined && (
+        <>
+          <line x1={P} x2={W - P} y1={y(pass)} y2={y(pass)} stroke="currentColor" className="text-ok" strokeDasharray="4 4" strokeWidth={1} opacity={0.7} />
+          <text x={W - P} y={y(pass) - 4} textAnchor="end" className="fill-ok text-[10px] font-bold">PASS</text>
+        </>
+      )}
+      <path d={d} fill="none" stroke="currentColor" className="text-primary" strokeWidth={2.5} strokeLinejoin="round" strokeLinecap="round" />
+      {points.map((v, i) => (
+        <circle key={i} cx={x(i)} cy={y(v)} r={i === points.length - 1 ? 4.5 : 3} className="fill-primary" />
+      ))}
+    </svg>
+  );
+}
+
+// ─── Shared bits ──────────────────────────────────────────────────────────────
+
+function BottomBar({ children }: { children: React.ReactNode }) {
+  return (
+    <div className="fixed inset-x-0 z-40 bg-gradient-to-t from-background via-background/95 to-transparent"
+         style={{ bottom: "calc(68px + env(safe-area-inset-bottom))" }}>
+      <div className="mx-auto w-full max-w-[430px] px-4 pt-5 pb-4">{children}</div>
+    </div>
+  );
+}
+
+function Section({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <div className="mt-6">
+      <p className="text-[13px] font-bold uppercase tracking-[0.2em] text-muted-foreground mb-2">{label}</p>
+      {children}
+    </div>
+  );
+}
+
+function Chip({ children }: { children: React.ReactNode }) {
+  return (
+    <span className="rounded-full border border-border bg-muted px-3 py-1 text-[13px] font-semibold text-muted-foreground">
+      {children}
+    </span>
+  );
+}
+
+function PillBtn({ active, onClick, children, block }: { active: boolean; onClick: () => void; children: React.ReactNode; block?: boolean }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={cn(
+        "shrink-0 whitespace-nowrap rounded-full border px-4 py-2 text-[14px] font-semibold transition-colors",
+        block && "w-full",
+        active ? "border-primary bg-primary text-primary-foreground" : "border-border bg-muted text-foreground active:opacity-80",
+      )}
+    >
+      {children}
+    </button>
+  );
+}
+
+function Stepper({ value, unit, step, min, max, onChange }: { value: number; unit: string; step: number; min: number; max: number; onChange: (n: number) => void }) {
+  const clamp = (n: number) => Math.min(max, Math.max(min, n));
+  return (
+    <div className="flex items-center gap-3">
+      <button type="button" aria-label="Less" onClick={() => onChange(clamp(value - step))} className="flex h-12 w-12 items-center justify-center rounded-[14px] border border-border bg-card active:bg-muted">
+        <Minus className="h-5 w-5" />
+      </button>
+      <div className="flex-1 text-center">
+        <span className="font-stats text-[40px] leading-none tabular-nums text-primary">{value}</span>
+        <span className="ml-1.5 text-[13px] font-bold uppercase tracking-[0.08em] text-muted-foreground">{unit}</span>
+      </div>
+      <button type="button" aria-label="More" onClick={() => onChange(clamp(value + step))} className="flex h-12 w-12 items-center justify-center rounded-[14px] border border-border bg-card active:bg-muted">
+        <Plus className="h-5 w-5" />
+      </button>
+    </div>
+  );
+}
