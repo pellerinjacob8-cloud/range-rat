@@ -23,7 +23,7 @@ interface AppShellProps {
 // Random Practice under Games)
 const tabs = [
   { href: "/", label: "Home", Icon: Home, also: [] },
-  { href: "/practice", label: "Practice", Icon: Target, also: [] },
+  { href: "/practice", label: "Practice", Icon: Target, also: ["/chipping", "/round-warmup"] },
   { href: "/tests", label: "Test", Icon: Crosshair, also: ["/combine"] },
   { href: "/games", label: "Games", Icon: Flag, also: ["/play"] },
   { href: "/profile", label: "Profile", Icon: User, also: [] },

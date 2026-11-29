@@ -1226,10 +1226,11 @@ function RangeCompletionView({
 // ─── Practice area picker ────────────────────────────────────────────────────
 
 function AreaPickerView({ onPick }: { onPick: (area: "range" | "putting") => void }) {
+  const navigate = useNavigate();
   const areas = [
     { key: "range" as const, icon: Target, label: "Driving Range", sub: "Full-swing session builder", soon: false },
     { key: "putting" as const, icon: CircleDot, label: "Putting Green", sub: "Stations, sets, and scoring", soon: false },
-    { key: "chipping" as const, icon: Flag, label: "Chipping", sub: "Around the green", soon: true },
+    { key: "chipping" as const, icon: Flag, label: "Chipping", sub: "Shot mix, distance ladder, Up and Down 9", soon: false },
   ];
   return (
     <AppShell showBack>
@@ -1245,7 +1246,7 @@ function AreaPickerView({ onPick }: { onPick: (area: "range" | "putting") => voi
               type="button"
               disabled={soon}
               aria-disabled={soon}
-              onClick={soon ? undefined : () => onPick(key as "range" | "putting")}
+              onClick={soon ? undefined : () => (key === "chipping" ? navigate({ to: "/chipping" }) : onPick(key))}
               className={cn(
                 "w-full flex items-center gap-4 rounded-[20px] border px-5 py-5 text-left transition",
                 soon

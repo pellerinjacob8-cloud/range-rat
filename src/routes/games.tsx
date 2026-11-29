@@ -1,6 +1,6 @@
 import { createFileRoute, Link, Outlet, useLocation } from "@tanstack/react-router";
 import { useState } from "react";
-import { ChevronRight, Flag, Grid3x3, Lock, Shuffle, Target, Zap } from "lucide-react";
+import { ChevronRight, CircleDot, Flag, Grid3x3, Lock, Shuffle, Target, Zap } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { useAuth } from "@/context/AuthContext";
 import { ProModal } from "@/components/ProModal";
@@ -52,6 +52,27 @@ function GamesPage() {
               <h2 className="font-display text-[22px] leading-none tracking-[-0.005em]">Closest to Pin</h2>
               <p className="mt-1.5 text-sm text-muted-foreground">
                 Two players. First to the target score wins.
+              </p>
+            </div>
+            <ChevronRight className="h-6 w-6 text-muted-foreground" />
+          </div>
+        </Link>
+
+        {/* Up and Down 9, free (chipping game, head to head) */}
+        <Link
+          to="/chipping"
+          search={{ play: "updown" }}
+          className="group block rounded-2xl border border-border bg-card p-5 shadow-sm transition active:scale-[0.99]"
+        >
+          <div className="flex items-center gap-4">
+            <div className="flex h-[52px] w-[52px] shrink-0 items-center justify-center rounded-xl bg-primary text-primary-foreground">
+              <CircleDot className="h-6 w-6" />
+            </div>
+            <div className="flex-1 min-w-0">
+              <p className="text-[9.5px] font-bold tracking-[0.18em] uppercase text-primary">2 PLAYERS · CHIPPING</p>
+              <h2 className="font-display text-[22px] leading-none tracking-[-0.005em]">Up and Down 9</h2>
+              <p className="mt-1.5 text-sm text-muted-foreground">
+                9 lies around the green, par 2 each. Lowest score wins.
               </p>
             </div>
             <ChevronRight className="h-6 w-6 text-muted-foreground" />
