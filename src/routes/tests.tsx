@@ -2,7 +2,7 @@ import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import {
-  ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Check, ChevronRight, Crosshair,
+  ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Check, ChevronRight, CircleDot, Crosshair,
   Lock, Minus, Play, Plus, RotateCcw, Share, Target, Trophy, Undo2, Zap,
 } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
@@ -160,12 +160,46 @@ function LobbyView({ attempts, isPro, onPick, onRunAgain }: {
               onRunAgain={onRunAgain}
             />
           ))}
+          <ComingSoonCard />
         </div>
 
         <SectionLabel>Your progress</SectionLabel>
         <ProgressSection attempts={attempts} combine={combine} isPro={isPro} />
       </div>
     </AppShell>
+  );
+}
+
+// Putting test isn't built yet. Taps are logged to see how many people want it.
+function ComingSoonCard() {
+  const [tapped, setTapped] = useState(false);
+  const tap = () => {
+    if (!tapped) track("coming_soon_tapped", { feature: "putting_test" });
+    setTapped(true);
+    toast.success("Coming soon. Thanks, that tells us you want it.");
+  };
+  return (
+    <button
+      type="button"
+      onClick={tap}
+      className="w-full rounded-[22px] border border-dashed border-border bg-card/60 p-4 text-left transition active:scale-[0.99]"
+    >
+      <div className="flex items-start gap-3.5">
+        <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-[14px] bg-muted text-muted-foreground">
+          <CircleDot className="h-5 w-5" />
+        </div>
+        <div className="min-w-0 flex-1">
+          <div className="flex items-center gap-2">
+            <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-muted-foreground">Putting</p>
+            <span className="rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-bold uppercase tracking-[0.1em] text-primary">Coming soon</span>
+          </div>
+          <h2 className="mt-0.5 font-display text-[24px] leading-none text-muted-foreground">Putting Test</h2>
+          <p className="mt-1.5 text-[14px] leading-snug text-muted-foreground">
+            {tapped ? "Noted. Thanks for the vote." : "Makes from 3, 6 and 9 feet, then lag putts inside 3 feet. Tap if you want it."}
+          </p>
+        </div>
+      </div>
+    </button>
   );
 }
 
