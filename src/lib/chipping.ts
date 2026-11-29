@@ -190,3 +190,17 @@ export function upDownScore(strokes: (number | undefined)[]) {
 export function toParLabel(n: number): string {
   return n === 0 ? "E" : n > 0 ? `+${n}` : String(n);
 }
+
+// Head to head: whoever won the last hole (fewest strokes) picks where the next
+// one is played from. A halved hole keeps the same picker. `first` picks hole 1.
+export function pickerFor(players: UpDownPlayer[], hole: number, first: number): number {
+  let picker = first;
+  for (let h = 0; h < hole; h++) {
+    const strokes = players.map((p) => p.strokes[h]);
+    if (strokes.some((s) => s === undefined)) break;
+    const low = Math.min(...(strokes as number[]));
+    const winners = strokes.flatMap((s, i) => (s === low ? [i] : []));
+    if (winners.length === 1) picker = winners[0];
+  }
+  return picker;
+}
