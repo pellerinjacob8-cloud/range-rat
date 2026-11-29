@@ -1,10 +1,10 @@
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { toast } from "sonner";
 import { useAuth } from "@/context/AuthContext";
 import { ProModal } from "@/components/ProModal";
 import { useMemo, useState, useEffect, useRef } from "react";
 import { BlockSessionView } from "@/components/BlockSessionView";
-import { Bookmark, BookmarkCheck, Check, ChevronRight, CircleDot, Flag, Lock, Plus, Share, Sparkles, Star, Target, Trash2, Trophy, Zap } from "lucide-react";
+import { Bookmark, BookmarkCheck, Check, ChevronRight, CircleDot, Flag, Flame, Lock, Plus, Share, Sparkles, Star, Target, Trash2, Trophy, Zap } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { Button } from "@/components/ui/button";
 import {
@@ -1273,6 +1273,22 @@ function AreaPickerView({ onPick }: { onPick: (area: "range" | "putting") => voi
             </button>
           ))}
         </div>
+
+        {/* Round Warm Up lives here (moved off Home's Quick tools) */}
+        <p className="mt-7 text-[13px] font-bold uppercase tracking-[0.2em] text-muted-foreground">Heading to the course?</p>
+        <Link
+          to="/round-warmup"
+          className="mt-3 flex w-full items-center gap-4 rounded-[20px] border border-border bg-card px-5 py-4 text-left transition active:scale-[0.99] active:bg-muted"
+        >
+          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-primary/10">
+            <Flame className="h-6 w-6 text-primary" />
+          </div>
+          <div className="min-w-0 flex-1">
+            <p className="font-bold text-[16px] uppercase tracking-[0.05em]">Round Warm Up</p>
+            <p className="mt-0.5 text-[13.5px] text-muted-foreground">A timed pre-round routine before you tee off</p>
+          </div>
+          <ChevronRight className="h-5 w-5 shrink-0 text-muted-foreground" />
+        </Link>
       </div>
     </AppShell>
   );

@@ -30,9 +30,12 @@ export const Route = createFileRoute("/profile")({
       { name: "description", content: "Your golfer profile, bag setup, and all-time stats." },
     ],
   }),
-  // ?view=yardage or ?view=bag opens that screen directly (from the Yardages page)
-  validateSearch: (search: Record<string, unknown>): { view?: "yardage" | "bag" } =>
-    search.view === "yardage" || search.view === "bag" ? { view: search.view } : {},
+  // ?view=yardage or ?view=bag opens that screen directly (from the Yardages page).
+  // ?log=1 opens the Log Round form (Home's Quick tools).
+  validateSearch: (search: Record<string, unknown>): { view?: "yardage" | "bag"; log?: boolean } => ({
+    ...(search.view === "yardage" || search.view === "bag" ? { view: search.view } : {}),
+    ...(search.log === true || search.log === 1 || search.log === "1" || search.log === "true" ? { log: true } : {}),
+  }),
   component: ProfilePage,
 });
 
@@ -112,7 +115,7 @@ function ProfilePage() {
   const [editing, setEditing] = useState(false);
   const [firstInput, setFirstInput] = useState(() => loadLocalProfile().firstName);
   const [lastInput, setLastInput] = useState(() => loadLocalProfile().lastName);
-  const { view } = Route.useSearch();
+  const { view, log: logFromLink } = Route.useSearch();
   const [subView, setSubView] = useState<SubView>(view ?? null);
   const [proOpen, setProOpen] = useState(false);
   const { theme, toggle: toggleTheme } = useTheme();
@@ -121,6 +124,7 @@ function ProfilePage() {
   const [trendOpen, setTrendOpen] = useState(true);
   const [statDetail, setStatDetail] = useState<StatKey | null>(null);
   const [logOpen, setLogOpen] = useState(false);
+  const [historyLoaded, setHistoryLoaded] = useState(false);
   const [removingRound, setRemovingRound] = useState<string | null>(null);
   const [roundInputs, setRoundInputs] = useState({ handicap: "", gir: "", fairways: "", putts: "", upAndDowns: "", date: new Date().toISOString().slice(0, 10) });
   const [portalLoading, setPortalLoading] = useState(false);
@@ -143,7 +147,10 @@ function ProfilePage() {
       try { localStorage.setItem("rangeRat_profile", JSON.stringify(p)); } catch {}
     });
     fetchSessions().then(setAllTimeSessions).catch(() => {});
-    fetchHandicapHistory().then(setRoundHistory);
+    fetchHandicapHistory()
+      .then(setRoundHistory)
+      .catch(() => {})
+      .finally(() => setHistoryLoaded(true));
     fetchBag().then((b) => setHasBag(b.length > 0));
     fetchYardages().then((y) => setHasYardages(Object.keys(y).length > 0));
   }, []);
@@ -213,6 +220,15 @@ function ProfilePage() {
     });
     setLogOpen(true);
   };
+
+  // From Home's "Log a round": open the form once history has loaded (so it
+  // prefills from the last round), then drop ?log so a refresh won't reopen it.
+  useEffect(() => {
+    if (!logFromLink || !historyLoaded) return;
+    openLogRound();
+    navigate({ to: "/profile", search: view ? { view } : {}, replace: true });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [logFromLink, historyLoaded]);
 
   const inRange = (raw: string, min: number, max: number) => {
     if (!raw) return true;
