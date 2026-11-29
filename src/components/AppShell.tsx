@@ -1,5 +1,5 @@
 import { Link, useRouter, useLocation } from "@tanstack/react-router";
-import { ChevronLeft, Flag, Home, Target, User } from "lucide-react";
+import { ChevronLeft, Crosshair, Flag, Home, Target, User } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 function RRLogo({ className }: { className?: string }) {
@@ -19,20 +19,23 @@ interface AppShellProps {
   hideTabBar?: boolean;
 }
 
+// `also`: other screens that belong to the tab (the Combine lives under Test,
+// Random Practice under Games)
 const tabs = [
-  { href: "/", label: "Home", Icon: Home },
-  { href: "/practice", label: "Practice", Icon: Target },
-  { href: "/games", label: "Games", Icon: Flag },
-  { href: "/profile", label: "Profile", Icon: User },
+  { href: "/", label: "Home", Icon: Home, also: [] },
+  { href: "/practice", label: "Practice", Icon: Target, also: [] },
+  { href: "/tests", label: "Test", Icon: Crosshair, also: ["/combine"] },
+  { href: "/games", label: "Games", Icon: Flag, also: ["/play"] },
+  { href: "/profile", label: "Profile", Icon: User, also: [] },
 ] as const;
 
 export function AppShell({ children, showBack = false, onBack, hideTabBar = false }: AppShellProps) {
   const router = useRouter();
   const location = useLocation();
 
-  function isActive(href: string) {
+  function isActive(href: string, also: readonly string[]) {
     if (href === "/") return location.pathname === "/";
-    return location.pathname.startsWith(href);
+    return [href, ...also].some((p) => location.pathname.startsWith(p));
   }
 
   return (
@@ -71,13 +74,13 @@ export function AppShell({ children, showBack = false, onBack, hideTabBar = fals
       {!hideTabBar && (
         <nav className="fixed bottom-0 left-0 right-0 z-40 bg-background/94 backdrop-blur-md border-t border-border">
           <div className="mx-auto flex w-full max-w-[430px] items-end justify-around pt-2 pb-[calc(18px+env(safe-area-inset-bottom))]">
-            {tabs.map(({ href, label, Icon }) => {
-              const active = isActive(href);
+            {tabs.map(({ href, label, Icon, also }) => {
+              const active = isActive(href, also);
               return (
                 <Link
                   key={href}
                   to={href}
-                  className="flex flex-col items-center gap-0.5 px-3 py-1 transition-opacity active:opacity-60"
+                  className="flex min-w-0 flex-1 flex-col items-center gap-0.5 px-1 py-1 transition-opacity active:opacity-60"
                 >
                   <Icon
                     size={22}
@@ -86,7 +89,7 @@ export function AppShell({ children, showBack = false, onBack, hideTabBar = fals
                   />
                   <span
                     className={cn(
-                      "text-[12px] uppercase tracking-[0.06em]",
+                      "text-[11px] uppercase tracking-[0.05em]",
                       active ? "font-bold text-primary" : "font-semibold text-muted-foreground"
                     )}
                   >

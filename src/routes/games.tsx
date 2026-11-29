@@ -1,6 +1,6 @@
 import { createFileRoute, Link, Outlet, useLocation } from "@tanstack/react-router";
 import { useState } from "react";
-import { ChevronRight, Flag, Grid3x3, Lock, Target, Zap } from "lucide-react";
+import { ChevronRight, Flag, Grid3x3, Lock, Shuffle, Target, Zap } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { useAuth } from "@/context/AuthContext";
 import { ProModal } from "@/components/ProModal";
@@ -143,6 +143,52 @@ function GamesPage() {
                 <h2 className="font-display text-[22px] leading-none tracking-[-0.005em]">Fairway Game</h2>
                 <p className="mt-1.5 text-sm text-muted-foreground">
                   Pick two markers. Hit your fairway. Track your %.
+                </p>
+              </div>
+              <ChevronRight className="h-6 w-6 text-muted-foreground" />
+            </div>
+          </button>
+        )}
+
+        {/* Random Practice, Pro (moved here from Home) */}
+        {isPro ? (
+          <Link
+            to="/play"
+            className="group block rounded-2xl border border-border bg-card p-5 shadow-sm transition active:scale-[0.99]"
+          >
+            <div className="flex items-center gap-4">
+              <div className="flex h-[52px] w-[52px] shrink-0 items-center justify-center rounded-xl bg-primary text-primary-foreground">
+                <Shuffle className="h-6 w-6" />
+              </div>
+              <div className="flex-1 min-w-0">
+                <p className="text-[9.5px] font-bold tracking-[0.18em] uppercase text-primary">SOLO OR 2 PLAYERS · ROULETTE</p>
+                <h2 className="font-display text-[22px] leading-none tracking-[-0.005em]">Random Practice</h2>
+                <p className="mt-1.5 text-sm text-muted-foreground">
+                  Shot roulette: random club, shape, and distance.
+                </p>
+              </div>
+              <ChevronRight className="h-6 w-6 text-muted-foreground" />
+            </div>
+          </Link>
+        ) : (
+          <button
+            type="button"
+            onClick={() => setProFeature("Random Practice")}
+            className="w-full rounded-2xl border border-border bg-card p-5 shadow-sm text-left active:scale-[0.99] transition relative overflow-hidden"
+          >
+            <div className="absolute top-3 right-3 flex items-center gap-1 rounded-full bg-gold-bg border border-gold-border px-2 py-0.5">
+              <Zap className="h-3 w-3 text-gold" />
+              <span className="text-[10px] font-bold text-gold uppercase tracking-wide">Pro</span>
+            </div>
+            <div className="flex items-center gap-4">
+              <div className="flex h-[52px] w-[52px] shrink-0 items-center justify-center rounded-xl bg-muted text-muted-foreground">
+                <Shuffle className="h-6 w-6" />
+              </div>
+              <div className="flex-1 min-w-0">
+                <p className="text-[9.5px] font-bold tracking-[0.18em] uppercase text-muted-foreground">SOLO OR 2 PLAYERS · ROULETTE</p>
+                <h2 className="font-display text-[22px] leading-none tracking-[-0.005em]">Random Practice</h2>
+                <p className="mt-1.5 text-sm text-muted-foreground">
+                  Shot roulette: random club, shape, and distance.
                 </p>
               </div>
               <ChevronRight className="h-6 w-6 text-muted-foreground" />
