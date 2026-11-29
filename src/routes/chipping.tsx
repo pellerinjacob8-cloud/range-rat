@@ -17,7 +17,7 @@ import {
 
 export const Route = createFileRoute("/chipping")({
   head: () => ({ meta: [{ title: "Chipping | Range Rat" }] }),
-  // ?play=updown opens Up and Down 9 set up for two players (from Games)
+  // ?play=updown opens Up and Down set up with a friend (from Games)
   validateSearch: (search: Record<string, unknown>): { play?: "updown" } =>
     search.play === "updown" ? { play: "updown" } : {},
   component: ChippingPage,
@@ -30,14 +30,14 @@ interface PracticeConfig { mode: ChipMode; balls: number; bunker: boolean }
 
 type Active =
   | { kind: "practice"; config: PracticeConfig; stations: ChipStation[]; results: ChipStationResult[]; sets: ChipSet[]; started: boolean }
-  | { kind: "updown"; players: UpDownPlayer[]; hole: number; first?: number };
+  | { kind: "updown"; players: UpDownPlayer[]; hole: number; first?: number; holes?: number | null };
 
 type Screen =
   | { kind: "home" }
   | { kind: "updown-setup"; players: number }
   | { kind: "active"; active: Active }
   | { kind: "practice-done"; config: PracticeConfig; stations: ChipStation[]; results: ChipStationResult[] }
-  | { kind: "updown-done"; players: UpDownPlayer[] };
+  | { kind: "updown-done"; players: UpDownPlayer[]; holes: number | null };
 
 function loadActive(): Active | null {
   try { const raw = localStorage.getItem(ACTIVE_KEY); return raw ? (JSON.parse(raw) as Active) : null; } catch { return null; }
@@ -50,8 +50,8 @@ function saveActive(a: Active) {
   saveActiveMarker({
     type: "chipping",
     route: "/chipping",
-    label: a.kind === "updown" ? "Up and Down 9" : `Chipping: ${modeLabel(a.config.mode)}`,
-    subtitle: a.kind === "updown" ? `Hole ${Math.min(a.hole + 1, 9)} of 9` : `Shot ${Math.min(a.results.length + 1, a.stations.length)} of ${a.stations.length}`,
+    label: a.kind === "updown" ? "Up and Down" : `Chipping: ${modeLabel(a.config.mode)}`,
+    subtitle: a.kind === "updown" ? (a.holes === null ? `Hole ${a.hole + 1}` : `Hole ${a.hole + 1} of ${a.holes ?? 9}`) : `Shot ${Math.min(a.results.length + 1, a.stations.length)} of ${a.stations.length}`,
   });
 }
 function clearActive() {
@@ -127,12 +127,12 @@ function ChippingPage() {
     setScreen({ kind: "active", active });
   };
 
-  const startUpDown = (names: string[]) => {
-    // Head to head: a coin flip decides who picks the first spot
-    const first = names.length > 1 ? (Math.random() < 0.5 ? 0 : 1) : 0;
-    const active: Active = { kind: "updown", players: names.map((name) => ({ name, strokes: [] })), hole: 0, first };
+  const startUpDown = (names: string[], holes: number | null) => {
+    // With friends: a coin flip decides who picks the first spot
+    const first = Math.floor(Math.random() * names.length);
+    const active: Active = { kind: "updown", players: names.map((name) => ({ name, strokes: [] })), hole: 0, first, holes };
     saveActive(active);
-    track("game_started", { game: "up_and_down", players: names.length });
+    track("game_started", { game: "up_and_down", players: names.length, holes: holes ?? "unlimited" });
     setScreen({ kind: "active", active });
   };
 
@@ -152,23 +152,23 @@ function ChippingPage() {
     setScreen({ kind: "practice-done", config: a.config, stations: a.stations, results });
   };
 
-  const finishUpDown = (players: UpDownPlayer[]) => {
+  const finishUpDown = (players: UpDownPlayer[], holes: number | null) => {
     clearActive();
     const me = upDownScore(players[0].strokes);
     // The account holder is player 1; their score is what gets saved
-    // Head to head holes are picked by the players, so keep them apart from solo bests on the fixed 9
+    // Games with friends are kept apart from solo bests
     const goal = players.length > 1 ? "chipping-updown-h2h" : "chipping-updown";
     saveChipSession(goal, me.played, me.played, me.upAndDowns, me.played);
-    track("game_completed", { game: "up_and_down", players: players.length, score_or_result: `${me.upAndDowns}/9 ${toParLabel(me.toPar)}` });
+    track("game_completed", { game: "up_and_down", players: players.length, score_or_result: `${me.upAndDowns}/${me.played} ${toParLabel(me.toPar)}`, holes: holes ?? "unlimited" });
     countFinished();
     setHistory((h) => h ? [{ id: newId(), completedAt: new Date().toISOString(), filters: { goal, bucket: "chipping", time: 0 }, totalBalls: me.played, drillCount: me.played, area: "chipping", makes: me.upAndDowns, attempts: me.played }, ...h] : h);
-    setScreen({ kind: "updown-done", players });
+    setScreen({ kind: "updown-done", players, holes });
   };
 
   if (screen.kind === "active") {
     const a = screen.active;
     if (a.kind === "practice") return <PracticeRunner active={a} onUpdate={update} onFinish={(r) => finishPractice(a, r)} onQuit={quit} />;
-    return <UpDownRunner active={a} onUpdate={update} onFinish={finishUpDown} onQuit={quit} />;
+    return <UpDownRunner active={a} onUpdate={update} onFinish={(ps) => finishUpDown(ps, a.holes === undefined ? 9 : a.holes)} onQuit={quit} />;
   }
   if (screen.kind === "practice-done") {
     return (
@@ -185,7 +185,7 @@ function ChippingPage() {
       <UpDownResults
         players={screen.players}
         history={chipHistory}
-        onAgain={() => startUpDown(screen.players.map((p) => p.name))}
+        onAgain={() => startUpDown(screen.players.map((p) => p.name), screen.holes)}
         onDone={() => setScreen({ kind: "home" })}
       />
     );
@@ -227,7 +227,7 @@ function ChippingHome({ history, loaded, onStart, onUpDown }: {
           Drop a few balls, chip, rake them back. One tap per set, so the phone stays in your pocket.
         </p>
 
-        {/* Up and Down 9: the pressure game */}
+        {/* Up and Down: the pressure game */}
         <button
           type="button"
           onClick={onUpDown}
@@ -238,12 +238,12 @@ function ChippingHome({ history, loaded, onStart, onUpDown }: {
               <Flag className="h-5 w-5 text-white" />
             </div>
             <div className="min-w-0 flex-1">
-              <p className="text-[12px] font-bold uppercase tracking-[0.16em] text-white/70">Game · 1 or 2 players</p>
-              <h2 className="mt-0.5 font-display text-[24px] leading-none text-white">Up and Down 9</h2>
+              <p className="text-[12px] font-bold uppercase tracking-[0.16em] text-white/70">Game · 1 to 4 players</p>
+              <h2 className="mt-0.5 font-display text-[24px] leading-none text-white">Up and Down</h2>
               <p className="mt-1 text-[13.5px] leading-snug text-white/70">
                 {lastUpDown
                   ? `Last ${lastUpDown.makes ?? 0} of ${lastUpDown.attempts ?? 9}${bestUpDown > 0 ? ` · Best ${bestUpDown} of 9` : ""}. One ball per hole, par 2.`
-                  : "9 lies, one ball each. Chip, putt out, par 2. How many can you save?"}
+                  : "Pick a spot, one ball, chip and putt out. Par 2. 9, 18 or keep going."}
               </p>
             </div>
             <ChevronRight className="h-5 w-5 shrink-0 text-white/70" />
@@ -608,64 +608,107 @@ function PracticeResults({ config, stations, results, history, onAgain, onDone }
   );
 }
 
-// ─── Up and Down 9 ───────────────────────────────────────────────────────────
+// ─── Up and Down ─────────────────────────────────────────────────────────────
 
-function UpDownSetup({ initialPlayers, onBack, onStart }: { initialPlayers: number; onBack: () => void; onStart: (names: string[]) => void }) {
+const HOLE_CHOICES: { value: number | null; label: string }[] = [
+  { value: 9, label: "9 holes" },
+  { value: 18, label: "18 holes" },
+  { value: null, label: "Unlimited" },
+];
+const MAX_PLAYERS = 4;
+
+function UpDownSetup({ initialPlayers, onBack, onStart }: { initialPlayers: number; onBack: () => void; onStart: (names: string[], holes: number | null) => void }) {
   const me = loadProfileName() || "You";
-  const [two, setTwo] = useState(initialPlayers === 2);
-  const [friend, setFriend] = useState("");
-  const names = two ? [me, friend.trim() || "Player 2"] : [me];
+  const [friends, setFriends] = useState<string[]>(() => Array.from({ length: Math.max(0, initialPlayers - 1) }, () => ""));
+  const [holes, setHoles] = useState<number | null>(9);
+  const names = [me, ...friends.map((f, i) => f.trim() || `Player ${i + 2}`)];
+  const multi = names.length > 1;
   return (
     <AppShell showBack onBack={onBack}>
       <div className="pb-36">
         <p className="pt-2 text-[13px] font-bold uppercase tracking-[0.2em] text-muted-foreground">Chipping game</p>
-        <h1 className="mt-1.5 font-display text-[40px] leading-[0.98] tracking-[-0.01em]">Up and Down 9.</h1>
+        <h1 className="mt-1.5 font-display text-[40px] leading-[0.98] tracking-[-0.01em]">Up and Down.</h1>
         <p className="mt-2.5 text-[15px] text-muted-foreground">
-          9 holes around the practice green. Drop one ball, chip it, putt it out. Two shots is par.{" "}
-          {two ? "Win a hole and you pick where the next one is played from." : "Same 9 lies every time, so you can beat your score."}
+          Drop one ball anywhere around the green, chip it, putt it out. Every hole is par 2.
         </p>
 
-        <p className="mt-6 mb-2 text-[13px] font-bold uppercase tracking-[0.2em] text-muted-foreground">Players</p>
-        <div className="grid grid-cols-2 gap-2">
-          <PlayerPill active={!two} onClick={() => setTwo(false)} Icon={UserRound}>Just me</PlayerPill>
-          <PlayerPill active={two} onClick={() => setTwo(true)} Icon={Plus}>Head to head</PlayerPill>
-        </div>
-        {two && (
-          <input
-            value={friend}
-            onChange={(e) => setFriend(e.target.value.slice(0, 20))}
-            placeholder="Friend's name"
-            className="mt-3 h-12 w-full rounded-[14px] border border-border bg-card px-4 text-[16px] outline-none focus:border-primary"
-          />
-        )}
-
-        {two ? (
-          <div className="mt-6 rounded-2xl border border-border bg-card px-4 py-3.5">
-            <p className="text-[15px] font-bold">How it works</p>
-            <ul className="mt-2 space-y-1.5 text-[14px] leading-snug text-muted-foreground">
-              <li>A coin flip picks who chooses the first spot.</li>
-              <li>Both players drop one ball at that spot and play it out.</li>
-              <li>Fewest strokes wins the hole and picks the next spot. A tie keeps the same picker.</li>
-              <li>Lowest total after 9 wins.</li>
-            </ul>
-          </div>
-        ) : (
-        <div className="mt-6 rounded-2xl border border-border bg-card overflow-hidden">
-          <p className="px-4 pt-3.5 pb-2 text-[15px] font-bold">The 9 holes</p>
-          {UPDOWN_HOLES.map((h) => (
-            <div key={h.n} className="flex items-center gap-3 border-t border-border px-4 py-2.5">
-              <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-muted text-[12px] font-bold tabular-nums">{h.n}</span>
-              <p className="min-w-0 flex-1 text-[14px] font-semibold">{h.lie}</p>
-              <span className="text-[13px] font-semibold text-muted-foreground">{h.distance}</span>
-            </div>
+        <p className="mt-6 mb-2 text-[13px] font-bold uppercase tracking-[0.2em] text-muted-foreground">Holes</p>
+        <div className="grid grid-cols-3 gap-2">
+          {HOLE_CHOICES.map((c) => (
+            <button
+              key={c.label}
+              type="button"
+              onClick={() => setHoles(c.value)}
+              className={cn(
+                "h-12 rounded-[14px] border text-[15px] font-bold transition-colors",
+                holes === c.value ? "border-primary bg-primary text-primary-foreground" : "border-border bg-muted active:opacity-80",
+              )}
+            >
+              {c.label}
+            </button>
           ))}
         </div>
-        )}
+
+        <p className="mt-6 mb-2 text-[13px] font-bold uppercase tracking-[0.2em] text-muted-foreground">Players</p>
+        <div className="space-y-2">
+          <div className="flex h-12 items-center gap-2.5 rounded-[14px] border border-border bg-card px-4">
+            <UserRound className="h-4 w-4 text-muted-foreground" />
+            <span className="text-[16px] font-semibold">{me}</span>
+          </div>
+          {friends.map((f, i) => (
+            <div key={i} className="flex items-center gap-2">
+              <input
+                value={f}
+                onChange={(e) => setFriends((fs) => fs.map((x, j) => (j === i ? e.target.value.slice(0, 20) : x)))}
+                placeholder={`Player ${i + 2} name`}
+                className="h-12 min-w-0 flex-1 rounded-[14px] border border-border bg-card px-4 text-[16px] outline-none focus:border-primary"
+              />
+              <button
+                type="button"
+                aria-label={`Remove player ${i + 2}`}
+                onClick={() => setFriends((fs) => fs.filter((_, j) => j !== i))}
+                className="flex h-12 w-12 shrink-0 items-center justify-center rounded-[14px] border border-border text-muted-foreground active:bg-muted"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+          ))}
+          {names.length < MAX_PLAYERS && (
+            <button
+              type="button"
+              onClick={() => setFriends((fs) => [...fs, ""])}
+              className="flex h-12 w-full items-center justify-center gap-2 rounded-[14px] border-2 border-dashed border-border text-[14px] font-bold uppercase tracking-[0.06em] text-muted-foreground active:bg-muted"
+            >
+              <Plus className="h-4 w-4" /> Add player
+            </button>
+          )}
+        </div>
+
+        <div className="mt-6 rounded-2xl border border-border bg-card px-4 py-3.5">
+          <p className="text-[15px] font-bold">How it works</p>
+          <ul className="mt-2 list-disc space-y-1.5 pl-4 text-[14px] leading-snug text-muted-foreground">
+            {multi ? (
+              <>
+                <li>A coin flip picks who chooses the first spot.</li>
+                <li>Everyone drops one ball at that spot and plays it out.</li>
+                <li>Lowest score on the hole picks the next spot, like the tee box. A tie keeps the same picker.</li>
+                <li>Lowest total wins.</li>
+              </>
+            ) : (
+              <>
+                <li>Pick any spot: fringe, rough, a bunker, a downhill lie. Mix it up.</li>
+                <li>Stuck? Each hole suggests a shot.</li>
+                <li>Count your up and downs. Par is 2 a hole.</li>
+              </>
+            )}
+            {holes === null && <li>Play as many holes as you like and tap Finish when you're done.</li>}
+          </ul>
+        </div>
       </div>
       <BottomBar>
         <button
           type="button"
-          onClick={() => onStart(names)}
+          onClick={() => onStart(names, holes)}
           className="h-14 w-full rounded-[14px] bg-primary text-primary-foreground font-bold text-[15px] uppercase tracking-[0.06em] active:opacity-90"
         >
           Tee off
@@ -673,6 +716,17 @@ function UpDownSetup({ initialPlayers, onBack, onStart }: { initialPlayers: numb
       </BottomBar>
     </AppShell>
   );
+}
+
+// Holes every player has a score on
+function completeHoles(players: UpDownPlayer[]): number {
+  let n = 0;
+  while (players.every((p) => p.strokes[n] !== undefined)) n++;
+  return n;
+}
+
+function trimTo(players: UpDownPlayer[], n: number): UpDownPlayer[] {
+  return players.map((p) => ({ ...p, strokes: p.strokes.slice(0, n) }));
 }
 
 function UpDownRunner({ active, onUpdate, onFinish, onQuit }: {
@@ -683,25 +737,36 @@ function UpDownRunner({ active, onUpdate, onFinish, onQuit }: {
 }) {
   useWakeLock();
   const { players, hole } = active;
-  const h = UPDOWN_HOLES[hole];
+  // Older saved rounds have no `holes`; they were 9
+  const total = active.holes === undefined ? 9 : active.holes;
+  const idea = UPDOWN_HOLES[hole % UPDOWN_HOLES.length];
   const [confirmQuit, setConfirmQuit] = useState(false);
   const solo = players.length === 1;
+  const isLast = total !== null && hole >= total - 1;
   const advanceTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(() => () => { if (advanceTimer.current) clearTimeout(advanceTimer.current); }, []);
 
-  if (!h) return null;
-
   const picker = solo ? 0 : pickerFor(players, hole, active.first ?? 0);
-  const prevPicker = hole > 0 && !solo ? pickerFor(players, hole - 1, active.first ?? 0) : null;
-  const pickReason = hole === 0
-    ? "Won the coin flip"
-    : picker !== prevPicker
-      ? `Won hole ${hole}`
-      : (() => {
-          const last = players.map((p) => p.strokes[hole - 1]);
-          const low = Math.min(...(last as number[]));
-          return last.filter((x) => x === low).length > 1 ? `Hole ${hole} tied, picks again` : `Won hole ${hole}`;
-        })();
+  let pickReason = "Coin flip";
+  if (hole > 0 && !solo) {
+    const last = players.map((p) => p.strokes[hole - 1] as number);
+    const low = Math.min(...last);
+    pickReason = last.filter((x) => x === low).length > 1 ? `Hole ${hole} tied, picks again` : `Won hole ${hole}`;
+  }
+
+  const finishNow = (ps: UpDownPlayer[]) => {
+    if (advanceTimer.current) clearTimeout(advanceTimer.current);
+    const n = completeHoles(ps);
+    if (n === 0) { onQuit(); return; }
+    onFinish(trimTo(ps, n));
+  };
+
+  const goNext = (ps = players) => {
+    if (advanceTimer.current) clearTimeout(advanceTimer.current);
+    if (isLast) { onFinish(trimTo(ps, total as number)); return; }
+    onUpdate({ ...active, players: ps, hole: hole + 1 });
+    try { window.scrollTo({ top: 0, behavior: "smooth" }); } catch {}
+  };
 
   const setStrokes = (p: number, strokes: number) => {
     const next = players.map((pl, i) => {
@@ -712,7 +777,7 @@ function UpDownRunner({ active, onUpdate, onFinish, onQuit }: {
     });
     onUpdate({ ...active, players: next });
     try { navigator.vibrate?.(12); } catch {}
-    // Solo: move on by itself after a beat; head to head waits for Next
+    // Solo: move on by itself after a beat; with friends it waits for Next
     if (solo) {
       if (advanceTimer.current) clearTimeout(advanceTimer.current);
       advanceTimer.current = setTimeout(() => goNext(next), 550);
@@ -720,51 +785,41 @@ function UpDownRunner({ active, onUpdate, onFinish, onQuit }: {
   };
 
   const allIn = players.every((p) => p.strokes[hole] !== undefined);
-  const goNext = (ps = players) => {
-    if (advanceTimer.current) clearTimeout(advanceTimer.current);
-    if (hole >= UPDOWN_HOLES.length - 1) { onFinish(ps); return; }
-    onUpdate({ ...active, players: ps, hole: hole + 1 });
-    try { window.scrollTo({ top: 0, behavior: "smooth" }); } catch {}
-  };
   const goBack = () => {
     if (advanceTimer.current) clearTimeout(advanceTimer.current);
     if (hole > 0) onUpdate({ ...active, hole: hole - 1 });
   };
+  const done = completeHoles(players);
 
   return (
     <AppShell showBack onBack={() => setConfirmQuit(true)}>
-      <div className="-mx-4 h-1 overflow-hidden bg-muted" style={{ width: "calc(100% + 2rem)" }}>
-        <div className="h-full bg-primary transition-all duration-300" style={{ width: `${(hole / UPDOWN_HOLES.length) * 100}%` }} />
-      </div>
+      {total !== null && (
+        <div className="-mx-4 h-1 overflow-hidden bg-muted" style={{ width: "calc(100% + 2rem)" }}>
+          <div className="h-full bg-primary transition-all duration-300" style={{ width: `${(hole / total) * 100}%` }} />
+        </div>
+      )}
       <div className="pt-4 pb-36">
         <div className="flex items-center justify-between">
-          <p className="text-[13px] font-bold uppercase tracking-[0.2em] text-muted-foreground tabular-nums">Hole {h.n} of 9 · Par {PAR_PER_HOLE}</p>
+          <p className="text-[13px] font-bold uppercase tracking-[0.2em] text-muted-foreground tabular-nums">
+            Hole {hole + 1}{total !== null ? ` of ${total}` : ""} · Par {PAR_PER_HOLE}
+          </p>
           <button type="button" onClick={() => setConfirmQuit(true)} className="text-[13px] font-bold uppercase tracking-[0.08em] text-muted-foreground">End</button>
         </div>
 
-        {solo ? (
-          <div key={hole} className="mt-3 rounded-2xl border border-border bg-card px-5 py-4 motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-right-6 duration-300">
-            <p className="text-[13px] font-bold uppercase tracking-[0.16em] text-primary">Drop one ball</p>
-            <h1 className="mt-1 font-display text-[36px] leading-none">{h.lie}</h1>
-            <p className="mt-1 font-stats text-[26px] leading-none text-muted-foreground">{h.distance}</p>
-            <p className="mt-3 text-[14px] leading-relaxed text-muted-foreground">{h.note}</p>
-          </div>
-        ) : (
-          <div key={hole} className="mt-3 rounded-2xl border border-border bg-card px-5 py-4 motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-right-6 duration-300">
-            <p className="text-[13px] font-bold uppercase tracking-[0.16em] text-primary">{pickReason}</p>
-            <h1 className="mt-1 font-display text-[36px] leading-none">{players[picker].name} picks the spot</h1>
-            <p className="mt-3 text-[14px] leading-relaxed text-muted-foreground">
-              Any lie, any distance around the green. Both players drop one ball there and play it out.
-            </p>
-            <p className="mt-2 text-[13px] text-muted-foreground">
-              <span className="font-semibold text-foreground">Need an idea?</span> {h.lie}, {h.distance}.
-            </p>
-          </div>
-        )}
+        <div key={hole} className="mt-3 rounded-2xl border border-border bg-card px-5 py-4 motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-right-6 duration-300">
+          <p className="text-[13px] font-bold uppercase tracking-[0.16em] text-primary">{solo ? "Drop one ball" : pickReason}</p>
+          <h1 className="mt-1 font-display text-[34px] leading-none">{solo ? "Pick your spot" : `${players[picker].name} picks the spot`}</h1>
+          <p className="mt-3 text-[14px] leading-relaxed text-muted-foreground">
+            {solo ? "Any lie, any distance around the green. Chip it and putt it out." : "Any lie, any distance around the green. Everyone drops one ball there and plays it out."}
+          </p>
+          <p className="mt-2 text-[13px] text-muted-foreground">
+            <span className="font-semibold text-foreground">Need an idea?</span> {idea.lie}, {idea.distance}. {idea.note}
+          </p>
+        </div>
 
         <div className="mt-4 space-y-3">
           {players.map((p, pi) => {
-            const sc = upDownScore(p.strokes);
+            const sc = upDownScore(p.strokes.slice(0, done));
             const cur = p.strokes[hole];
             return (
               <div key={pi} className="rounded-2xl border border-border bg-card p-3.5">
@@ -796,6 +851,10 @@ function UpDownRunner({ active, onUpdate, onFinish, onQuit }: {
             );
           })}
         </div>
+
+        {/* The card stays on screen the whole round */}
+        <p className="mt-5 mb-2 text-[13px] font-bold uppercase tracking-[0.2em] text-muted-foreground">Scorecard</p>
+        <Scorecard players={players} holes={Math.max(hole + 1, done)} current={hole} solo={solo} onPick={(h) => onUpdate({ ...active, hole: h })} />
       </div>
 
       <BottomBar>
@@ -808,13 +867,23 @@ function UpDownRunner({ active, onUpdate, onFinish, onQuit }: {
           >
             Back
           </button>
+          {total === null && (
+            <button
+              type="button"
+              disabled={done === 0}
+              onClick={() => finishNow(players)}
+              className="flex-1 h-14 rounded-[14px] border border-primary/40 bg-primary/5 text-[13px] font-bold uppercase tracking-[0.06em] text-primary disabled:opacity-30 active:opacity-80"
+            >
+              Finish
+            </button>
+          )}
           <button
             type="button"
             disabled={!allIn}
             onClick={() => goNext()}
             className="flex-[2] h-14 rounded-[14px] bg-primary text-primary-foreground text-[15px] font-bold uppercase tracking-[0.06em] disabled:opacity-40 active:opacity-90"
           >
-            {hole >= UPDOWN_HOLES.length - 1 ? "Finish" : "Next hole"}
+            {isLast ? "Finish" : "Next hole"}
           </button>
         </div>
       </BottomBar>
@@ -822,14 +891,62 @@ function UpDownRunner({ active, onUpdate, onFinish, onQuit }: {
       {confirmQuit && (
         <QuitSheet
           title="End the round?"
-          body="Up and Down 9 only counts when all 9 holes are played, so this one won't be saved."
+          body={done > 0 ? `Your ${done} finished hole${done > 1 ? "s" : ""} will be saved.` : "No holes are finished yet, so nothing will be saved."}
           keepLabel="Keep playing"
-          endLabel="End"
+          endLabel={done > 0 ? "Save and end" : "End"}
           onKeep={() => setConfirmQuit(false)}
-          onEnd={onQuit}
+          onEnd={() => finishNow(players)}
         />
       )}
     </AppShell>
+  );
+}
+
+// Hole-by-hole card. Scrolls sideways past 9 holes; tap a hole to fix a score.
+function Scorecard({ players, holes, current, solo, onPick }: {
+  players: UpDownPlayer[]; holes: number; current?: number; solo: boolean; onPick?: (hole: number) => void;
+}) {
+  const cols = Array.from({ length: holes }, (_, i) => i);
+  return (
+    <div className="overflow-x-auto rounded-2xl border border-border bg-card">
+      <table className="w-full text-center text-[13px] tabular-nums">
+        <thead>
+          <tr className="text-muted-foreground">
+            <th className="sticky left-0 bg-card px-2 py-2 text-left font-bold">Hole</th>
+            {cols.map((h) => (
+              <th key={h} className={cn("min-w-[30px] px-1 py-2 font-bold", h === current && "text-primary")}>
+                {onPick ? <button type="button" onClick={() => onPick(h)} className="w-full">{h + 1}</button> : h + 1}
+              </th>
+            ))}
+            <th className="px-2 py-2 font-bold">Tot</th>
+          </tr>
+        </thead>
+        <tbody>
+          {players.map((p, i) => {
+            const sc = upDownScore(p.strokes.slice(0, holes));
+            return (
+              <tr key={i} className="border-t border-border">
+                <td className="sticky left-0 max-w-[72px] truncate bg-card px-2 py-2 text-left font-semibold">{solo ? "Shots" : p.name}</td>
+                {cols.map((h) => {
+                  const s = p.strokes[h];
+                  return (
+                    <td key={h} className={cn("px-1 py-2", h === current && "bg-primary/5")}>
+                      <span className={cn(
+                        "inline-flex h-6 w-6 items-center justify-center rounded-full font-bold",
+                        s === undefined ? "text-muted-foreground" : s === 1 ? "bg-gold-bg text-gold" : s <= PAR_PER_HOLE ? "bg-ok/15 text-ok" : "bg-muted",
+                      )}>
+                        {s === undefined ? "–" : s === 4 ? "4+" : s}
+                      </span>
+                    </td>
+                  );
+                })}
+                <td className="px-2 py-2 font-bold">{sc.played > 0 ? sc.total : "–"}</td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
   );
 }
 
@@ -838,18 +955,19 @@ function UpDownResults({ players, history, onAgain, onDone }: {
 }) {
   const scores = players.map((p) => ({ p, s: upDownScore(p.strokes) }));
   const me = scores[0].s;
+  const holes = me.played;
   const solo = players.length === 1;
-  // history[0] is this round; best of the rounds before it
-  const before = history.filter((s) => s.filters.goal === "chipping-updown" && s.attempts === 9).slice(1);
+  // history[0] is this round; best of the earlier solo rounds with the same hole count
+  const before = history.filter((s) => s.filters.goal === "chipping-updown" && s.attempts === holes).slice(1);
   const prevBest = before.reduce((b, s) => Math.max(b, s.makes ?? 0), -1);
-  const isPb = before.length > 0 && me.upAndDowns > prevBest;
+  const isPb = solo && before.length > 0 && me.upAndDowns > prevBest;
   const low = Math.min(...scores.map((x) => x.s.total));
   const winners = scores.filter((x) => x.s.total === low);
 
   const share = async () => {
     const text = solo
-      ? `I got up and down ${me.upAndDowns} of 9 (${toParLabel(me.toPar)}) on Range Rat's Up and Down 9. Can you beat it?`
-      : `Up and Down 9 on Range Rat: ${scores.map((x) => `${x.p.name} ${x.s.upAndDowns}/9 (${toParLabel(x.s.toPar)})`).join(", ")}.`;
+      ? `I got up and down ${me.upAndDowns} of ${holes} (${toParLabel(me.toPar)}) on Range Rat's Up and Down game. Can you beat it?`
+      : `Up and Down on Range Rat, ${holes} holes: ${scores.map((x) => `${x.p.name} ${toParLabel(x.s.toPar)}`).join(", ")}.`;
     const url = `${window.location.origin}/chipping`;
     track("game_shared", { game: "up_and_down" });
     try { if (navigator.share) { await navigator.share({ text, url }); return; } } catch (e) { if ((e as Error)?.name === "AbortError") return; }
@@ -859,11 +977,11 @@ function UpDownResults({ players, history, onAgain, onDone }: {
   return (
     <AppShell showBack onBack={onDone}>
       <div className="pb-36">
-        <p className="pt-2 text-[13px] font-bold uppercase tracking-[0.2em] text-muted-foreground">Up and Down 9</p>
+        <p className="pt-2 text-[13px] font-bold uppercase tracking-[0.2em] text-muted-foreground">Up and Down · {holes} hole{holes > 1 ? "s" : ""}</p>
         {solo ? (
           <>
             <div className="mt-3 flex items-end gap-3">
-              <span className="font-stats text-[84px] leading-none tabular-nums text-primary">{me.upAndDowns}<span className="text-muted-foreground/60">/9</span></span>
+              <span className="font-stats text-[84px] leading-none tabular-nums text-primary">{me.upAndDowns}<span className="text-muted-foreground/60">/{holes}</span></span>
               <span className="pb-3 text-[15px] font-semibold text-muted-foreground">up and downs</span>
             </div>
             <p className="mt-1 text-[15px] text-muted-foreground tabular-nums">
@@ -877,11 +995,11 @@ function UpDownResults({ players, history, onAgain, onDone }: {
               {winners.length > 1 ? "All square." : `${winners[0].p.name} wins.`}
             </h1>
             <div className="mt-4 space-y-2">
-              {scores.map(({ p, s }, i) => (
+              {[...scores].sort((a, b) => a.s.total - b.s.total).map(({ p, s }, i) => (
                 <div key={i} className={cn("flex items-center justify-between rounded-2xl border px-4 py-3", s.total === low ? "border-primary bg-primary/5" : "border-border bg-card")}>
                   <div>
                     <p className="text-[16px] font-bold">{p.name}</p>
-                    <p className="text-[12.5px] text-muted-foreground">{s.upAndDowns} of 9 saved{s.chipIns > 0 ? ` · ${s.chipIns} chip-in${s.chipIns > 1 ? "s" : ""}` : ""}</p>
+                    <p className="text-[12.5px] text-muted-foreground">{s.upAndDowns} of {holes} saved{s.chipIns > 0 ? ` · ${s.chipIns} chip-in${s.chipIns > 1 ? "s" : ""}` : ""}</p>
                   </div>
                   <p className="font-stats text-[30px] leading-none tabular-nums">{toParLabel(s.toPar)}</p>
                 </div>
@@ -890,36 +1008,8 @@ function UpDownResults({ players, history, onAgain, onDone }: {
           </>
         )}
 
-        {/* Hole by hole */}
-        <div className="mt-5 overflow-x-auto rounded-2xl border border-border bg-card">
-          <table className="w-full text-center text-[13px] tabular-nums">
-            <thead>
-              <tr className="text-muted-foreground">
-                <th className="px-2 py-2 text-left font-bold">Hole</th>
-                {UPDOWN_HOLES.map((h) => <th key={h.n} className="px-1 py-2 font-bold">{h.n}</th>)}
-              </tr>
-            </thead>
-            <tbody>
-              {players.map((p, i) => (
-                <tr key={i} className="border-t border-border">
-                  <td className="max-w-[72px] truncate px-2 py-2 text-left font-semibold">{solo ? "Shots" : p.name}</td>
-                  {UPDOWN_HOLES.map((h, hi) => {
-                    const s = p.strokes[hi];
-                    return (
-                      <td key={h.n} className="px-1 py-2">
-                        <span className={cn(
-                          "inline-flex h-6 w-6 items-center justify-center rounded-full font-bold",
-                          s === undefined ? "text-muted-foreground" : s === 1 ? "bg-gold-bg text-gold" : s <= PAR_PER_HOLE ? "bg-ok/15 text-ok" : "bg-muted",
-                        )}>
-                          {s === undefined ? "–" : s === 4 ? "4+" : s}
-                        </span>
-                      </td>
-                    );
-                  })}
-                </tr>
-              ))}
-            </tbody>
-          </table>
+        <div className="mt-5">
+          <Scorecard players={players} holes={holes} solo={solo} />
         </div>
 
         <button
@@ -957,21 +1047,6 @@ function InfoRow({ Icon, label, children }: { Icon: React.ComponentType<{ classN
         <p className="mt-0.5 text-[14.5px] leading-relaxed">{children}</p>
       </div>
     </div>
-  );
-}
-
-function PlayerPill({ active, onClick, Icon, children }: { active: boolean; onClick: () => void; Icon: React.ComponentType<{ className?: string }>; children: React.ReactNode }) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      className={cn(
-        "flex h-12 items-center justify-center gap-2 rounded-[14px] border text-[15px] font-bold transition-colors",
-        active ? "border-primary bg-primary text-primary-foreground" : "border-border bg-muted active:opacity-80",
-      )}
-    >
-      <Icon className="h-4 w-4" /> {children}
-    </button>
   );
 }
 

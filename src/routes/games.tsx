@@ -58,7 +58,7 @@ function GamesPage() {
           </div>
         </Link>
 
-        {/* Up and Down 9, free (chipping game, head to head) */}
+        {/* Up and Down, free (chipping game with friends) */}
         <Link
           to="/chipping"
           search={{ play: "updown" }}
@@ -69,10 +69,10 @@ function GamesPage() {
               <CircleDot className="h-6 w-6" />
             </div>
             <div className="flex-1 min-w-0">
-              <p className="text-[9.5px] font-bold tracking-[0.18em] uppercase text-primary">2 PLAYERS · CHIPPING</p>
-              <h2 className="font-display text-[22px] leading-none tracking-[-0.005em]">Up and Down 9</h2>
+              <p className="text-[9.5px] font-bold tracking-[0.18em] uppercase text-primary">2 TO 4 PLAYERS · CHIPPING</p>
+              <h2 className="font-display text-[22px] leading-none tracking-[-0.005em]">Up and Down</h2>
               <p className="mt-1.5 text-sm text-muted-foreground">
-                9 lies around the green, par 2 each. Lowest score wins.
+                Par 2 every hole. Win the hole, pick the next spot.
               </p>
             </div>
             <ChevronRight className="h-6 w-6 text-muted-foreground" />
