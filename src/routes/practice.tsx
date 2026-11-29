@@ -1230,7 +1230,7 @@ function AreaPickerView({ onPick }: { onPick: (area: "range" | "putting") => voi
   const areas = [
     { key: "range" as const, icon: Target, label: "Driving Range", sub: "Full-swing session builder", soon: false },
     { key: "putting" as const, icon: CircleDot, label: "Putting Green", sub: "Stations, sets, and scoring", soon: false },
-    { key: "chipping" as const, icon: Flag, label: "Chipping", sub: "Shot mix, distance ladder, Up and Down 9", soon: false },
+    { key: "chipping" as const, icon: Flag, label: "Chipping", sub: "Shot mix, distance ladder, Up and Down", soon: false },
   ];
   return (
     <AppShell showBack>

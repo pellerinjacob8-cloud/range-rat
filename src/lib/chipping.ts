@@ -5,8 +5,9 @@
 // (a club laid down is about 3 ft): 6 ft for chips, 10 ft for pitches, flops
 // and bunker shots.
 //
-// Up and Down 9 is the pressure game: one ball per hole, chip and putt out,
-// par 2 per hole. Holes are fixed so scores compare week to week.
+// Up and Down is the pressure game: one ball per hole, chip and putt out,
+// par 2 per hole, 9, 18 or unlimited holes. Players pick the spot; with friends
+// the hole winner picks the next one. UPDOWN_HOLES are suggestions, not rules.
 
 export type ChipMode = "mix" | "ladder";
 
@@ -139,7 +140,7 @@ export function weakestStation(results: ChipStationResult[], stations: ChipStati
   return worst && results.length > 1 ? worst.st : null;
 }
 
-// ─── Up and Down 9 ───────────────────────────────────────────────────────────
+// ─── Up and Down ─────────────────────────────────────────────────────────────
 
 export interface UpDownHole {
   n: number;
@@ -148,7 +149,7 @@ export interface UpDownHole {
   note: string;
 }
 
-// Mixed lies and distances so one round covers the shots a real round asks for
+// Suggested spots, one per hole, cycling past 9. Mixed lies and distances.
 export const UPDOWN_HOLES: UpDownHole[] = [
   { n: 1, lie: "Fringe", distance: "10 yds", note: "Lots of green to work with. Run it up." },
   { n: 2, lie: "Light rough", distance: "15 yds", note: "Pick a landing spot and trust the roll." },
