@@ -128,7 +128,7 @@ function ChippingPage() {
   };
 
   const startUpDown = (names: string[], holes: number | null) => {
-    // With friends: a coin flip decides who picks the first spot
+    // With friends: a tee flip decides who picks the first spot
     const first = Math.floor(Math.random() * names.length);
     const active: Active = { kind: "updown", players: names.map((name) => ({ name, strokes: [] })), hole: 0, first, holes };
     saveActive(active);
@@ -689,7 +689,7 @@ function UpDownSetup({ initialPlayers, onBack, onStart }: { initialPlayers: numb
           <ul className="mt-2 list-disc space-y-1.5 pl-4 text-[14px] leading-snug text-muted-foreground">
             {multi ? (
               <>
-                <li>A coin flip picks who chooses the first spot.</li>
+                <li>A tee flip picks who chooses the first spot.</li>
                 <li>Everyone drops one ball at that spot and plays it out.</li>
                 <li>Lowest score on the hole picks the next spot, like the tee box. A tie keeps the same picker.</li>
                 <li>Lowest total wins.</li>
@@ -747,7 +747,7 @@ function UpDownRunner({ active, onUpdate, onFinish, onQuit }: {
   useEffect(() => () => { if (advanceTimer.current) clearTimeout(advanceTimer.current); }, []);
 
   const picker = solo ? 0 : pickerFor(players, hole, active.first ?? 0);
-  let pickReason = "Coin flip";
+  let pickReason = "Won the tee flip";
   if (hole > 0 && !solo) {
     const last = players.map((p) => p.strokes[hole - 1] as number);
     const low = Math.min(...last);
