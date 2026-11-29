@@ -553,6 +553,7 @@ export async function fetchTestAttempts(): Promise<TestAttempt[]> {
     shots: r.shots,
     hits: r.hits,
     total: r.total,
+    balls: r.total, // test length is the ball count
   }));
 }
 

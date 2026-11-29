@@ -23,6 +23,7 @@ export interface TestConfig {
   step?: number;     // Ladder only: yards between rungs
   window: number;    // Stock and Ladder: yards from the pin. Fairway: fairway width
   monitor: boolean;
+  balls?: number;    // test length; absent = the test's full length
 }
 
 export interface TestAttempt extends TestConfig {
@@ -38,7 +39,8 @@ export interface TestDef {
   name: string;
   focus: string;   // short label: what it measures
   blurb: string;
-  balls: number;
+  balls: number;     // full (default) length
+  lengths: number[]; // lengths a golfer can pick, shortest first
   passPct: number; // share of balls that must be "in" to pass
   results: ShotResult[];
 }
@@ -56,6 +58,7 @@ export const TESTS: TestDef[] = [
     focus: "Dispersion",
     blurb: "30 balls, one club, one target. How many finish inside your window?",
     balls: 30,
+    lengths: [10, 20, 30],
     passPct: 0.7,
     results: ["in", "left", "right", "short", "long"],
   },
@@ -65,6 +68,7 @@ export const TESTS: TestDef[] = [
     focus: "Carry control",
     blurb: "Wedges at 5 targets, 4 balls each. Land every rung inside the window.",
     balls: LADDER_RUNGS * LADDER_BALLS_PER_RUNG,
+    lengths: [LADDER_RUNGS * 2, LADDER_RUNGS * LADDER_BALLS_PER_RUNG],
     passPct: 0.6,
     results: ["in", "left", "right", "short", "long"],
   },
@@ -74,6 +78,7 @@ export const TESTS: TestDef[] = [
     focus: "Tee shots",
     blurb: "20 tee shots into a fairway you pick. Count the ones that stay in it.",
     balls: 20,
+    lengths: [10, 20],
     passPct: 0.6,
     results: ["in", "left", "right"],
   },
@@ -83,8 +88,25 @@ export function testDef(id: TestId): TestDef {
   return TESTS.find((t) => t.id === id) ?? TESTS[0];
 }
 
-export function passMark(def: TestDef): number {
-  return Math.ceil(def.balls * def.passPct);
+// Same percentage at every length: Stock is 7/10, 14/20, 21/30. Rounded
+// before ceil so float noise (0.7 * 10 = 7.0000000001) can't add a ball.
+export function passMark(def: TestDef, balls = def.balls): number {
+  return Math.ceil(Math.round(balls * def.passPct * 1000) / 1000);
+}
+
+// How many balls this test runs. Saved attempts carry it as `total`.
+export function ballsFor(config: Pick<TestConfig, "testId" | "balls">): number {
+  const def = testDef(config.testId);
+  return config.balls && def.lengths.includes(config.balls) ? config.balls : def.balls;
+}
+
+// Distance Ladder: balls on each of the 5 rungs (2 or 4)
+export function ballsPerRung(config: Pick<TestConfig, "testId" | "balls">): number {
+  return Math.max(1, Math.round(ballsFor(config) / LADDER_RUNGS));
+}
+
+export function isFullLength(a: { testId: TestId; total: number }): boolean {
+  return a.total >= testDef(a.testId).balls;
 }
 
 // Club number from a free-text name ("7 Iron", "7i") for window defaults
@@ -116,7 +138,7 @@ export function windowLabel(testId: TestId, window: number): string {
 export function targetFor(config: TestConfig, ballIdx: number): number | null {
   if (config.testId === "fairway") return null;
   if (config.testId === "ladder") {
-    const rung = Math.min(LADDER_RUNGS - 1, Math.floor(ballIdx / LADDER_BALLS_PER_RUNG));
+    const rung = Math.min(LADDER_RUNGS - 1, Math.floor(ballIdx / ballsPerRung(config)));
     return (config.target ?? 50) + rung * (config.step ?? 10);
   }
   return config.target;

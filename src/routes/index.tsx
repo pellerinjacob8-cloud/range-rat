@@ -292,7 +292,7 @@ function UpNextCard({ lastTest }: { lastTest: TestAttempt | null }) {
       hits: lastTest.hits,
       total: lastTest.total,
       testName: testDef(lastTest.testId).name,
-      passed: lastTest.hits >= passMark(testDef(lastTest.testId)),
+      passed: lastTest.hits >= passMark(testDef(lastTest.testId), lastTest.total),
     },
   });
   const Icon = next.kind === "test" ? Crosshair : Target;
