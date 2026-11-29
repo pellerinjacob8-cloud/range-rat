@@ -30,7 +30,7 @@ Pro is checked with `isPro` from `src/context/AuthContext.tsx` (reads `profiles.
 - Lengths: Stock 10/20/30, Ladder 10/20 (2 or 4 per rung), Fairway 10/20; default is the longest. Pass mark stays the same percentage (`passMark(def, balls)`). Length is saved as `total`; best and "vs last time" compare the same length only, trends use % in with hollow dots for short tests.
 - Range mode: one tap per ball (In, Left, Right, Short, Long). Monitor mode: carry and offline per ball, classified by `classifyMonitorShot`, plus carry spread, bias and offline spread.
 - Free: take any test, results screen, last and best on each card, share. Pro: progress section (trend, carry spread trend, all-time miss pattern, history). Raised by paying user Hari (dispersion and distance consistency).
-- Results save to `test_attempts` (`supabase-migration-test-attempts.sql`, with grants) plus a per-account localStorage copy; an unfinished test resumes from localStorage `range-rat:active-test`. Events: `test_started`, `test_completed`, `test_shared`.
+- Results save to `test_attempts` (`supabase-migration-test-attempts.sql`, with grants) plus a per-account localStorage copy; an unfinished test resumes from localStorage `range-rat:active-test`. Events: `test_started`, `test_completed`, `test_shared`. A Putting Test Coming soon card logs `coming_soon_tapped` (`feature: putting_test`) to measure demand.
 - Next: progressive targets, shareable weekly challenge, scored blocks in custom sessions, results feeding Built for you.
 
 ## Home layout (2026-11-28)
