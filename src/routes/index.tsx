@@ -1,6 +1,6 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useState, useEffect, useCallback } from "react";
-import { Check, ChevronRight, Crosshair, Flag, Ruler, Flame, RotateCcw, Shuffle, Target, Trophy, X, Zap, AlertCircle } from "lucide-react";
+import { ArrowRight, Check, ChevronRight, Crosshair, Ruler, Flame, RotateCcw, Target, X, Zap, AlertCircle } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { loadProfileName } from "@/lib/profile";
 import { loadActiveMarker, clearActiveSession } from "@/lib/active-session";
@@ -8,8 +8,8 @@ import { useAuth } from "@/context/AuthContext";
 import { ProModal } from "@/components/ProModal";
 import { fetchPlayableBag, fetchSessions, fetchYardages } from "@/lib/db";
 import { fetchTrainingAids } from "@/lib/trainingAids";
-import { loadCombineAttempts } from "@/lib/combine";
-import { loadTestAttempts, testDef } from "@/lib/tests";
+import { loadTestAttempts, syncTestAttempts, passMark, testDef, type TestAttempt } from "@/lib/tests";
+import { pickUpNext } from "@/lib/upNext";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -78,10 +78,11 @@ function Home() {
   const name = loadProfileName();
   const [activeSession, setActiveSession] = useState(() => loadActiveMarker());
   const { isPro } = useAuth();
-  // This device's copy only; the Combine lobby checks the database before a retake
-  const [freeCombineLeft] = useState(() => loadCombineAttempts().length === 0);
   const [proReason, setProReason] = useState<string | null>(null);
-  const [lastTest] = useState(() => { const all = loadTestAttempts(); return all[all.length - 1] ?? null; });
+  // Last finished test: this device's copy first, then the database copy
+  const latest = (all: TestAttempt[]) => all[all.length - 1] ?? null;
+  const [lastTest, setLastTest] = useState<TestAttempt | null>(() => latest(loadTestAttempts()));
+  useEffect(() => { syncTestAttempts().then((all) => setLastTest(latest(all))); }, []);
   const [stats, setStats] = useState({ sessions: 0, balls: 0, streak: 0 });
   const [hasHistory, setHasHistory] = useState(false);
   const [statsStatus, setStatsStatus] = useState<"loading" | "ready" | "error">("loading");
@@ -242,63 +243,25 @@ function Home() {
         <SetupCard setup={setup} />
       )}
 
-      {/* Train section */}
-      <p className="mt-6 text-xs font-bold uppercase tracking-[0.2em] text-muted-foreground">
-        Train
-      </p>
-      <div className="mt-3 space-y-2.5">
-        <NavCard to="/round-warmup" title="Round Warm Up" subtitle="A timed pre-round checklist." Icon={Flame} />
-        <NavCard to="/practice" title="Practice" subtitle="A simple range session built from your bag." Icon={Target} />
-      </div>
+      {/* Up next: one suggested action, once there's a session and nothing to resume */}
+      {statsStatus === "ready" && hasHistory && !activeSession && (
+        <UpNextCard lastTest={lastTest} />
+      )}
 
-      {/* Test section: consistency tests get their own spot */}
+      {/* Quick tools: the on-course tools that don't have a tab */}
       <p className="mt-6 text-xs font-bold uppercase tracking-[0.2em] text-muted-foreground">
-        Test
+        Quick tools
       </p>
-      <Link
-        to="/tests"
-        className="mt-3 block rounded-[22px] bg-primary p-4 shadow-[0_12px_30px_-14px_rgba(13,45,90,0.5)] transition active:scale-[0.99]"
-      >
-        <div className="flex items-center gap-3.5">
-          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-white/10 border border-white/[0.18]">
-            <Crosshair className="h-5 w-5 text-white" />
-          </div>
-          <div className="flex-1 min-w-0">
-            <h2 className="font-display text-[24px] leading-none text-white">Consistency Tests</h2>
-            <p className="mt-1 text-[14px] text-white/70 leading-snug">
-              {lastTest
-                ? `Last: ${lastTest.hits}/${lastTest.total} on the ${testDef(lastTest.testId).name}. Beat it.`
-                : "Score your dispersion and distance control. Same test every time."}
-            </p>
-          </div>
-          <ChevronRight className="h-5 w-5 text-white/70 shrink-0" />
-        </div>
-      </Link>
-
-      {/* Games section */}
-      <p className="mt-6 text-xs font-bold uppercase tracking-[0.2em] text-muted-foreground">
-        Games
-      </p>
-      <div className="mt-3 space-y-2.5">
-        <NavCard to="/games" title="Range Games" subtitle="Friendly bets and bragging rights." Icon={Flag} />
-        <ProNavCard isPro={isPro} onLock={() => setProReason("Random Practice is a Pro feature. Upgrade to unlock it and the full Range Rat experience.")} to="/play" title="Random Practice" subtitle="Shot roulette: random club, shape, and distance." Icon={Shuffle} />
-      </div>
-
-      {/* Track section */}
-      <p className="mt-6 text-xs font-bold uppercase tracking-[0.2em] text-muted-foreground">
-        Track
-      </p>
-      <div className="mt-3 space-y-2.5">
-        {/* Free accounts get one Combine; the card stays locked after that */}
-        <NavCard to="/yardages" title="Yardages" subtitle="Your carry distances at a glance, ready for the course." Icon={Ruler} />
-        <ProNavCard isPro={isPro || freeCombineLeft} onLock={() => setProReason("Range Rat Combine is a Pro feature. Upgrade to benchmark your game and track progress over time.")} to="/combine" title="Range Rat Combine" subtitle={!isPro && freeCombineLeft ? "33-shot benchmark. Your first one is free." : "33-shot benchmark. Track your progress across wedges, irons, and driver."} Icon={Trophy} />
+      <div className="mt-3 grid grid-cols-2 gap-2.5">
+        <ToolTile to="/round-warmup" title="Round Warm Up" subtitle="Timed pre-round routine" Icon={Flame} />
+        <ToolTile to="/yardages" title="Yardages" subtitle="Your carries, ready for the course" Icon={Ruler} />
       </div>
 
       {/* Upgrade nudge, free users only */}
       {!isPro && (
         <button
           type="button"
-          onClick={() => setProReason("Upgrade to unlock Random Practice, the Combine, round stats, Pro games, and more.")}
+          onClick={() => setProReason("Upgrade to unlock test trends, Combine retakes, round stats, Pro games, and more.")}
           className="mt-5 w-full flex items-center gap-3 rounded-[22px] border border-gold-border bg-gold-bg px-4 py-3.5 text-left transition-opacity active:opacity-80"
         >
           <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gold-bg border border-gold-border">
@@ -306,7 +269,7 @@ function Home() {
           </div>
           <div className="flex-1 min-w-0">
             <p className="text-sm font-bold">Unlock Pro features</p>
-            <p className="text-xs text-muted-foreground mt-0.5">Combine, round stats, Pro games, and more. From $4.99/mo.</p>
+            <p className="text-xs text-muted-foreground mt-0.5">Test trends, Combine retakes, round stats, and more. From $4.99/mo.</p>
           </div>
           <ChevronRight className="h-4 w-4 text-muted-foreground shrink-0" />
         </button>
@@ -321,51 +284,57 @@ function Home() {
   );
 }
 
-interface NavCardProps {
-  to: string;
-  title: string;
-  subtitle: string;
-  Icon: React.ComponentType<{ className?: string }>;
-}
-
-function NavCard({ to, title, subtitle, Icon }: NavCardProps) {
+function UpNextCard({ lastTest }: { lastTest: TestAttempt | null }) {
+  const next = pickUpNext({
+    now: new Date(),
+    lastTest: lastTest && {
+      completedAt: lastTest.completedAt,
+      hits: lastTest.hits,
+      total: lastTest.total,
+      testName: testDef(lastTest.testId).name,
+      passed: lastTest.hits >= passMark(testDef(lastTest.testId)),
+    },
+  });
+  const Icon = next.kind === "test" ? Crosshair : Target;
   return (
     <Link
-      to={to as "/practice" | "/games" | "/play" | "/round-warmup" | "/profile" | "/yardages"}
-      className="group block rounded-[22px] border border-border bg-card p-3.5 flex items-center gap-3.5 transition active:scale-[0.99]"
+      to={next.to}
+      className="mt-4 block rounded-[22px] bg-primary p-4 shadow-[0_12px_30px_-14px_rgba(13,45,90,0.5)] transition active:scale-[0.99]"
     >
-      <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-[14px] bg-primary text-primary-foreground">
-        <Icon className="h-5 w-5" />
+      <div className="flex items-center gap-3.5">
+        <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-white/[0.18] bg-white/10">
+          <Icon className="h-5 w-5 text-white" />
+        </div>
+        <div className="min-w-0 flex-1">
+          <p className="text-[13px] font-bold uppercase tracking-[0.16em] text-white/70">Up next</p>
+          <p className="mt-0.5 font-display text-[24px] leading-none text-white">{next.title}</p>
+          <p className="mt-1 text-[13.5px] leading-snug text-white/70">{next.sub}</p>
+        </div>
+        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white text-primary">
+          <ArrowRight className="h-4 w-4" />
+        </span>
       </div>
-      <div className="flex-1 min-w-0">
-        <h2 className="font-display text-[22px] leading-none">{title}</h2>
-        <p className="mt-1 text-[15px] text-muted-foreground line-clamp-2">{subtitle}</p>
-      </div>
-      <ChevronRight className="h-5 w-5 text-muted-foreground shrink-0" />
     </Link>
   );
 }
 
-function ProNavCard({ to, title, subtitle, Icon, isPro, onLock }: NavCardProps & { isPro: boolean; onLock: () => void }) {
-  if (isPro) return <NavCard to={to} title={title} subtitle={subtitle} Icon={Icon} />;
+function ToolTile({ to, title, subtitle, Icon }: {
+  to: "/round-warmup" | "/yardages";
+  title: string;
+  subtitle: string;
+  Icon: React.ComponentType<{ className?: string }>;
+}) {
   return (
-    <button
-      type="button"
-      onClick={onLock}
-      className="w-full rounded-[22px] border border-border bg-card p-3.5 flex items-center gap-3.5 text-left active:scale-[0.99] transition relative"
+    <Link
+      to={to}
+      className="block rounded-[22px] border border-border bg-card p-3.5 transition active:scale-[0.98]"
     >
-      <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-[14px] bg-muted text-muted-foreground">
-        <Icon className="h-5 w-5" />
+      <div className="flex h-10 w-10 items-center justify-center rounded-[12px] bg-primary text-primary-foreground">
+        <Icon className="h-[18px] w-[18px]" />
       </div>
-      <div className="flex-1 min-w-0">
-        <h2 className="font-display text-[22px] leading-none">{title}</h2>
-        <p className="mt-1 text-[15px] text-muted-foreground line-clamp-2">{subtitle}</p>
-      </div>
-      <div className="flex items-center gap-1 rounded-full bg-gold-bg border border-gold-border px-2 py-0.5 shrink-0">
-        <Zap className="h-3 w-3 text-gold" />
-        <span className="text-[10px] font-bold text-gold uppercase tracking-wide">Pro</span>
-      </div>
-    </button>
+      <p className="mt-3 font-display text-[20px] leading-none">{title}</p>
+      <p className="mt-1 text-[13px] leading-snug text-muted-foreground">{subtitle}</p>
+    </Link>
   );
 }
 

@@ -26,11 +26,16 @@ Pro is checked with `isPro` from `src/context/AuthContext.tsx` (reads `profiles.
 
 ## Consistency tests (2026-11-28)
 
-- `/tests` (Home "Test" card): Stock Club Test (30 balls, one club, pass 21), Distance Ladder (5 wedge rungs x 4 balls, pass 12), Fairway Finder (20 tee shots, pass 12). Engine and storage in `src/lib/tests.ts`, screen in `src/routes/tests.tsx`.
+- `/tests` is the Test tab in the bottom bar (Home, Practice, Test, Games, Profile). It holds the Combine card (Benchmark), the consistency tests, and Your progress (Combine trend plus test trends, Pro). Each test card has Run again with the last setup. Tests: Stock Club Test (30 balls, one club, pass 21), Distance Ladder (5 wedge rungs x 4 balls, pass 12), Fairway Finder (20 tee shots, pass 12). Engine and storage in `src/lib/tests.ts`, screen in `src/routes/tests.tsx`.
 - Range mode: one tap per ball (In, Left, Right, Short, Long). Monitor mode: carry and offline per ball, classified by `classifyMonitorShot`, plus carry spread, bias and offline spread.
 - Free: take any test, results screen, last and best on each card, share. Pro: progress section (trend, carry spread trend, all-time miss pattern, history). Raised by paying user Hari (dispersion and distance consistency).
 - Results save to `test_attempts` (`supabase-migration-test-attempts.sql`, with grants) plus a per-account localStorage copy; an unfinished test resumes from localStorage `range-rat:active-test`. Events: `test_started`, `test_completed`, `test_shared`.
 - Next: progressive targets, shareable weekly challenge, scored blocks in custom sessions, results feeding Built for you.
+
+## Home layout (2026-11-28)
+
+- Home is a dashboard, not a menu: greeting, Resume or first session card, this week stats, Finish your setup, one Up next card (`pickUpNext` in `src/lib/upNext.ts`: first test, retest after 7 days, otherwise today's practice), Quick tools (Round Warm Up, Yardages), upgrade nudge.
+- Random Practice lives on the Games tab; the Combine lives on the Test tab. Tabs highlight for their sub-screens (`also` in `AppShell.tsx`).
 
 ## Range practice (redesigned 2026-11-08)
 

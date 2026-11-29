@@ -1,9 +1,9 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import {
   ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Check, ChevronRight, Crosshair,
-  Lock, Minus, Plus, RotateCcw, Share, Target, Trophy, Undo2, Zap,
+  Lock, Minus, Play, Plus, RotateCcw, Share, Target, Trophy, Undo2, Zap,
 } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { ProModal } from "@/components/ProModal";
@@ -13,6 +13,8 @@ import { track } from "@/lib/trackEvent";
 import { saveActiveMarker, clearActiveSession, loadActiveMarker } from "@/lib/active-session";
 import { fetchPlayableBag, fetchYardages, type Club, type YardageMap } from "@/lib/db";
 import { sortForYardages } from "@/lib/clubOrder";
+import { loadCombineAttempts, syncCombineAttempts, type CombineAttempt } from "@/lib/combine";
+import { canStartCombine } from "@/lib/combineShare";
 import {
   TESTS, SET_SIZE, LADDER_BALLS_PER_RUNG, LADDER_RUNGS, RESULT_LABELS,
   testDef, passMark, defaultWindow, windowLabel, targetFor, ladderRungs,
@@ -122,67 +124,167 @@ function TestsInner({ isPro }: { isPro: boolean }) {
       />
     );
   }
-  return <LobbyView attempts={attempts} isPro={isPro} onPick={(testId) => setScreen({ kind: "setup", testId })} />;
+  return <LobbyView attempts={attempts} isPro={isPro} onPick={(testId) => setScreen({ kind: "setup", testId })} onRunAgain={start} />;
 }
 
 // ─── Lobby ────────────────────────────────────────────────────────────────────
 
-function LobbyView({ attempts, isPro, onPick }: { attempts: TestAttempt[]; isPro: boolean; onPick: (id: TestId) => void }) {
+function LobbyView({ attempts, isPro, onPick, onRunAgain }: {
+  attempts: TestAttempt[]; isPro: boolean; onPick: (id: TestId) => void; onRunAgain: (c: TestConfig) => void;
+}) {
+  const [combine, setCombine] = useState<CombineAttempt[]>(loadCombineAttempts);
+  useEffect(() => { syncCombineAttempts().then(setCombine); }, []);
+
   return (
-    <AppShell showBack>
+    <AppShell>
       <div className="pb-8">
-        <p className="pt-2 text-[13px] font-bold uppercase tracking-[0.2em] text-muted-foreground">Test your game</p>
+        <p className="pt-2 text-[13px] font-bold uppercase tracking-[0.2em] text-muted-foreground">Test</p>
         <h1 className="mt-2 font-display text-[42px] leading-[0.98] tracking-[-0.01em]">
-          Consistency<br />Tests.
+          Test your<br />game.
         </h1>
         <p className="mt-3 text-[15px] text-muted-foreground">
-          Same test, same targets, every time. Score your dispersion and distance control, then see if it's getting tighter.
+          Same test, same targets, every time. See if the work is paying off.
         </p>
 
-        <div className="mt-6 space-y-3">
+        <SectionLabel>Benchmark</SectionLabel>
+        <CombineCard attempts={combine} isPro={isPro} />
+
+        <SectionLabel>Consistency tests</SectionLabel>
+        <div className="space-y-3">
           {TESTS.map((def) => (
-            <TestCard key={def.id} def={def} attempts={attempts.filter((a) => a.testId === def.id)} onPick={() => onPick(def.id)} />
+            <TestCard
+              key={def.id}
+              def={def}
+              attempts={attempts.filter((a) => a.testId === def.id)}
+              onPick={() => onPick(def.id)}
+              onRunAgain={onRunAgain}
+            />
           ))}
         </div>
 
-        <p className="mt-8 text-[13px] font-bold uppercase tracking-[0.2em] text-muted-foreground">Your progress</p>
-        <ProgressSection attempts={attempts} isPro={isPro} />
+        <SectionLabel>Your progress</SectionLabel>
+        <ProgressSection attempts={attempts} combine={combine} isPro={isPro} />
       </div>
     </AppShell>
   );
 }
 
-function TestCard({ def, attempts, onPick }: { def: TestDef; attempts: TestAttempt[]; onPick: () => void }) {
+function SectionLabel({ children }: { children: React.ReactNode }) {
+  return <p className="mt-7 mb-3 text-[13px] font-bold uppercase tracking-[0.2em] text-muted-foreground">{children}</p>;
+}
+
+// The Combine opens its own screen; its lobby asks for Pro before a retake.
+function CombineCard({ attempts, isPro }: { attempts: CombineAttempt[]; isPro: boolean }) {
+  const navigate = useNavigate();
   const last = attempts[attempts.length - 1];
-  const best = attempts.reduce<TestAttempt | null>((b, a) => (!b || a.hits / a.total > b.hits / b.total ? a : b), null);
+  const best = attempts.length ? Math.max(...attempts.map((a) => a.overallScore)) : null;
+  const locked = !canStartCombine(isPro, attempts.length);
   return (
     <button
       type="button"
-      onClick={onPick}
-      className="w-full rounded-[22px] border border-border bg-card p-4 text-left transition active:scale-[0.99]"
+      onClick={() => navigate({ to: "/combine" })}
+      className="w-full rounded-[22px] bg-primary p-4 text-left shadow-[0_12px_30px_-14px_rgba(13,45,90,0.5)] transition active:scale-[0.99]"
     >
-      <div className="flex items-start gap-3.5">
-        <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-[14px] bg-primary text-primary-foreground">
-          {def.id === "fairway" ? <Target className="h-5 w-5" /> : def.id === "ladder" ? <ArrowUp className="h-5 w-5" /> : <Crosshair className="h-5 w-5" />}
+      <div className="flex items-center gap-3.5">
+        <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-white/[0.18] bg-white/10">
+          <Trophy className="h-5 w-5 text-white" />
         </div>
         <div className="min-w-0 flex-1">
-          <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-primary">{def.focus}</p>
-          <h2 className="mt-0.5 font-display text-[24px] leading-none">{def.name}</h2>
-          <p className="mt-1.5 text-[14px] text-muted-foreground leading-snug">{def.blurb}</p>
+          <h2 className="font-display text-[24px] leading-none text-white">Range Rat Combine</h2>
+          <p className="mt-1 text-[14px] leading-snug text-white/70">
+            {last
+              ? `Last ${last.overallScore} · Best ${best}. 33 shots, every club.`
+              : isPro ? "33 shots across wedges, irons and driver. Scored out of 100." : "33 shots across every club. Your first one is free."}
+          </p>
         </div>
-        <ChevronRight className="mt-3 h-5 w-5 shrink-0 text-muted-foreground" />
-      </div>
-      <div className="mt-3 flex flex-wrap items-center gap-2">
-        <Chip>{def.balls} balls</Chip>
-        <Chip>Pass {passMark(def)}/{def.balls}</Chip>
-        {last && (
-          <span className="ml-auto text-[13px] font-semibold text-muted-foreground tabular-nums">
-            Last <span className="text-foreground">{last.hits}/{last.total}</span>
-            {best && <> · Best <span className="text-primary">{best.hits}/{best.total}</span></>}
+        {locked ? (
+          <span className="flex shrink-0 items-center gap-1 rounded-full border border-gold-border bg-gold-bg px-2 py-0.5">
+            <Zap className="h-3 w-3 text-gold" />
+            <span className="text-[10px] font-bold uppercase tracking-wide text-gold">Pro</span>
           </span>
+        ) : (
+          <ChevronRight className="h-5 w-5 shrink-0 text-white/70" />
         )}
       </div>
     </button>
+  );
+}
+
+// "7 Iron · 150 yds · within 10" for the Run again button
+function describeConfig(c: TestConfig): string {
+  const parts: string[] = [];
+  if (c.testId === "ladder") {
+    const r = ladderRungs(c);
+    parts.push(`${r[0]} to ${r[r.length - 1]} yds`, `within ${c.window}`);
+  } else if (c.testId === "fairway") {
+    parts.push(c.club, `${c.window} yd fairway`);
+  } else {
+    parts.push(c.club, `${c.target} yds`, `within ${c.window}`);
+  }
+  if (c.monitor) parts.push("monitor");
+  return parts.join(" · ");
+}
+
+function configOf(a: TestAttempt): TestConfig {
+  return {
+    testId: a.testId,
+    club: a.club,
+    clubType: a.clubType,
+    target: a.target,
+    ...(a.step !== undefined ? { step: a.step } : {}),
+    window: a.window,
+    monitor: a.monitor,
+  };
+}
+
+function TestCard({ def, attempts, onPick, onRunAgain }: {
+  def: TestDef; attempts: TestAttempt[]; onPick: () => void; onRunAgain: (c: TestConfig) => void;
+}) {
+  const last = attempts[attempts.length - 1];
+  const best = attempts.reduce<TestAttempt | null>((b, a) => (!b || a.hits / a.total > b.hits / b.total ? a : b), null);
+  return (
+    <div className="overflow-hidden rounded-[22px] border border-border bg-card">
+      <button type="button" onClick={onPick} className="w-full p-4 text-left transition active:bg-muted/60">
+        <div className="flex items-start gap-3.5">
+          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-[14px] bg-primary text-primary-foreground">
+            {def.id === "fairway" ? <Target className="h-5 w-5" /> : def.id === "ladder" ? <ArrowUp className="h-5 w-5" /> : <Crosshair className="h-5 w-5" />}
+          </div>
+          <div className="min-w-0 flex-1">
+            <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-primary">{def.focus}</p>
+            <h2 className="mt-0.5 font-display text-[24px] leading-none">{def.name}</h2>
+            <p className="mt-1.5 text-[14px] leading-snug text-muted-foreground">{def.blurb}</p>
+          </div>
+          <ChevronRight className="mt-3 h-5 w-5 shrink-0 text-muted-foreground" />
+        </div>
+        <div className="mt-3 flex flex-wrap items-center gap-2">
+          <Chip>{def.balls} balls</Chip>
+          <Chip>Pass {passMark(def)}/{def.balls}</Chip>
+          {last && (
+            <span className="ml-auto text-[13px] font-semibold tabular-nums text-muted-foreground">
+              Last <span className="text-foreground">{last.hits}/{last.total}</span>
+              {best && <> · Best <span className="text-primary">{best.hits}/{best.total}</span></>}
+            </span>
+          )}
+        </div>
+      </button>
+      {/* Same setup as last time, straight into ball 1 */}
+      {last && (
+        <button
+          type="button"
+          onClick={() => onRunAgain(configOf(last))}
+          className="flex w-full items-center gap-3 border-t border-border bg-primary/5 px-4 py-3 text-left active:bg-primary/10"
+        >
+          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground">
+            <Play className="h-3.5 w-3.5 fill-current" />
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block text-[14px] font-bold text-primary">Run again</span>
+            <span className="block truncate text-[12.5px] text-muted-foreground">{describeConfig(configOf(last))}</span>
+          </span>
+          <ChevronRight className="h-4 w-4 shrink-0 text-primary" />
+        </button>
+      )}
+    </div>
   );
 }
 
@@ -578,7 +680,7 @@ function PadBtn({ children, onClick, Icon, primary }: { children: React.ReactNod
       type="button"
       onClick={onClick}
       className={cn(
-        "flex h-[84px] flex-col items-center justify-center gap-1 rounded-[20px] border text-[15px] font-bold uppercase tracking-[0.06em] transition active:scale-[0.96] select-none",
+        "flex h-[92px] flex-col items-center justify-center gap-1 rounded-[20px] border text-[15px] font-bold uppercase tracking-[0.06em] transition active:scale-[0.96] select-none",
         primary
           ? "border-ok bg-ok text-white shadow-[0_10px_24px_-12px_rgba(0,0,0,0.45)]"
           : "border-border bg-card text-foreground active:bg-muted",
@@ -893,7 +995,7 @@ function ShareButton({ attempt }: { attempt: TestAttempt }) {
 
 // ─── Progress (Pro) ───────────────────────────────────────────────────────────
 
-function ProgressSection({ attempts, isPro }: { attempts: TestAttempt[]; isPro: boolean }) {
+function ProgressSection({ attempts, combine, isPro }: { attempts: TestAttempt[]; combine: CombineAttempt[]; isPro: boolean }) {
   const [showPro, setShowPro] = useState(false);
   // One line per test and club: "Stock Club Test · 7 Iron"
   const groups = useMemo(() => {
@@ -909,7 +1011,7 @@ function ProgressSection({ attempts, isPro }: { attempts: TestAttempt[]; isPro: 
 
   if (!isPro) {
     return (
-      <div className="relative mt-3 overflow-hidden rounded-[22px] border border-border bg-card">
+      <div className="relative overflow-hidden rounded-[22px] border border-border bg-card">
         <div className="blur-[6px] pointer-events-none select-none p-4" aria-hidden>
           <TrendChart points={[52, 58, 55, 63, 60, 67, 70, 73]} pass={70} />
           <div className="mt-3 grid grid-cols-3 gap-2">
@@ -923,7 +1025,7 @@ function ProgressSection({ attempts, isPro }: { attempts: TestAttempt[]; isPro: 
             <Lock className="h-5 w-5 text-gold" />
           </div>
           <p className="mt-2 text-[16px] font-bold">See your trend over time</p>
-          <p className="mt-1 text-[13px] text-muted-foreground">Every test saved, per club, with carry spread and miss pattern.</p>
+          <p className="mt-1 text-[13px] text-muted-foreground">Every test and Combine saved, per club, with carry spread and miss pattern.</p>
           <button
             type="button"
             onClick={() => setShowPro(true)}
@@ -942,11 +1044,16 @@ function ProgressSection({ attempts, isPro }: { attempts: TestAttempt[]; isPro: 
     );
   }
 
+  const combineTrend = combine.length > 0 ? <CombineTrend attempts={combine} /> : null;
+
   if (!active) {
     return (
-      <div className="mt-3 rounded-[22px] border border-dashed border-border p-5 text-center">
-        <p className="text-[15px] font-semibold">No tests yet</p>
-        <p className="mt-1 text-[13px] text-muted-foreground">Finish a test and your trend shows up here.</p>
+      <div className="space-y-3">
+        {combineTrend}
+        <div className="rounded-[22px] border border-dashed border-border p-5 text-center">
+          <p className="text-[15px] font-semibold">No consistency tests yet</p>
+          <p className="mt-1 text-[13px] text-muted-foreground">Finish a test and your trend shows up here.</p>
+        </div>
       </div>
     );
   }
@@ -972,7 +1079,8 @@ function ProgressSection({ attempts, isPro }: { attempts: TestAttempt[]; isPro: 
   const windows = new Set(list.map((a) => a.window));
 
   return (
-    <div className="mt-3 space-y-3">
+    <div className="space-y-3">
+      {combineTrend}
       {groups.length > 1 && (
         <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none]">
           {groups.map(([k, l]) => (
@@ -1036,6 +1144,32 @@ function ProgressSection({ attempts, isPro }: { attempts: TestAttempt[]; isPro: 
           </div>
         ))}
       </div>
+    </div>
+  );
+}
+
+function CombineTrend({ attempts }: { attempts: CombineAttempt[] }) {
+  const scores = attempts.map((a) => a.overallScore);
+  const best = Math.max(...scores);
+  const last = scores[scores.length - 1];
+  const prev = scores.length > 1 ? scores[scores.length - 2] : null;
+  return (
+    <div className="rounded-[22px] border border-border bg-card p-4">
+      <div className="flex items-baseline justify-between">
+        <p className="text-[15px] font-bold">Combine score</p>
+        <p className="text-[12px] font-semibold text-muted-foreground">out of 100</p>
+      </div>
+      <TrendChart points={scores.slice(-12)} />
+      <div className="mt-3 grid grid-cols-3 gap-2">
+        <MiniStat label="Combines" value={String(scores.length)} />
+        <MiniStat label="Last" value={String(last)} />
+        <MiniStat label="Best" value={String(best)} />
+      </div>
+      {prev !== null && last !== prev && (
+        <p className={cn("mt-3 text-[14px] font-semibold", last > prev ? "text-ok" : "text-foreground")}>
+          {last > prev ? `Up ${last - prev} on your last Combine.` : `Down ${prev - last} on your last Combine.`}
+        </p>
+      )}
     </div>
   );
 }
