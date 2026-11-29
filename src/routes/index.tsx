@@ -1,6 +1,6 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useState, useEffect, useCallback } from "react";
-import { ArrowRight, Check, ChevronRight, Crosshair, Ruler, Flame, RotateCcw, Target, X, Zap, AlertCircle } from "lucide-react";
+import { ArrowRight, Check, ChevronRight, ClipboardPen, Crosshair, Ruler, RotateCcw, Target, X, Zap, AlertCircle } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { loadProfileName } from "@/lib/profile";
 import { loadActiveMarker, clearActiveSession } from "@/lib/active-session";
@@ -248,13 +248,13 @@ function Home() {
         <UpNextCard lastTest={lastTest} />
       )}
 
-      {/* Quick tools: the on-course tools that don't have a tab */}
+      {/* Quick tools: for during and after a round, which have no tab */}
       <p className="mt-6 text-xs font-bold uppercase tracking-[0.2em] text-muted-foreground">
         Quick tools
       </p>
       <div className="mt-3 grid grid-cols-2 gap-2.5">
-        <ToolTile to="/round-warmup" title="Round Warm Up" subtitle="Timed pre-round routine" Icon={Flame} />
         <ToolTile to="/yardages" title="Yardages" subtitle="Your carries, ready for the course" Icon={Ruler} />
+        <ToolTile to="/profile" search={{ log: true }} title="Log a round" subtitle="Handicap and stats in a minute" Icon={ClipboardPen} />
       </div>
 
       {/* Upgrade nudge, free users only */}
@@ -318,8 +318,9 @@ function UpNextCard({ lastTest }: { lastTest: TestAttempt | null }) {
   );
 }
 
-function ToolTile({ to, title, subtitle, Icon }: {
-  to: "/round-warmup" | "/yardages";
+function ToolTile({ to, search, title, subtitle, Icon }: {
+  to: "/yardages" | "/profile";
+  search?: { log: true };
   title: string;
   subtitle: string;
   Icon: React.ComponentType<{ className?: string }>;
@@ -327,6 +328,7 @@ function ToolTile({ to, title, subtitle, Icon }: {
   return (
     <Link
       to={to}
+      search={search}
       className="block rounded-[22px] border border-border bg-card p-3.5 transition active:scale-[0.98]"
     >
       <div className="flex h-10 w-10 items-center justify-center rounded-[12px] bg-primary text-primary-foreground">

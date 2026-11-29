@@ -35,8 +35,8 @@ Pro is checked with `isPro` from `src/context/AuthContext.tsx` (reads `profiles.
 
 ## Home layout (2026-11-28)
 
-- Home is a dashboard, not a menu: greeting, Resume or first session card, this week stats, Finish your setup, one Up next card (`pickUpNext` in `src/lib/upNext.ts`: first test, retest after 7 days, otherwise today's practice), Quick tools (Round Warm Up, Yardages), upgrade nudge.
-- Random Practice lives on the Games tab; the Combine lives on the Test tab. Tabs highlight for their sub-screens (`also` in `AppShell.tsx`).
+- Home is a dashboard, not a menu: greeting, Resume or first session card, this week stats, Finish your setup, one Up next card (`pickUpNext` in `src/lib/upNext.ts`: first test, retest after 7 days, otherwise today's practice), Quick tools (Yardages, and Log a round, which opens Profile's Log Round form via `/profile?log=1`), upgrade nudge.
+- Round Warm Up is linked from the Practice tab's area picker ("Heading to the course?"). Random Practice lives on the Games tab; the Combine lives on the Test tab. Tabs highlight for their sub-screens (`also` in `AppShell.tsx`).
 
 ## Range practice (redesigned 2026-11-08)
 
