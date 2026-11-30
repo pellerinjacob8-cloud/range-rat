@@ -39,7 +39,13 @@ export interface PlanOptions {
   focus?: PlanFocus | null;
   plan?: PlanKind;            // defaults to standard
   balance?: AddOn | null;     // Pro practice balance: add-on pulled in because it's been skipped
+  targetBalls?: number | null; // golfer's total ball count; null keeps the plan's own counts
 }
+
+// Total ball choices on the Build tab, plus a typed number in this range.
+export const BALL_TOTALS = [60, 80, 100, 120, 150];
+export const MIN_TARGET_BALLS = 20;
+export const MAX_TARGET_BALLS = 200;
 
 export const PLANS: { value: PlanKind; label: string; blurb: string; pro: boolean }[] = [
   { value: "standard",   label: "Standard",      blurb: "Warm-up, wedges, and irons.",                    pro: false },
@@ -374,8 +380,38 @@ export function buildPlan(
     });
   }
   // Pro plans list their blocks in session order; Standard follows template order.
-  if (proPlan) return proPlan.ids.map((id) => byId.get(id)).filter(Boolean) as PracticeBlock[];
-  return Array.from(byId.values());
+  const blocks = proPlan
+    ? (proPlan.ids.map((id) => byId.get(id)).filter(Boolean) as PracticeBlock[])
+    : Array.from(byId.values());
+  // Play holes is one ball per shot, so it keeps its own counts.
+  return opts.targetBalls && planKind !== "play-holes" ? scaleToTotal(blocks, opts.targetBalls) : blocks;
+}
+
+// Scale ball counts so the session adds up to exactly `target`, keeping each
+// block's share of the session. Warm-up swings and Play holes shots keep
+// their own counts. Every block keeps at least 1 ball.
+export function scaleToTotal(blocks: PracticeBlock[], target: number): PracticeBlock[] {
+  const t = Math.round(Math.max(MIN_TARGET_BALLS, Math.min(MAX_TARGET_BALLS, target)));
+  const canScale = (b: PracticeBlock) => b.unit === "balls" && b.area !== "holes" && b.section !== "Warm-up";
+  const scalable = blocks.filter(canScale);
+  const base = scalable.reduce((s, b) => s + b.balls, 0);
+  if (scalable.length === 0 || base === 0) return blocks;
+  const fixed = totalBalls(blocks) - base;
+  const room = Math.max(scalable.length, t - fixed);
+
+  // Largest remainder: floor each share, then hand out the leftover balls
+  // to the blocks that lost the most in rounding.
+  const shares = scalable.map((b) => (b.balls * room) / base);
+  const counts = shares.map((x) => Math.max(1, Math.floor(x)));
+  let left = room - counts.reduce((s, n) => s + n, 0);
+  const order = shares.map((x, i) => ({ i, r: x - Math.floor(x) })).sort((a, b) => b.r - a.r);
+  for (let k = 0; left > 0; k = (k + 1) % order.length, left--) counts[order[k].i]++;
+  for (let k = counts.length - 1; left < 0; k = (k - 1 + counts.length) % counts.length) {
+    if (counts[k] > 1) { counts[k]--; left++; }
+  }
+
+  let j = 0;
+  return blocks.map((b) => (canScale(b) ? { ...b, balls: counts[j++] } : b));
 }
 
 export function totalBalls(blocks: PracticeBlock[]): number {
