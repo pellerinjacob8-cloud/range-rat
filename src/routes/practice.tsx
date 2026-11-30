@@ -4,7 +4,7 @@ import { useAuth } from "@/context/AuthContext";
 import { ProModal } from "@/components/ProModal";
 import { useMemo, useState, useEffect, useRef } from "react";
 import { BlockSessionView } from "@/components/BlockSessionView";
-import { Bookmark, BookmarkCheck, Check, ChevronRight, CircleDot, Flag, Flame, Lock, Plus, Share, Sparkles, Star, Target, Trash2, Trophy, Zap } from "lucide-react";
+import { Bookmark, BookmarkCheck, Check, ChevronRight, CircleDot, Flag, Flame, Lock, Plus, RotateCcw, Share, Sparkles, Star, Target, Trash2, Trophy, Zap } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { Button } from "@/components/ui/button";
 import {
@@ -124,7 +124,8 @@ interface PlanPrefs {
   addOns: AddOn[];
   forYou: boolean;
   level?: PlanLevel;
-  balls?: number | null; // total ball count; null keeps the plan's own counts
+  lastBalls?: number | null; // ball total picked for the last session started
+  balls?: number | null;     // older name for lastBalls (saved by the first version)
 }
 
 function loadPrefs(): PlanPrefs {
@@ -306,14 +307,24 @@ function PracticePage() {
   const [addOns, setAddOns] = useState<AddOn[]>(prefs.addOns);
   const [forYouOn, setForYouOn] = useState(prefs.forYou);
   const [levelOverride, setLevelOverride] = useState<PlanLevel | null>(prefs.level ?? null);
-  const [targetBalls, setTargetBalls] = useState<number | null>(prefs.balls ?? null);
-  // "Other" ball count: shown when the saved total isn't one of the chips.
-  const [ballsOther, setBallsOther] = useState(() => prefs.balls != null && !BALL_TOTALS.includes(prefs.balls));
-  const [ballsOtherStr, setBallsOtherStr] = useState(() => (prefs.balls != null ? String(prefs.balls) : ""));
+  // Ball total: every new session starts on the plan's own counts. The total
+  // from the last session started shows as a one tap "Last used" chip.
+  const [ballsPick, setBallsPick] = useState<"plan" | "last" | "other" | number>("plan");
+  const [ballsOtherStr, setBallsOtherStr] = useState("");
+  const [lastBalls, setLastBalls] = useState<number | null>(prefs.lastBalls ?? prefs.balls ?? null);
+  const otherBalls = (() => {
+    const n = parseInt(ballsOtherStr, 10);
+    return n >= MIN_TARGET_BALLS && n <= MAX_TARGET_BALLS ? n : null;
+  })();
+  const targetBalls: number | null =
+    ballsPick === "plan" ? null
+    : ballsPick === "last" ? lastBalls
+    : ballsPick === "other" ? otherBalls
+    : ballsPick;
 
   useEffect(() => {
-    savePrefs({ plan: planKind, length, addOns, forYou: forYouOn, level: levelOverride ?? undefined, balls: targetBalls });
-  }, [planKind, length, addOns, forYouOn, levelOverride, targetBalls]);
+    savePrefs({ plan: planKind, length, addOns, forYou: forYouOn, level: levelOverride ?? undefined, lastBalls });
+  }, [planKind, length, addOns, forYouOn, levelOverride, lastBalls]);
 
   // Level comes from handicap (cached so it doesn't flash), then the old
   // self-rated level, unless the golfer picked one here.
@@ -481,7 +492,10 @@ function PracticePage() {
       goal: plan_,
       bucket: length,
     });
-    track("session_started", { area: "range", goal: plan_, bucket: length, balls: totalBalls(plan), set_total: targetBalls != null && plan_ !== "play-holes" });
+    const setTotal = targetBalls != null && plan_ !== "play-holes";
+    track("session_started", { area: "range", goal: plan_, bucket: length, balls: totalBalls(plan), set_total: setTotal });
+    if (setTotal) setLastBalls(targetBalls);
+    setBallsPick("plan");
   };
 
   // Quick start (?start=quick): once the bag and level are known, start a
@@ -985,62 +999,66 @@ function PracticePage() {
                 Play holes is one ball per shot, so it has no total. */}
             {plan_ !== "play-holes" && (
             <div className="space-y-2">
-              <p className="text-[12px] font-bold uppercase tracking-[0.18em] text-muted-foreground">Balls</p>
-              <div className="flex flex-wrap gap-2">
-                {([null, ...BALL_TOTALS] as (number | null)[]).map((n) => {
-                  const active = !ballsOther && targetBalls === n;
-                  return (
-                    <button
-                      key={n ?? "plan"}
-                      type="button"
-                      onClick={() => { setBallsOther(false); setTargetBalls(n); }}
-                      aria-pressed={active}
-                      className={cn(
-                        "h-10 rounded-full border px-4 text-[13px] font-bold tabular-nums transition-colors",
-                        active ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card text-foreground active:bg-muted",
-                      )}
-                    >
-                      {n ?? "Plan"}
-                    </button>
-                  );
-                })}
-                <button
-                  type="button"
-                  onClick={() => {
-                    setBallsOther(true);
-                    const n = parseInt(ballsOtherStr, 10);
-                    if (n >= MIN_TARGET_BALLS && n <= MAX_TARGET_BALLS) setTargetBalls(n);
-                  }}
-                  aria-pressed={ballsOther}
-                  className={cn(
-                    "h-10 rounded-full border px-4 text-[13px] font-bold transition-colors",
-                    ballsOther ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card text-foreground active:bg-muted",
-                  )}
-                >
-                  Other
-                </button>
+              <div className="flex items-baseline justify-between">
+                <p className="text-[12px] font-bold uppercase tracking-[0.18em] text-muted-foreground">Balls</p>
+                <p className="text-[12.5px] text-muted-foreground">
+                  <span className="font-stats text-[18px] tabular-nums text-primary">{planBalls}</span> in this session
+                </p>
               </div>
-              {ballsOther && (
-                <input
-                  type="number"
-                  inputMode="numeric"
-                  min={MIN_TARGET_BALLS}
-                  max={MAX_TARGET_BALLS}
-                  autoFocus
-                  placeholder={`${MIN_TARGET_BALLS} to ${MAX_TARGET_BALLS}`}
-                  value={ballsOtherStr}
-                  onChange={(e) => {
-                    setBallsOtherStr(e.target.value);
-                    const n = parseInt(e.target.value, 10);
-                    if (n >= MIN_TARGET_BALLS && n <= MAX_TARGET_BALLS) setTargetBalls(n);
-                  }}
-                  className="h-11 w-full rounded-xl border border-border bg-background px-4 text-[15px] font-semibold tabular-nums outline-none focus:border-primary"
-                />
+              <div className="-mx-4 overflow-x-auto px-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+                <div className="flex w-max gap-2">
+                  {([
+                    { key: "plan", label: "Plan" },
+                    ...(lastBalls ? [{ key: "last", label: `Last used · ${lastBalls}` }] : []),
+                    ...BALL_TOTALS.map((n) => ({ key: n, label: String(n) })),
+                    { key: "other", label: "Other" },
+                  ] as { key: "plan" | "last" | "other" | number; label: string }[]).map((c) => {
+                    const active = ballsPick === c.key;
+                    const isLast = c.key === "last";
+                    return (
+                      <button
+                        key={String(c.key)}
+                        type="button"
+                        onClick={() => setBallsPick(c.key)}
+                        aria-pressed={active}
+                        className={cn(
+                          "inline-flex h-10 min-w-[48px] items-center justify-center rounded-full border px-4 text-[13px] font-bold tabular-nums transition-colors",
+                          active
+                            ? "border-primary bg-primary text-primary-foreground"
+                            : isLast
+                            ? "border-primary bg-primary/5 text-primary active:bg-primary/10"
+                            : "border-border bg-card text-foreground active:bg-muted",
+                        )}
+                      >
+                        {isLast && <RotateCcw className="mr-1.5 h-3.5 w-3.5" />}
+                        {c.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+              {ballsPick === "other" && (
+                <div className="flex items-center gap-2">
+                  <input
+                    type="number"
+                    inputMode="numeric"
+                    min={MIN_TARGET_BALLS}
+                    max={MAX_TARGET_BALLS}
+                    autoFocus
+                    placeholder={`${MIN_TARGET_BALLS} to ${MAX_TARGET_BALLS}`}
+                    value={ballsOtherStr}
+                    onChange={(e) => setBallsOtherStr(e.target.value)}
+                    className="h-11 w-28 rounded-xl border border-border bg-background px-4 text-[15px] font-semibold tabular-nums outline-none focus:border-primary"
+                  />
+                  <span className="text-[13px] text-muted-foreground">
+                    {ballsOtherStr && otherBalls === null ? `Pick ${MIN_TARGET_BALLS} to ${MAX_TARGET_BALLS}` : "balls"}
+                  </span>
+                </div>
               )}
               <p className="text-[12px] text-muted-foreground">
                 {targetBalls
-                  ? `Blocks grow or shrink so the session adds up to ${totalBalls(plan)} balls.`
-                  : "Uses the plan's own ball counts. Pick a number to match your bucket."}
+                  ? "Every drill grows or shrinks to match your bucket."
+                  : "Using the plan's ball counts. Pick your bucket size to match it."}
               </p>
             </div>
             )}

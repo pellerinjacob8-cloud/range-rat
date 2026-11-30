@@ -43,7 +43,7 @@ export interface PlanOptions {
 }
 
 // Total ball choices on the Build tab, plus a typed number in this range.
-export const BALL_TOTALS = [60, 80, 100, 120, 150];
+export const BALL_TOTALS = [30, 40, 60, 80, 100, 120, 150];
 export const MIN_TARGET_BALLS = 20;
 export const MAX_TARGET_BALLS = 200;
 
@@ -388,26 +388,35 @@ export function buildPlan(
 }
 
 // Scale ball counts so the session adds up to exactly `target`, keeping each
-// block's share of the session. Warm-up swings and Play holes shots keep
-// their own counts. Every block keeps at least 1 ball.
+// block's share of the session. Play holes shots keep their 1 ball. Warm-up
+// blocks scale too but never drop below 3 balls; every other block keeps at
+// least 1.
+const WARM_UP_MIN = 3;
+
 export function scaleToTotal(blocks: PracticeBlock[], target: number): PracticeBlock[] {
   const t = Math.round(Math.max(MIN_TARGET_BALLS, Math.min(MAX_TARGET_BALLS, target)));
-  const canScale = (b: PracticeBlock) => b.unit === "balls" && b.area !== "holes" && b.section !== "Warm-up";
+  const canScale = (b: PracticeBlock) => b.unit === "balls" && b.area !== "holes";
   const scalable = blocks.filter(canScale);
   const base = scalable.reduce((s, b) => s + b.balls, 0);
   if (scalable.length === 0 || base === 0) return blocks;
+  const mins = scalable.map((b) => (b.section === "Warm-up" ? WARM_UP_MIN : 1));
   const fixed = totalBalls(blocks) - base;
-  const room = Math.max(scalable.length, t - fixed);
+  const room = Math.max(mins.reduce((s, n) => s + n, 0), t - fixed);
 
   // Largest remainder: floor each share, then hand out the leftover balls
   // to the blocks that lost the most in rounding.
   const shares = scalable.map((b) => (b.balls * room) / base);
-  const counts = shares.map((x) => Math.max(1, Math.floor(x)));
+  const counts = shares.map((x, i) => Math.max(mins[i], Math.floor(x)));
   let left = room - counts.reduce((s, n) => s + n, 0);
   const order = shares.map((x, i) => ({ i, r: x - Math.floor(x) })).sort((a, b) => b.r - a.r);
   for (let k = 0; left > 0; k = (k + 1) % order.length, left--) counts[order[k].i]++;
-  for (let k = counts.length - 1; left < 0; k = (k - 1 + counts.length) % counts.length) {
-    if (counts[k] > 1) { counts[k]--; left++; }
+  // Minimums can push the total over; take the extra from the biggest blocks.
+  while (left < 0) {
+    let big = -1;
+    counts.forEach((n, i) => { if (n > mins[i] && (big === -1 || n > counts[big])) big = i; });
+    if (big === -1) break;
+    counts[big]--;
+    left++;
   }
 
   let j = 0;
