@@ -1057,7 +1057,7 @@ function PracticePage() {
               )}
               <p className="text-[12px] text-muted-foreground">
                 {targetBalls
-                  ? "Every drill grows or shrinks to match your bucket."
+                  ? "Drills stay at 12 balls or less. Bigger buckets add blocks with nearby clubs."
                   : "Using the plan's ball counts. Pick your bucket size to match it."}
               </p>
             </div>

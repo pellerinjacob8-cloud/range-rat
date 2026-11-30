@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { ChevronLeft, Lightbulb, Sparkles } from "lucide-react";
+import { ArrowLeftRight, ChevronLeft, Lightbulb, Sparkles } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import {
@@ -60,6 +60,10 @@ export function BlockSessionView({ blocks, index, onIndexChange, onFinish, onDis
 
   const safeIndex = Math.min(Math.max(index, 0), blocks.length - 1);
   const block = blocks[safeIndex];
+  // Tight fairway blocks offer a one tap swap between the safe club and driver.
+  const [swappedId, setSwappedId] = useState<string | null>(null);
+  const swapped = !!block.altClub && swappedId === block.id;
+  const shownClub = swapped ? block.altClub! : block.club;
   const total = blocks.length;
   const isLast = safeIndex === total - 1;
   const ballsHit = blocks
@@ -108,7 +112,16 @@ export function BlockSessionView({ blocks, index, onIndexChange, onFinish, onDis
             )}
           </div>
 
-          <h1 className="mt-3 font-display text-[40px] leading-[1.02] tracking-[-0.01em] text-primary">{block.club}</h1>
+          <h1 className="mt-3 font-display text-[40px] leading-[1.02] tracking-[-0.01em] text-primary">{shownClub}</h1>
+          {block.altClub && (
+            <button
+              type="button"
+              onClick={() => setSwappedId(swapped ? null : block.id)}
+              className="mt-2 inline-flex h-8 items-center gap-1.5 rounded-full border border-primary bg-primary/5 px-3 text-[12.5px] font-bold text-primary active:bg-primary/10"
+            >
+              <ArrowLeftRight className="h-3.5 w-3.5" /> Swap to {swapped ? block.club : block.altClub}
+            </button>
+          )}
           {block.aid && (
             <p className="mt-2 text-[13px] font-bold uppercase tracking-[0.12em] text-muted-foreground">Aid: {block.aid}</p>
           )}

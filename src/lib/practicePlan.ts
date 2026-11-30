@@ -28,6 +28,7 @@ export interface PracticeBlock {
   cue: string;
   detail?: string;
   aid?: string;      // training aid for this block, typed by the golfer
+  altClub?: string;  // one tap swap in the runner (the tight fairway block: safe club or driver)
   forYou?: boolean;  // added or boosted by Built for you or practice balance
   area?: PracticeAreaKey;
 }
@@ -337,6 +338,7 @@ export function buildPlan(
   const balance = !proPlan && opts.length === "quick" && opts.balance && !opts.addOns.includes(opts.balance) ? opts.balance : null;
   const picked = new Map<string, ResolvedClub>();
   const byId = new Map<string, PracticeBlock>();
+  const templateOf = new Map<string, { t: Template; club: ResolvedClub }>();
 
   for (const t of TEMPLATES) {
     const boosted = !!boost && boost.ids.includes(t.id);
@@ -361,11 +363,8 @@ export function buildPlan(
     if (club) picked.set(t.id, club);
     if (!included || !club) continue;
 
-    // Wedge targets come from the golfer's saved yardages for that club.
-    const y = club.id ? yardages[club.id] : undefined;
-    const half = y?.halfSwing ? roundTo5(y.halfSwing) : 50;
-    const three = y?.threeQuarterSwing ? roundTo5(y.threeQuarterSwing) : 70;
-    const full = y?.fullSwing ? roundTo5(y.fullSwing) : 90;
+    const yds = yardsFor(club, yardages);
+    templateOf.set(t.id, { t, club });
 
     byId.set(t.id, {
       id: t.id,
@@ -374,8 +373,8 @@ export function buildPlan(
       club: club.name,
       balls: proPlan?.balls?.[t.id] ?? t.balls + (boosted ? boost!.extra : 0),
       unit: "balls",
-      cue: fill(t.cue[opts.level], { half, three, full }),
-      detail: fill(t.detail[opts.level], { half, three, full }),
+      cue: fill(t.cue[opts.level], yds),
+      detail: fill(t.detail[opts.level], yds),
       forYou: boosted || balanced || undefined,
     });
   }
@@ -384,43 +383,164 @@ export function buildPlan(
     ? (proPlan.ids.map((id) => byId.get(id)).filter(Boolean) as PracticeBlock[])
     : Array.from(byId.values());
   // Play holes is one ball per shot, so it keeps its own counts.
-  return opts.targetBalls && planKind !== "play-holes" ? scaleToTotal(blocks, opts.targetBalls) : blocks;
+  if (!opts.targetBalls || planKind === "play-holes") return blocks;
+
+  // Golfer's bucket: scale every block to match, then split any block over
+  // MAX_BLOCK_BALLS into smaller blocks that move through nearby clubs so
+  // nobody hits 30 balls with one club.
+  const counts = scaleCounts(blocks, opts.targetBalls);
+  const ladder = clubLadder(bag);
+  const used = new Set(blocks.map((b) => b.club));
+  const out: PracticeBlock[] = [];
+  blocks.forEach((b, i) => {
+    const pieces = splitCount(counts[i]);
+    const meta = templateOf.get(b.id);
+    let prev = meta?.club;
+    pieces.forEach((balls, k) => {
+      if (k === 0 || !meta) {
+        out.push({ ...b, id: k === 0 ? b.id : `${b.id}-${k + 1}`, balls });
+        return;
+      }
+      const id = `${b.id}-${k + 1}`;
+      // Driver blocks: the second block is a tight fairway, safe club first.
+      if (meta.club.name === ladder.driver?.name || b.club === "Driver") {
+        const safe = k === 1 ? safeClub(ladder, b.club) : null;
+        if (safe) {
+          out.push({
+            ...b, id, balls, club: safe.name, altClub: b.club,
+            cue: TIGHT_FAIRWAY.cue[opts.level],
+            detail: TIGHT_FAIRWAY.detail[opts.level],
+          });
+          return;
+        }
+        out.push({ ...b, id, balls });
+        return;
+      }
+      const club = nextClub(ladder, prev ?? meta.club, used, b.area);
+      used.add(club.name);
+      prev = club;
+      const yds = yardsFor(club, yardages);
+      out.push({
+        ...b, id, balls, club: club.name,
+        cue: fill(meta.t.cue[opts.level], yds),
+        detail: fill(meta.t.detail[opts.level], yds),
+      });
+    });
+  });
+  return out;
 }
 
-// Scale ball counts so the session adds up to exactly `target`, keeping each
-// block's share of the session. Play holes shots keep their 1 ball. Warm-up
-// blocks scale too but never drop below 3 balls; every other block keeps at
-// least 1.
-const WARM_UP_MIN = 3;
+// Wedge targets come from the golfer's saved yardages for that club.
+function yardsFor(club: ResolvedClub, yardages: Record<string, SwingYards>) {
+  const y = club.id ? yardages[club.id] : undefined;
+  return {
+    half: y?.halfSwing ? roundTo5(y.halfSwing) : 50,
+    three: y?.threeQuarterSwing ? roundTo5(y.threeQuarterSwing) : 70,
+    full: y?.fullSwing ? roundTo5(y.fullSwing) : 90,
+  };
+}
 
-export function scaleToTotal(blocks: PracticeBlock[], target: number): PracticeBlock[] {
+const TIGHT_FAIRWAY = {
+  cue: {
+    learning: "Tight fairway: hit your safe club",
+    experienced: "Tight fairway: driver or your safe club",
+  } as Record<PlanLevel, string>,
+  detail: {
+    learning: "Pick two targets about 30 yards apart and pretend that's the fairway. Your safe club is easier to keep in play than driver. Tap Swap if you want driver instead. Count how many stay between your targets.",
+    experienced: "Pick two targets about 30 yards apart as your fairway. Hit the club you'd trust on a tight hole. Swap to driver if that's your play. Count how many finish between your targets.",
+  } as Record<PlanLevel, string>,
+};
+
+// ─── Ball totals ─────────────────────────────────────────────────────────────
+
+const WARM_UP_MIN = 3;
+const WARM_UP_MAX = 5;
+const MAX_BLOCK_BALLS = 12;
+
+// Ball counts that add up to exactly `target`, keeping each block's share of
+// the session. Warm-ups grow a little (3 to 5 balls); every other block keeps
+// at least 1.
+function scaleCounts(blocks: PracticeBlock[], target: number): number[] {
   const t = Math.round(Math.max(MIN_TARGET_BALLS, Math.min(MAX_TARGET_BALLS, target)));
+  const isWarm = (b: PracticeBlock) => b.section === "Warm-up";
   const canScale = (b: PracticeBlock) => b.unit === "balls" && b.area !== "holes";
-  const scalable = blocks.filter(canScale);
-  const base = scalable.reduce((s, b) => s + b.balls, 0);
-  if (scalable.length === 0 || base === 0) return blocks;
-  const mins = scalable.map((b) => (b.section === "Warm-up" ? WARM_UP_MIN : 1));
-  const fixed = totalBalls(blocks) - base;
-  const room = Math.max(mins.reduce((s, n) => s + n, 0), t - fixed);
+  const base = blocks.filter(canScale).reduce((s, b) => s + b.balls, 0);
+  if (base === 0) return blocks.map((b) => b.balls);
+  const factor = (t - (totalBalls(blocks) - base)) / base;
+
+  const counts = blocks.map((b) =>
+    !canScale(b) ? b.balls : isWarm(b) ? Math.max(WARM_UP_MIN, Math.min(WARM_UP_MAX, Math.round(b.balls * factor))) : 0,
+  );
+  const rest = blocks.map((b, i) => (canScale(b) && !isWarm(b) ? i : -1)).filter((i) => i >= 0);
+  if (rest.length === 0) return counts;
+  const room = Math.max(rest.length, t - counts.reduce((s, n) => s + n, 0));
+  const restBase = rest.reduce((s, i) => s + blocks[i].balls, 0);
 
   // Largest remainder: floor each share, then hand out the leftover balls
   // to the blocks that lost the most in rounding.
-  const shares = scalable.map((b) => (b.balls * room) / base);
-  const counts = shares.map((x, i) => Math.max(mins[i], Math.floor(x)));
-  let left = room - counts.reduce((s, n) => s + n, 0);
-  const order = shares.map((x, i) => ({ i, r: x - Math.floor(x) })).sort((a, b) => b.r - a.r);
-  for (let k = 0; left > 0; k = (k + 1) % order.length, left--) counts[order[k].i]++;
-  // Minimums can push the total over; take the extra from the biggest blocks.
+  const shares = rest.map((i) => (blocks[i].balls * room) / restBase);
+  const got = shares.map((x) => Math.max(1, Math.floor(x)));
+  let left = room - got.reduce((s, n) => s + n, 0);
+  const order = shares.map((x, k) => ({ k, r: x - Math.floor(x) })).sort((a, b) => b.r - a.r);
+  for (let j = 0; left > 0; j = (j + 1) % order.length, left--) got[order[j].k]++;
   while (left < 0) {
     let big = -1;
-    counts.forEach((n, i) => { if (n > mins[i] && (big === -1 || n > counts[big])) big = i; });
+    got.forEach((n, k) => { if (n > 1 && (big === -1 || n > got[big])) big = k; });
     if (big === -1) break;
-    counts[big]--;
+    got[big]--;
     left++;
   }
+  rest.forEach((i, k) => { counts[i] = got[k]; });
+  return counts;
+}
 
-  let j = 0;
-  return blocks.map((b) => (canScale(b) ? { ...b, balls: counts[j++] } : b));
+// Split a count into near even blocks of at most MAX_BLOCK_BALLS.
+function splitCount(n: number): number[] {
+  const parts = Math.max(1, Math.ceil(n / MAX_BLOCK_BALLS));
+  return Array.from({ length: parts }, (_, k) => Math.floor(n / parts) + (k < n % parts ? 1 : 0));
+}
+
+// A typical bag, used when the golfer hasn't saved one yet.
+const DEFAULT_LADDER = ["sw", "gw", "pw", "9i", "8i", "7i", "6i", "5i", "4h", "3h", "3w", "driver"];
+
+interface Ladder { clubs: ResolvedClub[]; types: Map<string, string>; driver: ResolvedClub | null }
+
+// The golfer's clubs from most loft to least (default clubs for an empty bag).
+function clubLadder(bag: BagClubLike[]): Ladder {
+  const rows = bag.length
+    ? bag.map((b) => ({ c: canonicalFor(b), r: { name: b.name, id: b.id } as ResolvedClub })).filter((x) => x.c)
+    : CANONICAL_CLUBS.filter((c) => DEFAULT_LADDER.includes(c.id)).map((c) => ({ c, r: { name: c.name, id: null } as ResolvedClub }));
+  rows.sort((a, b) => a.c!.sortOrder - b.c!.sortOrder);
+  const types = new Map<string, string>();
+  rows.forEach((x) => types.set(x.r.name, x.c!.type));
+  const driver = rows.find((x) => x.c!.id === "driver")?.r ?? null;
+  return { clubs: rows.map((x) => x.r), types, driver };
+}
+
+// The next club after `from` toward less loft, skipping driver. Wedge work
+// stays on wedges, and woods are only used for tee shot work. Among the next few clubs, one not used yet in the
+// session comes first so each block feels fresh. At the long end of the bag
+// it works back up from the starting club.
+const NEARBY = 3;
+
+function nextClub(ladder: Ladder, from: ResolvedClub, used: Set<string>, area?: PracticeAreaKey): ResolvedClub {
+  const fits = (c: ResolvedClub) => {
+    const type = ladder.types.get(c.name);
+    if (area === "wedges") return type === "wedge";
+    return area === "tee-shots" || type !== "wood";
+  };
+  const pool = ladder.clubs.filter((c) => c.name !== ladder.driver?.name && (c.name === from.name || fits(c)));
+  const at = pool.findIndex((c) => c.name === from.name);
+  if (at === -1) return from;
+  const down = pool.slice(at + 1, at + 1 + NEARBY);
+  const up = pool.slice(Math.max(0, at - NEARBY), at).reverse();
+  return down.find((c) => !used.has(c.name)) ?? down[0] ?? up.find((c) => !used.has(c.name)) ?? up[0] ?? from;
+}
+
+// The longest club after driver, for tight tee shots.
+function safeClub(ladder: Ladder, driverName: string): ResolvedClub | null {
+  const pool = ladder.clubs.filter((c) => c.name !== driverName && c.name !== ladder.driver?.name);
+  return pool.length ? pool[pool.length - 1] : null;
 }
 
 export function totalBalls(blocks: PracticeBlock[]): number {
