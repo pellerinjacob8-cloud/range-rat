@@ -23,6 +23,9 @@ import {
 } from "@/lib/favorites";
 import { TIMES, type GenerateInput, type TimeAvailable } from "@/lib/drills";
 import {
+  BALL_TOTALS,
+  MAX_TARGET_BALLS,
+  MIN_TARGET_BALLS,
   PLANS,
   areasOf,
   buildPlan,
@@ -121,6 +124,7 @@ interface PlanPrefs {
   addOns: AddOn[];
   forYou: boolean;
   level?: PlanLevel;
+  balls?: number | null; // total ball count; null keeps the plan's own counts
 }
 
 function loadPrefs(): PlanPrefs {
@@ -302,10 +306,14 @@ function PracticePage() {
   const [addOns, setAddOns] = useState<AddOn[]>(prefs.addOns);
   const [forYouOn, setForYouOn] = useState(prefs.forYou);
   const [levelOverride, setLevelOverride] = useState<PlanLevel | null>(prefs.level ?? null);
+  const [targetBalls, setTargetBalls] = useState<number | null>(prefs.balls ?? null);
+  // "Other" ball count: shown when the saved total isn't one of the chips.
+  const [ballsOther, setBallsOther] = useState(() => prefs.balls != null && !BALL_TOTALS.includes(prefs.balls));
+  const [ballsOtherStr, setBallsOtherStr] = useState(() => (prefs.balls != null ? String(prefs.balls) : ""));
 
   useEffect(() => {
-    savePrefs({ plan: planKind, length, addOns, forYou: forYouOn, level: levelOverride ?? undefined });
-  }, [planKind, length, addOns, forYouOn, levelOverride]);
+    savePrefs({ plan: planKind, length, addOns, forYou: forYouOn, level: levelOverride ?? undefined, balls: targetBalls });
+  }, [planKind, length, addOns, forYouOn, levelOverride, targetBalls]);
 
   // Level comes from handicap (cached so it doesn't flash), then the old
   // self-rated level, unless the golfer picked one here.
@@ -369,8 +377,8 @@ function PracticePage() {
   const hasForYou = !!(focusPick && focusPick.focus !== "putting") || !!neglected;
 
   const plan = useMemo(
-    () => buildPlan({ plan: plan_, length, addOns, level, focus: activeFocus, balance: activeBalance }, userBag, yardages),
-    [plan_, length, addOns, level, activeFocus, activeBalance, userBag, yardages],
+    () => buildPlan({ plan: plan_, length, addOns, level, focus: activeFocus, balance: activeBalance, targetBalls }, userBag, yardages),
+    [plan_, length, addOns, level, activeFocus, activeBalance, targetBalls, userBag, yardages],
   );
   const quickMinutes = useMemo(
     () => estimateMinutes(buildPlan({ length: "quick", addOns, level, focus: activeFocus, balance: activeBalance }, userBag, yardages)),
@@ -473,7 +481,7 @@ function PracticePage() {
       goal: plan_,
       bucket: length,
     });
-    track("session_started", { area: "range", goal: plan_, bucket: length });
+    track("session_started", { area: "range", goal: plan_, bucket: length, balls: totalBalls(plan), set_total: targetBalls != null && plan_ !== "play-holes" });
   };
 
   // Quick start (?start=quick): once the bag and level are known, start a
@@ -911,8 +919,8 @@ function PracticePage() {
             {isStandard && (
             <div className="grid grid-cols-2 gap-2">
               {([
-                { value: "quick" as const, label: "Quick", sub: `About ${quickMinutes} min` },
-                { value: "full" as const,  label: "Full session", sub: `About ${fullMinutes} min` },
+                { value: "quick" as const, label: "Quick", sub: targetBalls ? "Fewer blocks" : `About ${quickMinutes} min` },
+                { value: "full" as const,  label: "Full session", sub: targetBalls ? "More blocks" : `About ${fullMinutes} min` },
               ]).map((opt) => {
                 const active = length === opt.value;
                 return (
@@ -971,6 +979,70 @@ function PracticePage() {
                   })}
                 </div>
               </div>
+            )}
+
+            {/* Total balls: scales the blocks to match the golfer's bucket.
+                Play holes is one ball per shot, so it has no total. */}
+            {plan_ !== "play-holes" && (
+            <div className="space-y-2">
+              <p className="text-[12px] font-bold uppercase tracking-[0.18em] text-muted-foreground">Balls</p>
+              <div className="flex flex-wrap gap-2">
+                {([null, ...BALL_TOTALS] as (number | null)[]).map((n) => {
+                  const active = !ballsOther && targetBalls === n;
+                  return (
+                    <button
+                      key={n ?? "plan"}
+                      type="button"
+                      onClick={() => { setBallsOther(false); setTargetBalls(n); }}
+                      aria-pressed={active}
+                      className={cn(
+                        "h-10 rounded-full border px-4 text-[13px] font-bold tabular-nums transition-colors",
+                        active ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card text-foreground active:bg-muted",
+                      )}
+                    >
+                      {n ?? "Plan"}
+                    </button>
+                  );
+                })}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setBallsOther(true);
+                    const n = parseInt(ballsOtherStr, 10);
+                    if (n >= MIN_TARGET_BALLS && n <= MAX_TARGET_BALLS) setTargetBalls(n);
+                  }}
+                  aria-pressed={ballsOther}
+                  className={cn(
+                    "h-10 rounded-full border px-4 text-[13px] font-bold transition-colors",
+                    ballsOther ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card text-foreground active:bg-muted",
+                  )}
+                >
+                  Other
+                </button>
+              </div>
+              {ballsOther && (
+                <input
+                  type="number"
+                  inputMode="numeric"
+                  min={MIN_TARGET_BALLS}
+                  max={MAX_TARGET_BALLS}
+                  autoFocus
+                  placeholder={`${MIN_TARGET_BALLS} to ${MAX_TARGET_BALLS}`}
+                  value={ballsOtherStr}
+                  onChange={(e) => {
+                    setBallsOtherStr(e.target.value);
+                    const n = parseInt(e.target.value, 10);
+                    if (n >= MIN_TARGET_BALLS && n <= MAX_TARGET_BALLS) setTargetBalls(n);
+                  }}
+                  className="h-11 w-full rounded-xl border border-border bg-background px-4 text-[15px] font-semibold tabular-nums outline-none focus:border-primary"
+                />
+              )}
+              <p className="text-[12px] text-muted-foreground">
+                {targetBalls
+                  ? `Blocks grow or shrink so the session adds up to ${totalBalls(plan)} balls.`
+                  : "Uses the plan's own ball counts. Pick a number to match your bucket."}
+              </p>
+            </div>
             )}
 
             {/* Level: changes the cues and tips, not the screen */}
