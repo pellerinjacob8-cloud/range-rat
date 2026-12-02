@@ -71,6 +71,7 @@ Pro is checked with `isPro` from `src/context/AuthContext.tsx` (reads `profiles.
 
 - Weekly streak (Monday to Sunday, Eastern): a week counts with any session, test, Combine or round played (course or sim). No grace weeks. Logic in `src/lib/activity.ts`; calendar in `src/components/GolfCalendar.tsx`; Home's Streak tile opens `StreakSheet`, Profile has a Golf calendar card.
 - Calendar colors: green practice, navy played, gold both, white dot = sim round. Free: current month. Pro: past months, year view, tap a day, insights.
+- Share my month: button under the calendar (sheet and Profile) draws a 1080x1920 story image (`drawMonthCard` in `src/lib/monthShare.ts`): logo, month calendar on a white panel, streak (current month) or active weeks, practice days, rounds, rangeratapp.com. Share sheet, else download. Free; Pro can share any month they can view. Logs `calendar_shared`.
 - Rounds vs index (`supabase-migration-rounds.sql`): `handicap_history.kind` is `round` (course or sim, 9 or 18, optional stats, no handicap) or `index` (Update index button, onboarding). Range Rat is not a handicap tracker. Sim rounds never store putts and stay out of round stat tiles, stat detail and Built for you; only course rounds feed those. The handicap trend reads index rows only.
 
 ## Data notes
