@@ -2,7 +2,9 @@ import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Minus, Plus, Search, Trash2, X } from "lucide-react";
-import { saveCustomSessionAsync } from "@/lib/favorites";
+import { FREE_CUSTOM_LIMIT, isAtCustomFreeLimit, loadFavoritesAsync, saveCustomSessionAsync } from "@/lib/favorites";
+import { useAuth } from "@/context/AuthContext";
+import { ProModal } from "@/components/ProModal";
 import { CANONICAL_CLUBS, DRILLS_BY_GOAL, GOALS, type ClubGroup, type SessionDrill } from "@/lib/drills";
 import { fetchPlayableBag, type Club } from "@/lib/db";
 import { cn } from "@/lib/utils";
@@ -139,6 +141,8 @@ export default function CustomSessionBuilderPage() {
   const [editingKey, setEditingKey] = useState<string | null>(null);
   const [previewOpen, setPreviewOpen] = useState(false);
   const [saving, setSaving] = useState(false);
+  const { isPro } = useAuth();
+  const [proOpen, setProOpen] = useState(false);
 
   useEffect(() => {
     fetchPlayableBag().then(setBag).catch(() => {});
@@ -190,6 +194,13 @@ export default function CustomSessionBuilderPage() {
     if (!canPreview || saving) return;
     setSaving(true);
     try {
+      // Free accounts keep FREE_CUSTOM_LIMIT custom sessions. Checked at save
+      // so the blocks stay on screen if they hit the limit.
+      if (!isPro && isAtCustomFreeLimit(await loadFavoritesAsync())) {
+        setSaving(false);
+        setProOpen(true);
+        return;
+      }
       const fav = await saveCustomSessionAsync(name.trim(), toDrills(blocks));
       if (andRun) {
         navigate({ to: "/practice", search: { run: fav.id } });
@@ -342,6 +353,13 @@ export default function CustomSessionBuilderPage() {
           onSave={save}
         />
       )}
+
+      <ProModal
+        open={proOpen}
+        onClose={() => setProOpen(false)}
+        reason={`Free accounts can keep ${FREE_CUSTOM_LIMIT} custom session. Go Pro to save as many as you want, or remove your saved one in My Sessions.`}
+        feature="Custom sessions"
+      />
     </div>
   );
 }

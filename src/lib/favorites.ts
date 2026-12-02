@@ -5,6 +5,8 @@ import { supabase } from "./supabase";
 
 export const FAVORITES_KEY = "range-rat:favorites";
 export const FREE_LIMIT = 1;
+// Custom sessions (My Sessions builder) a free account can keep. Pro is unlimited.
+export const FREE_CUSTOM_LIMIT = 1;
 
 export interface Favorite {
   id: string;
@@ -62,6 +64,10 @@ export function deleteFavorite(id: string) {
 
 export function isAtFreeLimit(favorites: Favorite[]): boolean {
   return favorites.filter((f) => f.sessionInput !== null).length >= FREE_LIMIT;
+}
+
+export function isAtCustomFreeLimit(favorites: Favorite[]): boolean {
+  return favorites.filter((f) => f.sessionInput === null).length >= FREE_CUSTOM_LIMIT;
 }
 
 /** Generate a default name for a session based on its config and today's date */

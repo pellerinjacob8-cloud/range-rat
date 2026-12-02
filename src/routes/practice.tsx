@@ -19,6 +19,7 @@ import {
   deleteFavorite,
   isAtFreeLimit,
   FREE_LIMIT,
+  FREE_CUSTOM_LIMIT,
   type Favorite,
 } from "@/lib/favorites";
 import { TIMES, type GenerateInput, type TimeAvailable } from "@/lib/drills";
@@ -67,6 +68,7 @@ import { PuttingSessionView } from "@/components/PuttingSessionView";
 import { loadProfileName } from "@/lib/profile";
 import { cn } from "@/lib/utils";
 import { loadSharedSession, shareSession, SHARE_CODE_RE } from "@/lib/sessionShare";
+import { FOR_YOU_BUCKET, freePlanThisWeek, usedForYouThisWeek } from "@/lib/freeTaste";
 
 export const Route = createFileRoute("/practice")({
   validateSearch: (search: Record<string, unknown>) => ({
@@ -216,11 +218,11 @@ interface SavedSession {
 
 // Records balls hit and blocks done so Home's weekly count keeps working.
 // This is activity only: no scores or results are tracked in practice.
-function saveRangeSession(blocksDone: PracticeBlock[], label: string): SavedSession {
+function saveRangeSession(blocksDone: PracticeBlock[], label: string, bucket = "plan"): SavedSession {
   const record: SavedSession = {
     id: `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
     completedAt: new Date().toISOString(),
-    filters: { goal: label, bucket: "plan", time: estimateMinutes(blocksDone) },
+    filters: { goal: label, bucket, time: estimateMinutes(blocksDone) },
     totalBalls: totalBalls(blocksDone),
     drillCount: blocksDone.length,
     practiceAreas: areasOf(blocksDone),
@@ -345,6 +347,9 @@ function PracticePage() {
   const [profileLoaded, setProfileLoaded] = useState(false);
   const [yardages, setYardages] = useState<Record<string, SwingYards>>({});
   const [history, setHistory] = useState<TrackedSession[]>([]);
+  // Free accounts: has this week's free Built for you session been used?
+  // null until sessions load, so the free card doesn't flash.
+  const [forYouUsed, setForYouUsed] = useState<boolean | null>(null);
   // Finished sessions (all areas) saved before this visit: null until loaded,
   // so first_session_completed only fires when the count is known.
   const priorSessions = useRef<number | null>(null);
@@ -368,21 +373,26 @@ function PracticePage() {
       .then((all) => {
         priorSessions.current = all.length;
         setHistory(all.filter((x) => (x.area ?? "range") === "range"));
+        setForYouUsed(usedForYouThisWeek(all));
       })
       .catch(() => {});
   }, []);
 
-  // Free accounts can only run the Standard plan, even if a Pro plan was
-  // remembered from before a subscription ended.
-  const plan_: PlanKind = isPro ? planKind : "standard";
+  // Free accounts can run the Standard plan and this week's free Pro plan,
+  // even if another Pro plan was remembered from before.
+  const freePlan = freePlanThisWeek();
+  const plan_: PlanKind = isPro || planKind === freePlan ? planKind : "standard";
+  // Built for you: always on Pro, once a week on free accounts.
+  const freeForYou = !isPro && forYouUsed === false;
+  const canForYou = isPro || freeForYou;
   const isStandard = plan_ === "standard";
 
   const focusPick = useMemo(() => pickFocus(latestStats), [latestStats]);
   const neglected = useMemo(() => pickNeglected(history), [history]);
-  const activeFocus: PlanFocus | null = isPro && isStandard && forYouOn && focusPick ? focusPick.focus : null;
+  const activeFocus: PlanFocus | null = canForYou && isStandard && forYouOn && focusPick ? focusPick.focus : null;
   // Practice balance only adds something on a Quick session that doesn't already include it.
   const activeBalance: AddOn | null =
-    isPro && isStandard && forYouOn && length === "quick" && neglected && !addOns.includes(neglected.addOn)
+    canForYou && isStandard && forYouOn && length === "quick" && neglected && !addOns.includes(neglected.addOn)
       ? neglected.addOn
       : null;
   const hasForYou = !!(focusPick && focusPick.focus !== "putting") || !!neglected;
@@ -565,7 +575,9 @@ function PracticePage() {
     const finished = run.blocks.slice(0, blocksDone);
     const balls = totalBalls(finished);
     if (finished.length > 0) {
-      const record = saveRangeSession(finished, run.label);
+      const forYouRun = finished.some((b) => b.forYou);
+      const record = saveRangeSession(finished, run.label, forYouRun ? FOR_YOU_BUCKET : "plan");
+      if (forYouRun) setForYouUsed(true);
       setHistory((h) => [{ completedAt: record.completedAt, practiceAreas: record.practiceAreas }, ...h]);
       trackSessionCompleted({
         area: "range",
@@ -812,7 +824,8 @@ function PracticePage() {
               <div className="-mx-4 overflow-x-auto px-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
                 <div className="flex w-max gap-2">
                   {PLANS.map((p) => {
-                    const locked = p.pro && !isPro;
+                    const freeThisWeek = p.pro && !isPro && p.value === freePlan;
+                    const locked = p.pro && !isPro && !freeThisWeek;
                     const active = plan_ === p.value;
                     return (
                       <button
@@ -837,18 +850,29 @@ function PracticePage() {
                       >
                         {locked && <Lock className="h-3 w-3 text-gold" />}
                         {p.label}
+                        {freeThisWeek && (
+                          <span className={cn(
+                            "rounded-full px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide",
+                            active ? "bg-white/20 text-white" : "bg-gold-bg text-gold",
+                          )}>
+                            Free this week
+                          </span>
+                        )}
                       </button>
                     );
                   })}
                 </div>
               </div>
               {!isStandard && (
-                <p className="text-[13px] text-muted-foreground">{PLANS.find((p) => p.value === plan_)?.blurb}</p>
+                <p className="text-[13px] text-muted-foreground">
+                  {PLANS.find((p) => p.value === plan_)?.blurb}
+                  {!isPro && " Free this week. A different Pro plan opens up each Monday."}
+                </p>
               )}
             </div>
 
-            {/* Built for you (Pro), or the one Pro prompt for free users */}
-            {isStandard && (isPro ? (
+            {/* Built for you (Pro, or once a week free), or the one Pro prompt for free users */}
+            {isStandard && (canForYou ? (
               focusPick || neglected ? (
                 <div
                   className={cn(
@@ -861,6 +885,9 @@ function PracticePage() {
                       <p className="flex items-center gap-1.5 text-[12px] font-bold uppercase tracking-[0.16em] text-gold">
                         <Sparkles className="h-3.5 w-3.5" /> Built for you
                       </p>
+                      {freeForYou && (
+                        <p className="mt-1 text-[12.5px] text-muted-foreground">Your free one this week. Pro builds every session this way.</p>
+                      )}
                       {focusPick && (
                         <p className="mt-1.5 text-[14px] leading-snug text-foreground">{focusPick.reason}</p>
                       )}
@@ -919,7 +946,9 @@ function PracticePage() {
               >
                 <Sparkles className="h-4 w-4 shrink-0 text-gold" />
                 <span className="flex-1 text-[13.5px] leading-snug text-foreground">
-                  {focusPick
+                  {!isPro && forYouUsed
+                    ? <>You used this week's free Built for you session. It's back Monday, or <span className="font-bold">Pro</span> builds every session from your last round.</>
+                    : focusPick
                     ? <>{focusPick.stat}. <span className="font-bold">Pro</span> turns that into today's practice plan.</>
                     : neglected
                     ? <>{neglected.line}. <span className="font-bold">Pro</span> plans your sessions around what you've been skipping.</>
@@ -1165,6 +1194,7 @@ function RangeCompletionView({
   const { isPro } = useAuth();
   const name = loadProfileName();
   const finishedAll = done.blocksDone === done.blocks.length;
+  const usedForYou = done.blocks.slice(0, done.blocksDone).some((b) => b.forYou);
 
   const [saveOpen, setSaveOpen] = useState(false);
   const [proReason, setProReason] = useState<string | null>(null);
@@ -1211,7 +1241,7 @@ function RangeCompletionView({
           {done.blocksDone} of {done.blocks.length} blocks
         </p>
 
-        {isPro && done.focus && done.blocks.slice(0, done.blocksDone).some((b) => b.forYou) && (
+        {done.focus && usedForYou && (
           <p className="mt-5 inline-flex items-center gap-1.5 rounded-full border border-gold-border bg-gold-bg px-3 py-1.5 text-[12.5px] font-semibold text-gold">
             <Sparkles className="h-3.5 w-3.5" /> Built for you: extra {FOCUS_LABEL[done.focus]}
           </p>
@@ -1265,7 +1295,8 @@ function RangeCompletionView({
             onClick={() => setProReason("Pro reads your last round and builds your next practice session around it.")}
             className="mt-6 inline-flex items-center gap-1.5 text-[13px] font-semibold text-gold active:opacity-80"
           >
-            <Sparkles className="h-3.5 w-3.5" /> Pro builds your next session from your last round
+            <Sparkles className="h-3.5 w-3.5" />
+            {usedForYou ? "That was your free Built for you session this week. Pro builds every one." : "Pro builds your next session from your last round"}
           </button>
         )}
       </div>
@@ -1694,49 +1725,25 @@ function CustomSessionsTab({
   const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
   const [proOpen, setProOpen] = useState(false);
 
-  if (!isPro) {
-    return (
-      <>
-        <div className="flex flex-col items-center py-12 text-center px-4">
-          <div className="flex h-16 w-16 items-center justify-center rounded-full bg-gold-bg border border-gold-border mb-4">
-            <Zap className="h-8 w-8 text-gold" />
-          </div>
-          <h2 className="font-display text-[26px] leading-tight">My Sessions</h2>
-          <p className="mt-2 text-[14px] text-muted-foreground max-w-[260px]">
-            Build and save your own custom practice sessions. Pro feature.
-          </p>
-          <div className="mt-4 inline-flex items-center gap-1.5 bg-gold-bg border border-gold-border text-gold rounded-full px-3 py-1 text-[11px] font-bold uppercase tracking-[0.14em]">
-            <Zap className="h-3 w-3" />
-            Range Rat Pro
-          </div>
-          <button
-            type="button"
-            onClick={() => setProOpen(true)}
-            className="mt-6 h-12 px-6 rounded-[14px] bg-primary text-primary-foreground font-bold text-[13px] uppercase tracking-[0.06em] active:opacity-90"
-          >
-            Upgrade to Pro
-          </button>
-        </div>
-        <ProModal
-          open={proOpen}
-          onClose={() => setProOpen(false)}
-          reason="Build and save your own custom practice sessions with any drills you want."
-        />
-      </>
-    );
-  }
+  // Free accounts can keep FREE_CUSTOM_LIMIT custom sessions; Pro is unlimited.
+  const atFreeLimit = !isPro && sessions.length >= FREE_CUSTOM_LIMIT;
 
   return (
     <div className="space-y-3">
       {/* New session button */}
       <button
         type="button"
-        onClick={() => navigate({ to: "/custom-session" })}
+        onClick={() => (atFreeLimit ? setProOpen(true) : navigate({ to: "/custom-session" }))}
         className="w-full h-14 rounded-[14px] border-2 border-dashed border-border flex items-center justify-center gap-2 text-[14px] font-semibold text-muted-foreground active:bg-muted transition-colors"
       >
-        <Plus className="h-4 w-4" />
+        {atFreeLimit ? <Zap className="h-4 w-4 text-gold" /> : <Plus className="h-4 w-4" />}
         New Session
       </button>
+      {!isPro && (
+        <p className="text-center text-[12px] text-muted-foreground">
+          Free accounts keep {FREE_CUSTOM_LIMIT} custom session. Pro is unlimited.
+        </p>
+      )}
 
       {sessions.length === 0 ? (
         <div className="flex flex-col items-center py-10 text-center">
@@ -1815,6 +1822,12 @@ function CustomSessionsTab({
           );
         })
       )}
+      <ProModal
+        open={proOpen}
+        onClose={() => setProOpen(false)}
+        reason={`Free accounts can keep ${FREE_CUSTOM_LIMIT} custom session. Go Pro to build and save as many as you want.`}
+        feature="Custom sessions"
+      />
     </div>
   );
 }
