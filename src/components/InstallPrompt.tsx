@@ -67,8 +67,10 @@ export function InstallPrompt() {
   const newSafari = safari && (iosSafariVersion() ?? 0) >= 26;
   const android = isAndroidDevice();
   const showNative = native && android && !inApp;
-  // Arrow points at Safari's toolbar: Share in the middle, or ... at the right on Safari 26.
-  const arrow = safari ? (newSafari ? "right-6" : "left-1/2 -translate-x-1/2") : null;
+  // Arrow points at Share in the middle of Safari's bottom bar. Safari 26 can
+  // also hide Share under ... at the right, but the page can't tell which
+  // layout is on, so the step text covers that case instead.
+  const arrow = safari ? "left-1/2 -translate-x-1/2" : null;
 
   return (
     <div className="fixed inset-0 z-[60] flex items-end justify-center bg-black/50 px-4" onClick={close}>
@@ -126,7 +128,7 @@ export function InstallPrompt() {
                   <StepNum n={1} />
                   <span className="flex flex-wrap items-center gap-1.5">
                     {newSafari ? (
-                      <>Tap <Ellipsis className="h-4 w-4 text-primary" /> below, then <Share className="h-4 w-4 text-primary" /> Share.</>
+                      <>Tap the <Share className="h-4 w-4 text-primary" /> Share button below. Don't see it? Tap <Ellipsis className="h-4 w-4 text-primary" /> first.</>
                     ) : (
                       <>Tap the <Share className="h-4 w-4 text-primary" /> Share button {safari ? "below" : "in your browser"}.</>
                     )}
@@ -157,7 +159,7 @@ export function InstallPrompt() {
 
       {arrow && (
         <div className={`pointer-events-none absolute bottom-6 ${arrow} flex flex-col items-center text-white`}>
-          {newSafari ? <Ellipsis className="h-5 w-5" /> : <Share className="h-5 w-5" />}
+          <Share className="h-5 w-5" />
           <ArrowDown className="mt-1 h-9 w-9 animate-bounce" strokeWidth={2.5} />
         </div>
       )}
