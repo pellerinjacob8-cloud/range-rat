@@ -44,7 +44,7 @@ function AuthGate() {
   const [minTimeElapsed, setMinTimeElapsed] = useState(false);
 
   useEffect(() => {
-    const t = setTimeout(() => setMinTimeElapsed(true), 1150);
+    const t = setTimeout(() => setMinTimeElapsed(true), 950);
     return () => clearTimeout(t);
   }, []);
 

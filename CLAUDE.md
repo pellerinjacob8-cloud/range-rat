@@ -99,7 +99,7 @@ Pro is checked with `isPro` from `src/context/AuthContext.tsx` (reads `profiles.
 
 ## Loading screen (2026-12-02)
 
-- `LogoSwing` (`src/components/LogoSwing.tsx`, CSS in `styles.css`): the RR fades in, the tail is uncovered along its arc like a swing, the tick marks pop in, about 1.1s. Layers in `public/brand/swing/` are cut from `icon-rr.png` (white on clear, used as SVG masks so one set works in light and dark). The loading screen stays at least 1150ms (was 800). Reduced motion shows the finished logo.
+- `LogoSwing` (`src/components/LogoSwing.tsx`, CSS in `styles.css`): the RR fades in, the tail is uncovered along its arc like a swing, the tick marks pop in and a golf ball pops off the tail tip and flies away, about 0.9s. Layers in `public/brand/swing/` are cut from `icon-rr.png` (white on clear, used as SVG masks so one set works in light and dark). The loading screen stays at least 950ms (was 800). Reduced motion shows the finished logo.
 
 ## Data notes
 

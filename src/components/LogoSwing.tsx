@@ -1,7 +1,8 @@
 // Loading screen logo: the RR fades in, then the tail under it is uncovered
 // along its arc like a club swinging through, and the tick marks pop in.
+// A golf ball then pops off the end of the tail and flies away.
 // The three layers are cut from public/brand/icon-rr.png (white on clear,
-// used as masks so one set works in light and dark). About 1.1 seconds.
+// used as masks so one set works in light and dark). About 0.9 seconds.
 // Reduced motion shows the finished logo.
 export function LogoSwing({ className = "" }: { className?: string }) {
   return (
@@ -9,6 +10,7 @@ export function LogoSwing({ className = "" }: { className?: string }) {
       viewBox="0 0 512 512"
       role="img"
       aria-label="Range Rat"
+      overflow="visible"
       className={`rr-swing text-[#061A32] dark:text-white ${className}`}
     >
       <defs>
@@ -41,6 +43,9 @@ export function LogoSwing({ className = "" }: { className?: string }) {
       </g>
       <g className="rr-swing-ticks">
         <rect width="512" height="512" fill="var(--background)" mask="url(#rr-swing-ticks)" />
+      </g>
+      <g className="rr-swing-ball">
+        <circle cx="456" cy="424" r="17" fill="#fff" stroke="currentColor" strokeWidth="4" />
       </g>
     </svg>
   );
