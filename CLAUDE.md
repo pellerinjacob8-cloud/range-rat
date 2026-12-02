@@ -39,6 +39,7 @@ Pro is checked with `isPro` from `src/context/AuthContext.tsx` (reads `profiles.
 ## Home layout (2026-11-28)
 
 - Home is a dashboard, not a menu: greeting, Resume or first session card, this week stats, Finish your setup, one Up next card (`pickUpNext` in `src/lib/upNext.ts`: first test, retest after 7 days, otherwise today's practice), Quick tools (Yardages, and Log a round, which opens Profile's Log Round form via `/profile?log=1`), upgrade nudge.
+- Discoverability pass (2026-12-02): the Practice area picker has a "Your sessions" row that opens Saved or My Sessions; Home's stats row and Streak tile show after any activity (rounds count), and "this week" uses the Monday Eastern week (`weekKey`). Profile order: Get started (one line, tap to open), On-Course Stats (Round history row), Your setup, All-time, Golf calendar (slim this-week row `WeekStrip`, tap for the month), Pro card. Update index has a + toggle for plus handicaps.
 - Round Warm Up is linked from the Practice tab's area picker ("Heading to the course?"). Random Practice lives on the Games tab; the Combine lives on the Test tab. Tabs highlight for their sub-screens (`also` in `AppShell.tsx`).
 
 ## Chipping (2026-11-28)

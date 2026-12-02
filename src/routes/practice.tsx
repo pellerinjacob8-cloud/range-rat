@@ -692,6 +692,12 @@ function PracticePage() {
     return (
       <AreaPickerView
         onPick={(area) => setAreaView(area)}
+        sessionCount={favorites.length}
+        onSessions={() => {
+          // Open My Sessions if there are custom sessions, else Saved if there are saves
+          setAreaView("range");
+          setPracticeTab(customSessions.length === 0 && autoFavorites.length > 0 ? "saved" : "mine");
+        }}
       />
     );
   }
@@ -931,7 +937,7 @@ function PracticePage() {
               ) : (
                 <button
                   type="button"
-                  onClick={() => navigate({ to: "/profile" })}
+                  onClick={() => navigate({ to: "/profile", search: { log: true } })}
                   className="flex w-full items-center gap-2.5 rounded-[18px] border border-border bg-card p-4 text-left active:bg-muted"
                 >
                   <Sparkles className="h-4 w-4 shrink-0 text-gold" />
@@ -1127,7 +1133,7 @@ function PracticePage() {
               {bagLoaded && userBag.length === 0 && (
                 <button
                   type="button"
-                  onClick={() => navigate({ to: "/profile" })}
+                  onClick={() => navigate({ to: "/profile", search: { view: "bag" } })}
                   className="mb-2 w-full rounded-xl bg-muted px-3 py-2 text-left text-[12.5px] text-muted-foreground active:opacity-80"
                 >
                   Add your clubs in Profile so sessions use your bag.
@@ -1349,7 +1355,11 @@ function RangeCompletionView({
 
 // ─── Practice area picker ────────────────────────────────────────────────────
 
-function AreaPickerView({ onPick }: { onPick: (area: "range" | "putting") => void }) {
+function AreaPickerView({ onPick, sessionCount, onSessions }: {
+  onPick: (area: "range" | "putting") => void;
+  sessionCount: number;
+  onSessions: () => void;
+}) {
   const navigate = useNavigate();
   const areas = [
     { key: "range" as const, icon: Target, label: "Driving Range", sub: "Full-swing session builder", soon: false },
@@ -1357,7 +1367,7 @@ function AreaPickerView({ onPick }: { onPick: (area: "range" | "putting") => voi
     { key: "chipping" as const, icon: Flag, label: "Chipping", sub: "Shot mix, distance ladder, Up and Down", soon: false },
   ];
   return (
-    <AppShell showBack>
+    <AppShell>
       <div className="pb-8">
         <div className="pt-2 pb-2">
           <p className="text-[13px] font-bold uppercase tracking-[0.2em] text-muted-foreground">Practice</p>
@@ -1398,6 +1408,26 @@ function AreaPickerView({ onPick }: { onPick: (area: "range" | "putting") => voi
             </button>
           ))}
         </div>
+
+        {/* Saved and My Sessions live inside the range builder; this row makes them findable */}
+        <button
+          type="button"
+          onClick={onSessions}
+          className="mt-3 w-full flex items-center gap-4 rounded-[20px] border border-border bg-card px-5 py-4 text-left transition active:scale-[0.99] active:bg-muted"
+        >
+          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-primary/10">
+            <Star className="h-6 w-6 text-primary" />
+          </div>
+          <div className="min-w-0 flex-1">
+            <p className="font-bold text-[16px] uppercase tracking-[0.05em]">Your sessions</p>
+            <p className="mt-0.5 text-[13.5px] text-muted-foreground">
+              {sessionCount > 0
+                ? `Saved and My Sessions · ${sessionCount}`
+                : "Save a session or build your own"}
+            </p>
+          </div>
+          <ChevronRight className="h-5 w-5 shrink-0 text-muted-foreground" />
+        </button>
 
         {/* Round Warm Up lives here (moved off Home's Quick tools) */}
         <p className="mt-7 text-[13px] font-bold uppercase tracking-[0.2em] text-muted-foreground">Heading to the course?</p>
