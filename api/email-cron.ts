@@ -1,0 +1,255 @@
+import type { IncomingMessage, ServerResponse } from "http";
+import { timingSafeEqual } from "crypto";
+import { ensureSentry, Sentry } from "./_sentry.js";
+import { getSupabaseAdmin } from "./_config.js";
+import { loadPitch, sendBatch, unsubscribeUrl, type OutgoingEmail } from "./_email.js";
+import { nudgeEmail, recapEmail, type Recipient, type WeekStats } from "./_emailTemplates.js";
+
+// Daily email job, run by Vercel Cron at 23:00 UTC (6 PM Eastern in winter,
+// 7 PM in summer). Hobby plan crons run once a day, somewhere in that hour.
+//   Every day: practice nudge, once, to golfers 14+ days past their last
+//     practice (or past signup if they never practiced), within the last 60 days.
+//   Sundays (Eastern): weekly recap to golfers who did something this week.
+// Skips anyone with emails_enabled = false. Until supabase-migration-emails.sql
+// runs, it does nothing.
+//
+// Env vars (server-only):
+//   CRON_SECRET               Vercel sends it as "Authorization: Bearer ..."
+//   RESEND_API_KEY, EMAIL_UNSUBSCRIBE_SECRET (see _email.ts)
+//
+// Manual check without sending: GET /api/email-cron?dry=1 with the same
+// Authorization header returns who would get what. Add &recap=1 to include
+// the recap on a day that isn't Sunday.
+
+const DAY = 24 * 60 * 60 * 1000;
+const NUDGE_AFTER_DAYS = 14;
+const NUDGE_WINDOW_DAYS = 60;
+
+const TEST_NAMES: Record<string, string> = {
+  stock: "Stock Club Test",
+  ladder: "Distance Ladder",
+  fairway: "Fairway Finder",
+};
+
+function authorized(req: IncomingMessage, secret: string): boolean {
+  const provided = req.headers.authorization ?? "";
+  const a = Buffer.from(provided);
+  const b = Buffer.from(`Bearer ${secret}`);
+  return a.length === b.length && timingSafeEqual(a, b);
+}
+
+function isSundayEastern(now: Date): boolean {
+  return new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", weekday: "short" }).format(now) === "Sun";
+}
+
+type Admin = ReturnType<typeof getSupabaseAdmin>;
+
+// PostgREST returns at most 1000 rows per request, so page through.
+async function fetchSince<T>(supabase: Admin, table: string, cols: string, dateCol: string, since: string): Promise<T[]> {
+  const out: T[] = [];
+  for (let from = 0; ; from += 1000) {
+    const { data, error } = await supabase.from(table).select(cols).gte(dateCol, since).range(from, from + 999);
+    if (error) {
+      // A missing optional table (combine_attempts, test_attempts) shouldn't stop the job.
+      console.error(`email-cron: ${table} query failed:`, error.message);
+      return out;
+    }
+    out.push(...((data ?? []) as T[]));
+    if (!data || data.length < 1000) return out;
+  }
+}
+
+interface ProfileRow {
+  id: string;
+  first_name: string | null;
+  is_pro: boolean | null;
+  emails_enabled: boolean | null;
+  last_recap_at: string | null;
+  last_nudge_at: string | null;
+}
+
+interface AuthInfo { email: string; createdAt: number }
+
+async function loadAuthUsers(supabase: Admin): Promise<Map<string, AuthInfo>> {
+  const users = new Map<string, AuthInfo>();
+  for (let page = 1; ; page++) {
+    const { data, error } = await supabase.auth.admin.listUsers({ page, perPage: 1000 });
+    if (error) throw error;
+    for (const u of data.users) {
+      if (u.email && u.email_confirmed_at) users.set(u.id, { email: u.email, createdAt: Date.parse(u.created_at) });
+    }
+    if (data.users.length < 1000) return users;
+  }
+}
+
+export default async function handler(req: IncomingMessage, res: ServerResponse) {
+  ensureSentry();
+  res.setHeader("Content-Type", "application/json");
+
+  const secret = process.env.CRON_SECRET?.trim();
+  if (!secret || !process.env.RESEND_API_KEY) {
+    console.error("email-cron misconfigured: need CRON_SECRET and RESEND_API_KEY");
+    res.writeHead(503);
+    res.end(JSON.stringify({ error: "Server configuration error" }));
+    return;
+  }
+  if (!authorized(req, secret)) {
+    res.writeHead(401);
+    res.end(JSON.stringify({ error: "Unauthorized" }));
+    return;
+  }
+
+  const url = new URL(req.url ?? "/", "http://localhost");
+  const dry = url.searchParams.get("dry") === "1";
+  const now = new Date();
+  const nowMs = now.getTime();
+  const doRecap = isSundayEastern(now) || (dry && url.searchParams.get("recap") === "1");
+
+  try {
+    const supabase = getSupabaseAdmin();
+
+    const { data: profiles, error: profilesError } = await supabase
+      .from("profiles")
+      .select("id, first_name, is_pro, emails_enabled, last_recap_at, last_nudge_at");
+    if (profilesError) {
+      // Most likely the emails migration hasn't run yet.
+      console.error("email-cron: profiles query failed:", profilesError.message);
+      res.writeHead(200);
+      res.end(JSON.stringify({ skipped: "profiles email columns missing" }));
+      return;
+    }
+
+    const since = new Date(nowMs - (NUDGE_WINDOW_DAYS + NUDGE_AFTER_DAYS) * DAY).toISOString();
+    const [authUsers, sessions, tests, combines, rounds] = await Promise.all([
+      loadAuthUsers(supabase),
+      fetchSince<{ user_id: string; completed_at: string; total_balls: number | null; area: string | null }>(
+        supabase, "sessions", "user_id, completed_at, total_balls, area", "completed_at", since),
+      fetchSince<{ user_id: string; completed_at: string; test_id: string; hits: number; total: number }>(
+        supabase, "test_attempts", "user_id, completed_at, test_id, hits, total", "completed_at", since),
+      fetchSince<{ user_id: string; completed_at: string }>(
+        supabase, "combine_attempts", "user_id, completed_at", "completed_at", since),
+      fetchSince<{ user_id: string; recorded_at: string }>(
+        supabase, "handicap_history", "user_id, recorded_at", "recorded_at", since),
+    ]);
+
+    const weekStart = nowMs - 7 * DAY;
+    const lastWeekStart = nowMs - 14 * DAY;
+    const stats = new Map<string, WeekStats>();
+    const lastPractice = new Map<string, number>();
+    const statsFor = (id: string) => {
+      let s = stats.get(id);
+      if (!s) {
+        s = { balls: 0, sessions: 0, range: 0, putting: 0, chipping: 0, tests: 0, bestTest: null, combines: 0, rounds: 0, lastWeekBalls: 0 };
+        stats.set(id, s);
+      }
+      return s;
+    };
+    const practiced = (id: string, t: number) => {
+      if (t > (lastPractice.get(id) ?? 0)) lastPractice.set(id, t);
+    };
+
+    for (const r of sessions) {
+      const t = Date.parse(r.completed_at);
+      practiced(r.user_id, t);
+      const area = r.area ?? "range";
+      // Putts aren't "balls hit"; range and chipping balls are.
+      const balls = area === "putting" ? 0 : r.total_balls ?? 0;
+      if (t >= weekStart) {
+        const s = statsFor(r.user_id);
+        s.sessions++;
+        s.balls += balls;
+        if (area === "putting") s.putting++;
+        else if (area === "chipping") s.chipping++;
+        else s.range++;
+      } else if (t >= lastWeekStart) {
+        statsFor(r.user_id).lastWeekBalls += balls;
+      }
+    }
+    for (const r of tests) {
+      const t = Date.parse(r.completed_at);
+      practiced(r.user_id, t);
+      if (t < weekStart || !r.total) continue;
+      const s = statsFor(r.user_id);
+      s.tests++;
+      const percent = Math.round((r.hits / r.total) * 100);
+      if (!s.bestTest || percent > s.bestTest.percent) s.bestTest = { name: TEST_NAMES[r.test_id] ?? "Test", percent };
+    }
+    for (const r of combines) {
+      const t = Date.parse(r.completed_at);
+      practiced(r.user_id, t);
+      if (t >= weekStart) statsFor(r.user_id).combines++;
+    }
+    for (const r of rounds) {
+      if (Date.parse(r.recorded_at) >= weekStart) statsFor(r.user_id).rounds++;
+    }
+
+    const pitch = await loadPitch();
+    const recaps: { id: string; email: OutgoingEmail }[] = [];
+    const nudges: { id: string; email: OutgoingEmail }[] = [];
+
+    for (const p of (profiles ?? []) as ProfileRow[]) {
+      if (p.emails_enabled === false) continue;
+      const auth = authUsers.get(p.id);
+      if (!auth) continue;
+      const recipient: Recipient = {
+        userId: p.id,
+        email: auth.email,
+        firstName: (p.first_name ?? "").trim(),
+        isPro: !!p.is_pro,
+        unsubscribe: unsubscribeUrl(p.id),
+      };
+
+      const s = stats.get(p.id);
+      const activeThisWeek = !!s && (s.sessions + s.tests + s.combines + s.rounds) > 0;
+      if (doRecap && activeThisWeek) {
+        // Guard against a retried run sending twice.
+        const lastRecap = p.last_recap_at ? Date.parse(p.last_recap_at) : 0;
+        if (nowMs - lastRecap > 5 * DAY) recaps.push({ id: p.id, email: recapEmail(recipient, s!, pitch) });
+        continue;
+      }
+
+      const last = lastPractice.get(p.id);
+      const ref = last ?? auth.createdAt;
+      const daysSince = (nowMs - ref) / DAY;
+      const lastNudge = p.last_nudge_at ? Date.parse(p.last_nudge_at) : 0;
+      if (daysSince >= NUDGE_AFTER_DAYS && daysSince <= NUDGE_WINDOW_DAYS && lastNudge < ref) {
+        nudges.push({ id: p.id, email: nudgeEmail(recipient, last !== undefined, pitch) });
+      }
+    }
+
+    if (dry) {
+      res.writeHead(200);
+      res.end(JSON.stringify({
+        dry: true,
+        recapDay: doRecap,
+        recaps: recaps.map((r) => ({ to: r.email.to, subject: r.email.subject })),
+        nudges: nudges.map((n) => ({ to: n.email.to, subject: n.email.subject })),
+      }));
+      return;
+    }
+
+    const stamp = now.toISOString();
+    const send = async (items: { id: string; email: OutgoingEmail }[], column: "last_recap_at" | "last_nudge_at") => {
+      let sent = 0;
+      for (let i = 0; i < items.length; i += 100) {
+        const chunk = items.slice(i, i + 100);
+        const n = await sendBatch(chunk.map((c) => c.email));
+        if (n === chunk.length) {
+          sent += n;
+          await supabase.from("profiles").update({ [column]: stamp }).in("id", chunk.map((c) => c.id));
+        }
+      }
+      return sent;
+    };
+    const recapsSent = await send(recaps, "last_recap_at");
+    const nudgesSent = await send(nudges, "last_nudge_at");
+
+    res.writeHead(200);
+    res.end(JSON.stringify({ recapsSent, nudgesSent }));
+  } catch (err: any) {
+    Sentry.captureException(err);
+    console.error("email-cron error:", err);
+    res.writeHead(500);
+    res.end(JSON.stringify({ error: "Internal server error" }));
+  }
+}

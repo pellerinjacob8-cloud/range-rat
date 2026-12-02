@@ -24,7 +24,7 @@ function PrivacyPage() {
         </div>
 
         <h1 className="mt-4 font-display text-[34px] leading-tight tracking-[-0.01em]">Privacy Policy</h1>
-        <p className="mt-2 text-[13px] text-muted-foreground">Effective November 22, 2026</p>
+        <p className="mt-2 text-[13px] text-muted-foreground">Effective December 2, 2026</p>
 
         <div className="mt-8 space-y-7 text-[15px] leading-relaxed text-foreground">
           <Section title="Introduction">
@@ -63,7 +63,7 @@ function PrivacyPage() {
               <><strong>Supabase</strong> provides authentication and database hosting. Your account and golf data are stored in Supabase's infrastructure.</>,
               <><strong>Stripe</strong> processes subscription payments. Stripe's handling of your payment information is governed by the <a href="https://stripe.com/privacy" target="_blank" rel="noopener noreferrer" className="underline">Stripe Privacy Policy</a>.</>,
               <><strong>Vercel</strong> hosts the application and serves web pages.</>,
-              <><strong>Resend</strong> delivers account emails (sign-up codes, confirmations, password resets) and notifies us when a new account is created, including the new user's name and email.</>,
+              <><strong>Resend</strong> delivers account emails (sign-up codes, confirmations, password resets), our practice emails (a welcome email, a weekly recap of your practice, and an occasional reminder when you haven't practiced in a while), and notifies us when a new account is created, including the new user's name and email.</>,
               <><strong>Sentry</strong> receives error reports when something in the app breaks, so we can fix it.</>,
             ]} />
             We do not sell, rent, or share your personal information with advertisers or unrelated third parties.
@@ -91,6 +91,7 @@ function PrivacyPage() {
             <BulletList items={[
               "Access and export your data by contacting us.",
               "Correct inaccurate information in your profile at any time.",
+              "Turn off practice emails at any time with the unsubscribe link in any of them, or the Practice emails setting on your profile. Account emails such as sign-in codes still send.",
               "Delete your account and your golf data instantly from your profile via Delete account, or by emailing us at the address below.",
               "Cancel your Pro subscription at any time through the Manage subscription option on your profile, which opens the Stripe customer portal. Deleting your account also cancels any active subscription immediately.",
             ]} />
