@@ -60,6 +60,13 @@ Pro is checked with `isPro` from `src/context/AuthContext.tsx` (reads `profiles.
 - Total balls (2026-11-30): a Balls row on the Build tab (Plan, 30, 40, 60, 80, 100, 120, 150, or Other 20 to 200) rescales the plan so it adds up exactly (`scaleCounts` in `practicePlan.ts`). Warm-ups grow from 3 to at most 5 balls. No block goes over 12 balls: bigger blocks split into near even blocks, each with the next nearby club toward less loft (`nextClub`: unused clubs first within 3 steps, wedge work stays on wedges, woods only for tee shots). A split driver block's second block is "Tight fairway: driver or your safe club" on the longest non-driver club, with a Swap button in the runner (`altClub`). Free. Hidden for Play holes. Each new session starts on Plan; the total from the last session started is a blue "Last used" chip (builder prefs `lastBalls`). Raised by Pro user Jacob Kellogg, who hits 100 to 136 balls.
 - Next (step 3): "Is it working?" progress card on Profile and miss-based cues.
 
+## Session library v1 (2026-12-02, admin only)
+
+- Admin accounts live in `public.admins` (Jacob's account only; no insert policy, app users only get select). `is_admin()` (security definer) is what RLS and the app check. Migration: `supabase-migration-library.sql` (with grants).
+- `public.library_sessions`: name, optional description (280 chars), `blocks` (SessionDrill rows, same shape as favorites), `skills` (wedges, irons, driver, putting, short-game, indoor), `level` (beginner, intermediate, advanced), `total_balls`, `source_id` (the My Sessions favorite id). `saved_by` and `status` (pending, approved, rejected) are there for creators and user submissions later. Every policy is admin only for now.
+- App: `src/lib/library.ts` (`useIsAdmin`, fetch, add, update, remove), `src/components/library/` (LibraryForm, LibraryLink, LibrarySaveButton). Admins see a library icon on My Sessions cards and an "Open library" row at the top of My Sessions. `/library` is the hidden page (edit tags, remove, show blocks); others see "This page isn't available". Home is untouched on purpose: the page is self-contained so it can move into a future Home or Practice section.
+- Next (spring): free users see a few library sessions, Pro unlocks all. That needs a new select policy for approved rows and a way to run an entry.
+
 ## Data notes
 
 - Up and downs are stored as a count (0-18), not a percent. GIR and fairways are stored as rounded percents (`parsePercentEntry` in `src/routes/profile.tsx`).

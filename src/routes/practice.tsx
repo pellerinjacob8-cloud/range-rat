@@ -69,6 +69,7 @@ import { loadProfileName } from "@/lib/profile";
 import { cn } from "@/lib/utils";
 import { loadSharedSession, shareSession, SHARE_CODE_RE } from "@/lib/sessionShare";
 import { FOR_YOU_BUCKET, freePlanThisWeek, usedForYouThisWeek } from "@/lib/freeTaste";
+import { LibraryLink, LibrarySaveButton } from "@/components/library/LibraryButtons";
 
 export const Route = createFileRoute("/practice")({
   validateSearch: (search: Record<string, unknown>) => ({
@@ -1744,6 +1745,7 @@ function CustomSessionsTab({
           Free accounts keep {FREE_CUSTOM_LIMIT} custom session. Pro is unlimited.
         </p>
       )}
+      <LibraryLink />
 
       {sessions.length === 0 ? (
         <div className="flex flex-col items-center py-10 text-center">
@@ -1792,6 +1794,7 @@ function CustomSessionsTab({
                     </>
                   ) : (
                     <>
+                    <LibrarySaveButton fav={fav} />
                     <button
                       type="button"
                       onClick={() => onShare(fav)}
