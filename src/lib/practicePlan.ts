@@ -32,6 +32,7 @@ export interface PracticeBlock {
   forYou?: boolean;  // added or boosted by Built for you or practice balance
   area?: PracticeAreaKey;
   score?: BlockScore; // scored block from a custom session
+  yards?: number;     // target carry in yards from a custom session
 }
 
 export interface PlanOptions {
@@ -671,6 +672,14 @@ export function cleanScore(raw: unknown, balls: number): { score: BlockScore } |
   return { score: { need: Math.min(need, Math.round(balls)), ...(target ? { target } : {}), ...(radius ? { radius } : {}) } };
 }
 
+// A stored target yardage, a whole number of yards in a sane range, or nothing.
+export const MAX_TARGET_YARDS = 400;
+export function cleanYards(raw: unknown): { yards: number } | null {
+  if (typeof raw !== "number" || !Number.isFinite(raw)) return null;
+  const y = Math.round(raw);
+  return y >= 1 && y <= MAX_TARGET_YARDS ? { yards: y } : null;
+}
+
 // Blocks are stored in favorites as SessionDrill rows so the existing tables
 // keep working: cue goes in drillName, the tip in description.
 export function blocksToDrills(blocks: PracticeBlock[]): SessionDrill[] {
@@ -685,6 +694,7 @@ export function blocksToDrills(blocks: PracticeBlock[]): SessionDrill[] {
     section: b.section,
     ...(b.aid ? { aid: b.aid } : {}),
     ...(b.score ? { score: b.score } : {}),
+    ...(b.yards ? { yards: b.yards } : {}),
   }));
 }
 
@@ -711,6 +721,7 @@ export function drillsToBlocks(drills: SessionDrill[]): PracticeBlock[] {
       detail: d.description || undefined,
       ...(d.aid ? { aid: d.aid } : {}),
       ...(cleanScore(d.score, d.balls) ?? {}),
+      ...(cleanYards(d.yards) ?? {}),
     };
   });
 }

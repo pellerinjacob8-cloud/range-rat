@@ -61,6 +61,7 @@ export interface SessionDrill {
   section?: string; // range practice plan section label
   aid?: string;     // training aid for this block (custom sessions)
   score?: BlockScore; // scored block (custom sessions): Hit / Miss buttons in the runner
+  yards?: number;     // target carry in yards (custom sessions), filled from the club's saved yardage
 }
 
 // A block the golfer scores ball by ball. Pass means at least `need` hits

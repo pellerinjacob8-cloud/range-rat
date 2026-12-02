@@ -18,7 +18,8 @@ function Flag({ cx, cy, size }: { cx: number; cy: number; size: number }) {
 }
 
 // Big interactive version for the builder: the target plus size chips.
-export function DispersionPicker({ radius, onChange }: { radius?: number; onChange: (yds: number) => void }) {
+// `yards` is the block's target carry, shown on the flag when set.
+export function DispersionPicker({ radius, yards, onChange }: { radius?: number; yards?: number; onChange: (yds: number) => void }) {
   const W = 300, H = 170, cx = W / 2, cy = H / 2;
   const maxR = 76; // px for 15 yds
   const scale = radius ? radius / MAX_YDS : 0;
@@ -57,6 +58,14 @@ export function DispersionPicker({ radius, onChange }: { radius?: number; onChan
             }}
           />
           <Flag cx={cx} cy={cy} size={30} />
+          {yards && (
+            <g>
+              <rect x={cx - 34} y={10} width={68} height={22} rx={11} fill="#0b2a14" fillOpacity={0.45} />
+              <text x={cx} y={25.5} textAnchor="middle" fill="#ffffff" fontSize={13} fontWeight={700}>
+                {yards} yds
+              </text>
+            </g>
+          )}
           {radius && (
             <text
               x={cx + (radius / MAX_YDS) * maxR * 0.71 + 4}
@@ -88,7 +97,13 @@ export function DispersionPicker({ radius, onChange }: { radius?: number; onChan
         ))}
       </div>
       <p className="mt-2 text-center text-[13.5px] font-semibold text-muted-foreground">
-        {radius ? <>Hit = inside <span className="text-foreground">{radius} yds</span> of your target.</> : "Tap a size to set the circle."}
+        {radius && yards ? (
+          <>Target <span className="text-foreground">{yards} yds</span> · Hit = inside <span className="text-foreground">{radius} yds</span>.</>
+        ) : radius ? (
+          <>Hit = inside <span className="text-foreground">{radius} yds</span> of your target.</>
+        ) : (
+          "Tap a size to set the circle."
+        )}
       </p>
     </div>
   );
