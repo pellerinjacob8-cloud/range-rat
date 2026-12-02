@@ -7,7 +7,7 @@ import { supabase } from "@/lib/supabase";
 import { track } from "@/lib/trackEvent";
 import { rememberEmailLanding, takeLandingPath } from "@/lib/combineShare";
 import { InstallPrompt } from "@/components/InstallPrompt";
-import { LogoSwing } from "@/components/LogoSwing";
+import { isFirstOpenToday, LogoSwing } from "@/components/LogoSwing";
 
 function NotFoundComponent() {
   return (
@@ -42,9 +42,10 @@ function AuthGate() {
   const { pathname } = useLocation();
   const [hasProfile, setHasProfile] = useState<boolean | null>(null);
   const [minTimeElapsed, setMinTimeElapsed] = useState(false);
+  const [slowSwing] = useState(isFirstOpenToday);
 
   useEffect(() => {
-    const t = setTimeout(() => setMinTimeElapsed(true), 950);
+    const t = setTimeout(() => setMinTimeElapsed(true), slowSwing ? 1400 : 950);
     return () => clearTimeout(t);
   }, []);
 
@@ -154,7 +155,7 @@ function AuthGate() {
   if (loading || (session && hasProfile === null) || !minTimeElapsed) {
     return (
       <div className="min-h-screen bg-background flex flex-col items-center justify-center text-center px-8 relative">
-        <LogoSwing className="h-28 w-28" />
+        <LogoSwing className="h-28 w-28" slow={slowSwing} />
         <div className="absolute bottom-12 left-0 right-0 flex justify-center">
           <div className="h-6 w-6 rounded-full border-[2.5px] border-border border-t-primary animate-spin" />
         </div>

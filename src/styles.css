@@ -259,8 +259,24 @@
   transform-origin: center;
   animation: rr-swing-ball 260ms cubic-bezier(0.2, 0.7, 0.4, 1) 560ms both;
 }
+/* First open of the day: the same swing at a relaxed pace, about 1.3s. */
+.rr-swing-slow .rr-swing-letters { animation-duration: 420ms; }
+.rr-swing-slow .rr-swing-path { animation-duration: 660ms; animation-delay: 240ms; }
+.rr-swing-slow .rr-swing-ticks { animation-duration: 200ms; animation-delay: 860ms; }
+.rr-swing-slow .rr-swing-ball { animation-duration: 420ms; animation-delay: 860ms; }
 @media (prefers-reduced-motion: reduce) {
   .rr-swing-letters, .rr-swing-ticks { animation: none; opacity: 1; }
   .rr-swing-path { animation: none; stroke-dashoffset: 0; }
   .rr-swing-ball { animation: none; opacity: 0; }
+}
+
+/* Scored blocks: a ball box pops when it fills. */
+@keyframes rr-pop {
+  0% { transform: scale(0.4); opacity: 0.3; }
+  60% { transform: scale(1.18); opacity: 1; }
+  100% { transform: scale(1); }
+}
+.rr-pop { animation: rr-pop 260ms cubic-bezier(0.34, 1.56, 0.64, 1); }
+@media (prefers-reduced-motion: reduce) {
+  .rr-pop { animation: none; }
 }

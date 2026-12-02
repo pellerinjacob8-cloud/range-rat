@@ -184,6 +184,7 @@ export interface CustomRun {
   blocks: PracticeBlock[];
   index: number;
   taps: BlockTaps;
+  checked?: string[]; // Checklist mode: blocks checked off
   challenge?: { sender: string; hits: number; total: number }; // from a share link
   shareCode?: string;
 }

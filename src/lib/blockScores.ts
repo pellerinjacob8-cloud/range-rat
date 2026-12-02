@@ -2,16 +2,23 @@ import type { PracticeBlock } from "./practicePlan";
 
 // Scored blocks in custom sessions. While a block runs, each tap is kept in
 // order as a string ("h" for a hit, "m" for a miss) so Undo can drop the last
-// one. Results live on the active run, keyed by block id.
+// one. Results live on the active run, keyed by block id. A typed score
+// (Checklist mode) is stored the same way: hits as "h", the rest as "m".
 
 export type BlockTaps = Record<string, string>;
+
+export function tapsForScore(hits: number, balls: number): string {
+  const h = Math.max(0, Math.min(balls, Math.round(hits)));
+  return "h".repeat(h) + "m".repeat(Math.max(0, balls - h));
+}
 
 export interface BlockTally {
   hits: number;
   misses: number;
   balls: number;
   need: number;
-  // Decided as soon as the result can't change: enough hits, or too many misses.
+  // Decided only once every ball is tapped, so every ball gets played and
+  // recorded. Until then the block is open.
   status: "open" | "passed" | "missed";
 }
 
@@ -22,7 +29,7 @@ export function tallyOf(block: PracticeBlock, taps: string | undefined): BlockTa
   const misses = t.length - hits;
   const balls = Math.max(1, block.balls);
   const need = Math.min(Math.max(1, block.score.need), balls);
-  const status = hits >= need ? "passed" : misses > balls - need ? "missed" : "open";
+  const status = hits + misses < balls ? "open" : hits >= need ? "passed" : "missed";
   return { hits, misses, balls, need, status };
 }
 
