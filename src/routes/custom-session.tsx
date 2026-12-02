@@ -1,13 +1,14 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
-import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Minus, Plus, Search, Trash2, X } from "lucide-react";
+import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Minus, Plus, Search, Target, Trash2, X } from "lucide-react";
 import { FREE_CUSTOM_LIMIT, isAtCustomFreeLimit, loadFavoritesAsync, saveCustomSessionAsync } from "@/lib/favorites";
 import { useAuth } from "@/context/AuthContext";
 import { ProModal } from "@/components/ProModal";
 import { CANONICAL_CLUBS, DRILLS_BY_GOAL, GOALS, type ClubGroup, type SessionDrill } from "@/lib/drills";
 import { fetchPlayableBag, type Club } from "@/lib/db";
 import { cn } from "@/lib/utils";
+import { Switch } from "@/components/ui/switch";
 import { addTrainingAid, cleanAidName, fetchTrainingAids, loadCachedAids, MAX_AID_LENGTH } from "@/lib/trainingAids";
 
 export const Route = createFileRoute("/custom-session")({
@@ -95,6 +96,10 @@ interface BlockValue {
   focus: string;
   tip: string;
   aid: string;
+  // Score this block: Hit / Miss buttons in the runner, pass with `need` hits.
+  scored: boolean;
+  need: number;
+  target: string;
 }
 
 interface BuilderBlock extends BlockValue {
@@ -107,6 +112,20 @@ function newKey() {
 
 function clampBalls(n: number) {
   return Math.max(1, Math.min(200, Math.round(n) || 1));
+}
+
+// Default pass mark when scoring is turned on: 70% of the balls, rounded up.
+function defaultNeed(balls: number) {
+  return Math.max(1, Math.ceil(balls * 0.7));
+}
+
+// The pass mark never goes over the block's ball count.
+function needFor(b: BlockValue) {
+  return Math.min(Math.max(1, b.need), b.balls);
+}
+
+function scoreLine(b: BlockValue) {
+  return `Pass ${needFor(b)} of ${b.balls}${b.target.trim() ? `, ${b.target.trim()}` : ""}`;
 }
 
 function estimateMinutes(balls: number) {
@@ -123,6 +142,7 @@ function toDrills(blocks: BuilderBlock[]): SessionDrill[] {
     unit: "balls",
     section: sectionFor(b.group),
     ...(b.aid ? { aid: b.aid } : {}),
+    ...(b.scored ? { score: { need: needFor(b), ...(b.target.trim() ? { target: b.target.trim() } : {}) } } : {}),
   }));
 }
 
@@ -136,8 +156,8 @@ export default function CustomSessionBuilderPage() {
   const clubs = useMemo(() => clubOptions(bag), [bag]);
   const [aids, setAids] = useState<string[]>(loadCachedAids);
   // The block being set up in the panel. Club and balls stay for the next
-  // block; focus, tip and aid clear after each Add.
-  const [draft, setDraft] = useState<BlockValue>({ club: ANY_CLUB, balls: 5, focus: "", tip: "", aid: "" });
+  // block; focus, tip, aid and scoring clear after each Add.
+  const [draft, setDraft] = useState<BlockValue>({ club: ANY_CLUB, balls: 5, focus: "", tip: "", aid: "", scored: false, need: defaultNeed(5), target: "" });
   const [editingKey, setEditingKey] = useState<string | null>(null);
   const [previewOpen, setPreviewOpen] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -168,7 +188,7 @@ export default function CustomSessionBuilderPage() {
 
   const addBlock = () => {
     setBlocks((prev) => [...prev, { ...draft, key: newKey() }]);
-    setDraft((d) => ({ ...d, focus: "", tip: "", aid: "" }));
+    setDraft((d) => ({ ...d, focus: "", tip: "", aid: "", scored: false, target: "" }));
     setEditingKey(null);
   };
 
@@ -301,6 +321,11 @@ export default function CustomSessionBuilderPage() {
                     <p className="truncate text-[13px] text-muted-foreground">
                       {b.focus.trim() || "Hit to a target"}{b.aid ? ` · ${b.aid}` : ""}
                     </p>
+                    {b.scored && (
+                      <p className="mt-0.5 inline-flex items-center gap-1 text-[12px] font-bold text-gold">
+                        <Target className="h-3 w-3" /> Scored · {scoreLine(b)}
+                      </p>
+                    )}
                   </div>
                   <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
                 </button>
@@ -522,6 +547,43 @@ function BlockFields({
         </div>
       )}
 
+      {/* Score this block */}
+      <div className="mt-3 rounded-[12px] border border-border bg-background px-3 py-2.5">
+        <label className="flex items-center justify-between gap-3">
+          <span>
+            <span className="block text-[14px] font-bold">Score this block</span>
+            <span className="block text-[12px] text-muted-foreground">Tap Hit or Miss on each ball, then pass or miss.</span>
+          </span>
+          <Switch
+            checked={value.scored}
+            onCheckedChange={(on) => onChange(on ? { scored: true, need: defaultNeed(value.balls) } : { scored: false })}
+            aria-label="Score this block"
+          />
+        </label>
+        {value.scored && (
+          <>
+            <div className="mt-3 flex items-center gap-2">
+              <span className="text-[13px] font-semibold">Pass with</span>
+              <Stepper
+                value={Math.min(value.need, value.balls)}
+                onChange={(n) => onChange({ need: Math.min(n, value.balls) })}
+                label="Hits to pass"
+              />
+              <span className="text-[13px] font-semibold tabular-nums">of {value.balls}</span>
+            </div>
+            <input
+              type="text"
+              aria-label="Target"
+              value={value.target}
+              onChange={(e) => onChange({ target: e.target.value })}
+              placeholder="Target (optional), e.g. inside 15 feet"
+              maxLength={60}
+              className="mt-2.5 h-10 w-full rounded-[10px] border border-border bg-card px-3 text-[14px] outline-none focus:border-primary placeholder:text-muted-foreground/50"
+            />
+          </>
+        )}
+      </div>
+
       {/* Extras */}
       <div className="mt-2 flex flex-wrap items-center gap-x-4">
         {!tipOpen && (
@@ -703,6 +765,11 @@ function PreviewSheet({
                 </div>
                 <p className="mt-0.5 text-[14px]">{b.focus.trim() || "Hit to a target"}</p>
                 {b.aid && <p className="mt-0.5 text-[12.5px] font-semibold text-primary">Aid: {b.aid}</p>}
+                {b.scored && (
+                  <p className="mt-0.5 inline-flex items-center gap-1 text-[12.5px] font-bold text-gold">
+                    <Target className="h-3.5 w-3.5" /> Scored · {scoreLine(b)}
+                  </p>
+                )}
                 {b.tip.trim() && <p className="mt-1 text-[13px] text-muted-foreground leading-snug">{b.tip.trim()}</p>}
               </div>
             </li>

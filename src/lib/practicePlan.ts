@@ -1,4 +1,4 @@
-import { CANONICAL_CLUBS, type CanonicalClub, type SessionDrill } from "./drills";
+import { CANONICAL_CLUBS, type BlockScore, type CanonicalClub, type SessionDrill } from "./drills";
 import { phaseOf } from "./phases";
 
 // Range practice plan: a short, fixed list of blocks built from how a real
@@ -31,6 +31,7 @@ export interface PracticeBlock {
   altClub?: string;  // one tap swap in the runner (the tight fairway block: safe club or driver)
   forYou?: boolean;  // added or boosted by Built for you or practice balance
   area?: PracticeAreaKey;
+  score?: BlockScore; // scored block from a custom session
 }
 
 export interface PlanOptions {
@@ -658,6 +659,17 @@ export function pickNeglected(sessions: TrackedSession[], now = Date.now()): { a
 
 // ─── Saved session conversion ────────────────────────────────────────────────
 
+// A stored score setting, checked and kept inside the block's ball count.
+// Returns { score } so it can be spread onto a block, or null.
+export function cleanScore(raw: unknown, balls: number): { score: BlockScore } | null {
+  if (!raw || typeof raw !== "object" || !(balls >= 1)) return null;
+  const r = raw as Record<string, unknown>;
+  const need = typeof r.need === "number" && Number.isFinite(r.need) ? Math.round(r.need) : NaN;
+  if (!(need >= 1)) return null;
+  const target = typeof r.target === "string" ? r.target.trim().slice(0, 60) : "";
+  return { score: { need: Math.min(need, Math.round(balls)), ...(target ? { target } : {}) } };
+}
+
 // Blocks are stored in favorites as SessionDrill rows so the existing tables
 // keep working: cue goes in drillName, the tip in description.
 export function blocksToDrills(blocks: PracticeBlock[]): SessionDrill[] {
@@ -671,6 +683,7 @@ export function blocksToDrills(blocks: PracticeBlock[]): SessionDrill[] {
     type: "drill",
     section: b.section,
     ...(b.aid ? { aid: b.aid } : {}),
+    ...(b.score ? { score: b.score } : {}),
   }));
 }
 
@@ -696,6 +709,7 @@ export function drillsToBlocks(drills: SessionDrill[]): PracticeBlock[] {
       cue: d.drillName || "Hit to a target",
       detail: d.description || undefined,
       ...(d.aid ? { aid: d.aid } : {}),
+      ...(cleanScore(d.score, d.balls) ?? {}),
     };
   });
 }

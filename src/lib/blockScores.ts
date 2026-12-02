@@ -1,0 +1,96 @@
+import type { PracticeBlock } from "./practicePlan";
+
+// Scored blocks in custom sessions. While a block runs, each tap is kept in
+// order as a string ("h" for a hit, "m" for a miss) so Undo can drop the last
+// one. Results live on the active run, keyed by block id.
+
+export type BlockTaps = Record<string, string>;
+
+export interface BlockTally {
+  hits: number;
+  misses: number;
+  balls: number;
+  need: number;
+  // Decided as soon as the result can't change: enough hits, or too many misses.
+  status: "open" | "passed" | "missed";
+}
+
+export function tallyOf(block: PracticeBlock, taps: string | undefined): BlockTally | null {
+  if (!block.score) return null;
+  const t = taps ?? "";
+  const hits = [...t].filter((c) => c === "h").length;
+  const misses = t.length - hits;
+  const balls = Math.max(1, block.balls);
+  const need = Math.min(Math.max(1, block.score.need), balls);
+  const status = hits >= need ? "passed" : misses > balls - need ? "missed" : "open";
+  return { hits, misses, balls, need, status };
+}
+
+// One scored block's result as saved with the session (sessions.block_scores).
+export interface SavedBlockScore {
+  club: string;
+  cue: string;
+  target?: string;
+  hits: number;
+  misses: number;
+  need: number;
+  balls: number;
+}
+
+export interface SavedBlockScores {
+  source?: string; // the saved session (favorite) id it was run from
+  blocks: SavedBlockScore[];
+}
+
+export function passed(b: SavedBlockScore): boolean {
+  return b.hits >= b.need;
+}
+
+// Scored blocks the golfer actually tapped, in run order. A scored block left
+// untouched (skipped with Next) doesn't count toward "Passed X of Y".
+export function scoredResults(blocks: PracticeBlock[], taps: BlockTaps | undefined): SavedBlockScore[] {
+  const out: SavedBlockScore[] = [];
+  for (const b of blocks) {
+    const t = tallyOf(b, taps?.[b.id]);
+    if (!t || t.hits + t.misses === 0) continue;
+    out.push({
+      club: b.club,
+      cue: b.cue,
+      ...(b.score?.target ? { target: b.score.target } : {}),
+      hits: t.hits,
+      misses: t.misses,
+      need: t.need,
+      balls: t.balls,
+    });
+  }
+  return out;
+}
+
+export function passLine(blocks: SavedBlockScore[]): string {
+  const n = blocks.filter(passed).length;
+  return `Passed ${n} of ${blocks.length} scored block${blocks.length === 1 ? "" : "s"}`;
+}
+
+// Read back from the database; anything malformed is dropped.
+export function parseSavedScores(raw: unknown): SavedBlockScores | undefined {
+  if (!raw || typeof raw !== "object") return undefined;
+  const r = raw as Record<string, unknown>;
+  if (!Array.isArray(r.blocks)) return undefined;
+  const num = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : NaN);
+  const blocks = r.blocks
+    .map((x): SavedBlockScore | null => {
+      if (!x || typeof x !== "object") return null;
+      const b = x as Record<string, unknown>;
+      const hits = num(b.hits), misses = num(b.misses), need = num(b.need), balls = num(b.balls);
+      if (![hits, misses, need, balls].every((n) => n >= 0) || need < 1) return null;
+      return {
+        club: typeof b.club === "string" ? b.club : "",
+        cue: typeof b.cue === "string" ? b.cue : "",
+        ...(typeof b.target === "string" && b.target ? { target: b.target } : {}),
+        hits, misses, need, balls,
+      };
+    })
+    .filter((b): b is SavedBlockScore => b !== null);
+  if (blocks.length === 0) return undefined;
+  return { ...(typeof r.source === "string" ? { source: r.source } : {}), blocks };
+}
