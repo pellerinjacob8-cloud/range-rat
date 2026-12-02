@@ -12,7 +12,7 @@ import { useAuth } from "@/context/AuthContext";
 import { openCustomerPortal } from "@/lib/stripe";
 import { deleteAccount } from "@/lib/account";
 import { InstallSheet } from "@/components/InstallSheet";
-import { isHomeScreenDone, markHomeScreenInstalled } from "@/lib/pwa";
+import { isHomeScreenDone, markHomeScreenInstalled, queueInstallPrompt } from "@/lib/pwa";
 import { sortForBag, sortForYardages } from "@/lib/clubOrder";
 import {
   fetchProfile, saveProfile as dbSaveProfile,
@@ -270,6 +270,7 @@ function ProfilePage() {
     setProfile(prev => ({ ...prev, handicap: currentHdx }));
     setRoundHistory(prev => [...prev, optimistic].sort((a, b) => new Date(a.recordedAt).getTime() - new Date(b.recordedAt).getTime()));
     setLogOpen(false);
+    queueInstallPrompt();
     dbSaveProfile({ ...profile, handicap: currentHdx }).catch(() =>
       toast.error("Couldn't update your handicap. Check your connection and try again."));
     const snapshot = await saveHandicapSnapshot(hdx, stats, recordedAt);

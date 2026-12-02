@@ -23,7 +23,7 @@ function StepNum({ n }: { n: number }) {
   );
 }
 
-// "Add to Home Screen" pop-up. Shows right after the first finished session
+// "Add to Home Screen" pop-up. Shows right after the first real action
 // (queueInstallPrompt), or on Home if it was never seen or a week has passed
 // since it was closed once. Never shows when opened from the home screen.
 export function InstallPrompt() {

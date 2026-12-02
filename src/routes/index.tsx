@@ -10,6 +10,7 @@ import { fetchPlayableBag, fetchSessions, fetchYardages } from "@/lib/db";
 import { fetchTrainingAids } from "@/lib/trainingAids";
 import { loadTestAttempts, syncTestAttempts, passMark, testDef, type TestAttempt } from "@/lib/tests";
 import { pickUpNext } from "@/lib/upNext";
+import { queueInstallPrompt } from "@/lib/pwa";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -118,6 +119,13 @@ function Home() {
       }))
       .catch(() => {});
   }, []);
+
+  // Users who already did something real before the install pop-up existed
+  // get it here. A saved bag alone doesn't count: everyone saves one in
+  // onboarding, right after its own install step.
+  useEffect(() => {
+    if (hasHistory || setup?.yardages || lastTest) queueInstallPrompt();
+  }, [hasHistory, setup?.yardages, lastTest]);
 
   const dismissResume = (e: React.MouseEvent) => {
     e.stopPropagation();

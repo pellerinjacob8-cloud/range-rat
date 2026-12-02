@@ -67,7 +67,6 @@ import { PuttingSessionView } from "@/components/PuttingSessionView";
 import { loadProfileName } from "@/lib/profile";
 import { cn } from "@/lib/utils";
 import { loadSharedSession, shareSession, SHARE_CODE_RE } from "@/lib/sessionShare";
-import { queueInstallPrompt } from "@/lib/pwa";
 
 export const Route = createFileRoute("/practice")({
   validateSearch: (search: Record<string, unknown>) => ({
@@ -583,10 +582,7 @@ function PracticePage() {
 
   const trackSessionCompleted = (props: Record<string, string | number | null>) => {
     track("session_completed", props);
-    if (priorSessions.current === 0) {
-      track("first_session_completed");
-      queueInstallPrompt();
-    }
+    if (priorSessions.current === 0) track("first_session_completed");
     if (priorSessions.current !== null) priorSessions.current += 1;
   };
 

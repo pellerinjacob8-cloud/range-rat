@@ -8,7 +8,6 @@ import { track } from "@/lib/trackEvent";
 import { loadProfileName } from "@/lib/profile";
 import { loadActiveMarker, saveActiveMarker, clearActiveSession } from "@/lib/active-session";
 import { fetchSessions, type SavedSession } from "@/lib/db";
-import { queueInstallPrompt } from "@/lib/pwa";
 import {
   BALL_OPTIONS, CHIP_MODES, DEFAULT_BALLS, SETS_PER_STATION, UPDOWN_HOLES, UPDOWN_OPTIONS, PAR_PER_HOLE,
   buildStations, estimateMinutes, modeLabel, setPrompt, summarizeAll, summarizeSets, toParLabel,
@@ -117,10 +116,7 @@ function ChippingPage() {
 
   const countFinished = () => {
     // first_session_completed for anyone whose first finished session is chipping
-    if (history && history.length === 0) {
-      track("first_session_completed");
-      queueInstallPrompt();
-    }
+    if (history && history.length === 0) track("first_session_completed");
   };
 
   const startPractice = (config: PracticeConfig) => {

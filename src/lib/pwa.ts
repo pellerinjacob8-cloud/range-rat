@@ -74,9 +74,12 @@ function writePromptState(state: PromptState): void {
   } catch {}
 }
 
-// Called when a user finishes their first session. Only phones in the
-// browser, and only once per device.
+// Called after a user's first real action (see INSTALL_TRIGGERS in
+// trackEvent.ts), or on Home for users who already did one. Only phones in
+// the browser, only once per device, and never during onboarding, which has
+// its own install step.
 export function queueInstallPrompt(): void {
+  if (typeof window === "undefined" || window.location.pathname.startsWith("/onboarding")) return;
   if (!isMobileDevice() || isHomeScreenDone() || readPromptState()) return;
   writePromptState({ stage: "due", at: Date.now() });
   window.dispatchEvent(new Event(PROMPT_EVENT));
