@@ -1,9 +1,7 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { Briefcase, Pencil, Printer, Ruler, Zap } from "lucide-react";
+import { Briefcase, Pencil, Printer, Ruler } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
-import { ProModal } from "@/components/ProModal";
-import { useAuth } from "@/context/AuthContext";
 import { fetchBag, fetchYardages, type Club, type YardageMap } from "@/lib/db";
 import { sortForYardages } from "@/lib/clubOrder";
 import { loadProfileFullName } from "@/lib/profile";
@@ -43,10 +41,8 @@ const CARD_H = 5;
 
 function YardagesPage() {
   const navigate = useNavigate();
-  const { isPro } = useAuth();
   const [clubs, setClubs] = useState<Club[]>(() => sortForYardages(readLocal<Club[]>(BAG_KEY, [])));
   const [yardages, setYardages] = useState<YardageMap>(() => readLocal<YardageMap>(YARDAGE_KEY, {}));
-  const [showPro, setShowPro] = useState(false);
 
   useEffect(() => {
     fetchBag().then((b) => { if (b.length > 0) setClubs(sortForYardages(b)); }).catch(() => {});
@@ -62,7 +58,6 @@ function YardagesPage() {
   const noClubs = clubs.length === 0;
 
   const print = () => {
-    if (!isPro) { setShowPro(true); return; }
     track("yardages_printed", { clubs: filled.length });
     window.print();
   };
@@ -147,11 +142,11 @@ function YardagesPage() {
                     onClick={print}
                     className="col-span-2 h-12 rounded-[14px] bg-primary text-primary-foreground text-[14px] font-bold uppercase tracking-[0.06em] inline-flex items-center justify-center gap-2 active:opacity-90"
                   >
-                    {isPro ? <Printer className="h-4 w-4" /> : <Zap className="h-4 w-4" />} Print card
+                    <Printer className="h-4 w-4" /> Print card
                   </button>
                 </div>
                 <p className="mt-2 text-center text-[13px] text-muted-foreground">
-                  {isPro ? "Sized for a yardage book. Save as PDF from the print screen." : "Printable yardage book card is a Pro feature."}
+                  Sized for a yardage book. Save as PDF from the print screen.
                 </p>
               </>
             )}
@@ -159,14 +154,8 @@ function YardagesPage() {
         </AppShell>
       </div>
 
-      {isPro && filled.length > 0 && <PrintCard clubs={filled} cols={cols} value={value} />}
+      {filled.length > 0 && <PrintCard clubs={filled} cols={cols} value={value} />}
 
-      <ProModal
-        open={showPro}
-        onClose={() => setShowPro(false)}
-        feature="yardage_print"
-        reason="Print your yardages on a card sized for your yardage book. Go Pro to unlock it."
-      />
     </>
   );
 }
@@ -215,7 +204,11 @@ function PrintCard({ clubs, cols, value }: {
           </tbody>
         </table>
         <div style={{ flex: 1 }} />
-        <div style={{ fontSize: "7pt", color: "#777", textAlign: "center" }}>Carry yards · Range Rat</div>
+        <div style={{ fontSize: "7pt", color: "#777", textAlign: "center" }}>Carry yards</div>
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: "4pt", marginTop: "3pt", fontSize: "7pt", color: "#555" }}>
+          <img src="/brand/monogram-rr-navy.png" alt="" style={{ height: "10pt", width: "auto" }} />
+          <span>Made with Range Rat · rangeratapp.com</span>
+        </div>
       </div>
     </div>
   );
