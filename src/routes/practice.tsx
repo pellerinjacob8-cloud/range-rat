@@ -19,6 +19,7 @@ import {
   deleteFavorite,
   isAtFreeLimit,
   FREE_LIMIT,
+  FREE_CUSTOM_LIMIT,
   type Favorite,
 } from "@/lib/favorites";
 import { TIMES, type GenerateInput, type TimeAvailable } from "@/lib/drills";
@@ -1694,49 +1695,25 @@ function CustomSessionsTab({
   const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
   const [proOpen, setProOpen] = useState(false);
 
-  if (!isPro) {
-    return (
-      <>
-        <div className="flex flex-col items-center py-12 text-center px-4">
-          <div className="flex h-16 w-16 items-center justify-center rounded-full bg-gold-bg border border-gold-border mb-4">
-            <Zap className="h-8 w-8 text-gold" />
-          </div>
-          <h2 className="font-display text-[26px] leading-tight">My Sessions</h2>
-          <p className="mt-2 text-[14px] text-muted-foreground max-w-[260px]">
-            Build and save your own custom practice sessions. Pro feature.
-          </p>
-          <div className="mt-4 inline-flex items-center gap-1.5 bg-gold-bg border border-gold-border text-gold rounded-full px-3 py-1 text-[11px] font-bold uppercase tracking-[0.14em]">
-            <Zap className="h-3 w-3" />
-            Range Rat Pro
-          </div>
-          <button
-            type="button"
-            onClick={() => setProOpen(true)}
-            className="mt-6 h-12 px-6 rounded-[14px] bg-primary text-primary-foreground font-bold text-[13px] uppercase tracking-[0.06em] active:opacity-90"
-          >
-            Upgrade to Pro
-          </button>
-        </div>
-        <ProModal
-          open={proOpen}
-          onClose={() => setProOpen(false)}
-          reason="Build and save your own custom practice sessions with any drills you want."
-        />
-      </>
-    );
-  }
+  // Free accounts can keep FREE_CUSTOM_LIMIT custom sessions; Pro is unlimited.
+  const atFreeLimit = !isPro && sessions.length >= FREE_CUSTOM_LIMIT;
 
   return (
     <div className="space-y-3">
       {/* New session button */}
       <button
         type="button"
-        onClick={() => navigate({ to: "/custom-session" })}
+        onClick={() => (atFreeLimit ? setProOpen(true) : navigate({ to: "/custom-session" }))}
         className="w-full h-14 rounded-[14px] border-2 border-dashed border-border flex items-center justify-center gap-2 text-[14px] font-semibold text-muted-foreground active:bg-muted transition-colors"
       >
-        <Plus className="h-4 w-4" />
+        {atFreeLimit ? <Zap className="h-4 w-4 text-gold" /> : <Plus className="h-4 w-4" />}
         New Session
       </button>
+      {!isPro && (
+        <p className="text-center text-[12px] text-muted-foreground">
+          Free accounts keep {FREE_CUSTOM_LIMIT} custom session. Pro is unlimited.
+        </p>
+      )}
 
       {sessions.length === 0 ? (
         <div className="flex flex-col items-center py-10 text-center">
@@ -1815,6 +1792,12 @@ function CustomSessionsTab({
           );
         })
       )}
+      <ProModal
+        open={proOpen}
+        onClose={() => setProOpen(false)}
+        reason={`Free accounts can keep ${FREE_CUSTOM_LIMIT} custom session. Go Pro to build and save as many as you want.`}
+        feature="Custom sessions"
+      />
     </div>
   );
 }
