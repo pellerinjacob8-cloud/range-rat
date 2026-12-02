@@ -5,7 +5,7 @@ import { AuthProvider, useAuth } from "@/context/AuthContext";
 import { fetchProfile } from "@/lib/db";
 import { supabase } from "@/lib/supabase";
 import { track } from "@/lib/trackEvent";
-import { takeLandingPath } from "@/lib/combineShare";
+import { rememberEmailLanding, takeLandingPath } from "@/lib/combineShare";
 import { InstallPrompt } from "@/components/InstallPrompt";
 
 function NotFoundComponent() {
@@ -103,7 +103,11 @@ function AuthGate() {
     const isOnboarding = pathname.startsWith("/onboarding");
 
     if (!session) {
-      if (!isAuthRoute && !isOnboarding) navigate({ to: "/onboarding/welcome" });
+      if (!isAuthRoute && !isOnboarding) {
+        // An email button opened while signed out: land there after sign in.
+        rememberEmailLanding(pathname + window.location.search);
+        navigate({ to: "/onboarding/welcome" });
+      }
       return;
     }
 

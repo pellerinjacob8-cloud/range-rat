@@ -119,12 +119,22 @@ export function takeReferralSource(): { source: string; code?: string } | null {
   } catch { return null; }
 }
 
+// Buttons in the app emails. A signed-out tap goes through sign in (or
+// signup), then lands here instead of Home.
+const EMAIL_LANDINGS = ["/practice?start=quick", "/practice"];
+
+export function rememberEmailLanding(path: string): void {
+  if (!EMAIL_LANDINGS.includes(path)) return;
+  try { localStorage.setItem(LANDING_KEY, path); } catch {}
+}
+
 // Only known in-app paths are honored.
 export function takeLandingPath(): string {
   try {
     const path = localStorage.getItem(LANDING_KEY);
     localStorage.removeItem(LANDING_KEY);
     if (path === "/combine") return path;
+    if (path && EMAIL_LANDINGS.includes(path)) return path;
     if (path && /^\/practice\?shared=[a-z0-9]{8}$/.test(path)) return path;
     return "/";
   } catch { return "/"; }

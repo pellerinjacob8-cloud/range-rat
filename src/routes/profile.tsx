@@ -3,7 +3,7 @@ import { trackSettled } from "@/lib/trackEvent";
 import { ProModal } from "@/components/ProModal";
 import { useMemo, useState, useEffect, useRef } from "react";
 import { toast } from "sonner";
-import { BarChart2, Briefcase, Check, ChevronDown, ChevronLeft, ChevronRight, Crown, Flag, LogOut, Moon, Pencil, Plus, Ruler, Settings, Sun, Target, Trash2, X, Zap } from "lucide-react";
+import { BarChart2, Briefcase, Check, ChevronDown, ChevronLeft, ChevronRight, Crown, Flag, LogOut, Mail, Moon, Pencil, Plus, Ruler, Settings, Sun, Target, Trash2, X, Zap } from "lucide-react";
 import { TrainingAidsSection } from "@/components/TrainingAidsSection";
 import { AppShell } from "@/components/AppShell";
 import { cn } from "@/lib/utils";
@@ -21,6 +21,8 @@ import {
   saveHandicapSnapshot, fetchHandicapHistory, deleteHandicapSnapshot,
   type SavedSession, type Club as DbClub, type YardageMap as DbYardageMap,
   type HandicapSnapshot,
+  fetchEmailsEnabled,
+  saveEmailsEnabled,
 } from "@/lib/db";
 
 export const Route = createFileRoute("/profile")({
@@ -153,7 +155,22 @@ function ProfilePage() {
       .finally(() => setHistoryLoaded(true));
     fetchBag().then((b) => setHasBag(b.length > 0));
     fetchYardages().then((y) => setHasYardages(Object.keys(y).length > 0));
+    fetchEmailsEnabled().then(setEmailsEnabled).catch(() => {});
   }, []);
+
+  // null: unknown or the emails migration hasn't run, so the row stays hidden
+  const [emailsEnabled, setEmailsEnabled] = useState<boolean | null>(null);
+  const toggleEmails = async () => {
+    if (emailsEnabled === null) return;
+    const next = !emailsEnabled;
+    setEmailsEnabled(next);
+    try {
+      await saveEmailsEnabled(next);
+    } catch {
+      setEmailsEnabled(!next);
+      toast.error("Could not update email settings.");
+    }
+  };
 
   const handleSignOut = async () => { await signOut(); navigate({ to: "/login" }); };
 
@@ -803,6 +820,12 @@ function ProfilePage() {
           <div className="h-px bg-border mx-4" />
           {/* chevron=false: this row toggles in place, it doesn't navigate */}
           <SetupRow icon={theme === "dark" ? Moon : Sun} label="Appearance" subtitle="Tap to change" detail={theme === "dark" ? "Dark" : "Light"} onPress={toggleTheme} chevron={false} />
+          {emailsEnabled !== null && (
+            <>
+              <div className="h-px bg-border mx-4" />
+              <SetupRow icon={Mail} label="Practice emails" subtitle="Weekly recap and reminders" detail={emailsEnabled ? "On" : "Off"} onPress={toggleEmails} chevron={false} />
+            </>
+          )}
         </div>
 
         {/* ── Sign out ── */}

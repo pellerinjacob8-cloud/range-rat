@@ -2,10 +2,13 @@ import type { IncomingMessage, ServerResponse } from "http";
 import { timingSafeEqual } from "crypto";
 import { ensureSentry, Sentry } from "./_sentry.js";
 import { getSupabaseAdmin } from "./_config.js";
+import { loadPitch, sendEmail, unsubscribeUrl } from "./_email.js";
+import { welcomeEmail } from "./_emailTemplates.js";
 
 // Called by a Supabase Database Webhook on INSERT into public.profiles, which
 // happens once a new user has verified their email and entered their name.
-// Emails the founder so each early signup can get a personal welcome.
+// Emails the founder so each early signup can get a personal welcome, and
+// sends the new golfer the welcome email (once, tracked by welcome_sent_at).
 //
 // Env vars (server-only, never prefix with VITE_):
 //   SIGNUP_WEBHOOK_SECRET  shared secret, sent by the webhook as x-webhook-secret
@@ -89,6 +92,10 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
       record.handicap != null ? `${record.handicap} handicap` : null,
     ].filter(Boolean).join(" · ");
 
+    // Runs alongside the founder notification and never fails it.
+    const welcome = sendWelcome(supabase, record, userData?.user?.email ?? null)
+      .catch((err) => { Sentry.captureException(err); console.error("Welcome email error:", err); });
+
     const response = await fetch("https://api.resend.com/emails", {
       method: "POST",
       headers: {
@@ -109,6 +116,8 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
       }),
     });
 
+    await welcome;
+
     if (!response.ok) {
       const error = await response.json().catch(() => ({}));
       console.error("Resend error:", error);
@@ -124,5 +133,33 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
     console.error("notify-signup error:", err);
     res.writeHead(500);
     res.end(JSON.stringify({ error: "Internal server error" }));
+  }
+}
+
+async function sendWelcome(
+  supabase: ReturnType<typeof getSupabaseAdmin>,
+  record: { id: string; first_name?: string | null; is_pro?: boolean | null },
+  email: string | null,
+): Promise<void> {
+  if (!email) return;
+  // Skip if it already went out (a re-delivered webhook) or emails are off.
+  // Before the emails migration runs these columns don't exist; send anyway.
+  const { data: flags, error: flagsError } = await supabase
+    .from("profiles")
+    .select("welcome_sent_at, emails_enabled")
+    .eq("id", record.id)
+    .maybeSingle();
+  if (!flagsError && (flags?.welcome_sent_at || flags?.emails_enabled === false)) return;
+
+  const ok = await sendEmail(welcomeEmail({
+    userId: record.id,
+    email,
+    firstName: (record.first_name ?? "").trim(),
+    isPro: !!record.is_pro,
+    unsubscribe: unsubscribeUrl(record.id),
+  }, record.is_pro ? null : await loadPitch()));
+
+  if (ok && !flagsError) {
+    await supabase.from("profiles").update({ welcome_sent_at: new Date().toISOString() }).eq("id", record.id);
   }
 }

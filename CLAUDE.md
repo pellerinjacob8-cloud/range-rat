@@ -71,6 +71,15 @@ Pro is checked with `isPro` from `src/context/AuthContext.tsx` (reads `profiles.
 - Not built yet: a follow-up email 1-2 days after signup to users with no finished session, linking to quick start (Resend, Vercel cron, a sent-once flag). Don't claim "20 minutes": Standard Quick is about 30.
 - `routeTree.gen.ts` is maintained by hand (no router plugin); add new routes by copying an existing entry's pattern.
 
+## App emails (2026-12-02)
+
+- Sent through Resend from "Jacob at Range Rat" <hello@send.rangeratapp.com> (domain verified, DMARC set at Porkbun), reply-to support@rangeratapp.com. Shared layout and sending in `api/_email.ts`, copy in `api/_emailTemplates.ts`. Personal note from Jacob on top, stats in company voice, one button.
+- Welcome: sent by `api/notify-signup.ts` (profiles INSERT webhook), once per account (`welcome_sent_at`). New signups only, no backfill. Button: `/practice?start=quick`.
+- Daily job `api/email-cron.ts` (Vercel Cron `0 23 * * *` in `vercel.json`, Hobby plan, needs `CRON_SECRET`). Sundays Eastern: weekly recap to golfers with a session, test, Combine or logged round in the last 7 days (button `/practice`). Every day: one nudge 14 to 60 days after the last practice (or signup if they never practiced), not again until they practice again (`last_nudge_at`). `?dry=1` with the cron header lists who would get what without sending.
+- Free users get a founding member P.S. while the Stripe offer is open, until `FOUNDING_PITCH_ENDS` (Jan 1, 2027 ET) in `api/_email.ts`. Pro users never see it.
+- Opt out: `profiles.emails_enabled` (`supabase-migration-emails.sql`), set by the Practice emails row on Profile or the signed unsubscribe link `api/email-unsubscribe.ts` (`EMAIL_UNSUBSCRIBE_SECRET`, also sends List-Unsubscribe one-click headers). Account emails (codes, resets) ignore it.
+- Signed-out taps on an email button go through sign in, then land on the button's path (`rememberEmailLanding` in `src/lib/combineShare.ts`). No auto-login links, on purpose: a forwarded email could open the account.
+
 ## Usage tracking (2026-11-18)
 
 - Table `public.app_events` (`supabase-migration-app-events.sql`, run with its grant): insert own rows only, no select policy, so query it in the SQL Editor. `user_id` is set null when an account is deleted.
