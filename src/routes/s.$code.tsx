@@ -2,14 +2,20 @@ import { useEffect, useState } from "react";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useAuth } from "@/context/AuthContext";
 import { useForceLightMode } from "@/hooks/useForceLightMode";
-import { rememberSessionShareVisit } from "@/lib/combineShare";
+import { rememberSessionShareVisit, rememberTestShareVisit } from "@/lib/combineShare";
 import { loadSharedSession, type SharedSession } from "@/lib/sessionShare";
 import { totalBalls } from "@/lib/practicePlan";
+import { parseChallengeScore } from "@/lib/customTests";
 
 // Public page opened from a shared session link. No sign-in needed (listed
 // with the auth routes in __root.tsx). "Run this session" opens it in
 // Practice, through signup first for logged-out visitors.
 export const Route = createFileRoute("/s/$code")({
+  // test=1: a test from the Test tab (Build a test). s: the sender's score.
+  validateSearch: (search: Record<string, unknown>) => ({
+    test: search.test === "1" || search.test === 1 ? ("1" as const) : undefined,
+    s: typeof search.s === "string" && parseChallengeScore(search.s) ? search.s : undefined,
+  }),
   component: SharedSessionPage,
 });
 
@@ -18,6 +24,9 @@ function SharedSessionPage() {
   const navigate = useNavigate();
   const { session } = useAuth();
   const code = Route.useParams().code.toLowerCase();
+  const { test, s: scoreParam } = Route.useSearch();
+  const isTest = test === "1";
+  const score = parseChallengeScore(scoreParam);
   const [state, setState] = useState<"loading" | "missing" | "ready">("loading");
   const [shared, setShared] = useState<SharedSession | null>(null);
 
@@ -30,6 +39,12 @@ function SharedSessionPage() {
   }, [code]);
 
   const runIt = () => {
+    if (isTest) {
+      if (session) { navigate({ to: "/tests", search: { shared: code, s: scoreParam } }); return; }
+      rememberTestShareVisit(code, scoreParam);
+      navigate({ to: "/onboarding/signup" });
+      return;
+    }
     if (session) { navigate({ to: "/practice", search: { shared: code } }); return; }
     rememberSessionShareVisit(code);
     navigate({ to: "/onboarding/signup" });
@@ -71,9 +86,13 @@ function SharedSessionPage() {
 
         {state === "ready" && shared && (
           <>
-            <p className="mt-8 text-center text-[12px] font-bold uppercase tracking-[0.2em] text-muted-foreground">Range session</p>
+            <p className="mt-8 text-center text-[12px] font-bold uppercase tracking-[0.2em] text-muted-foreground">{isTest ? "Range test" : "Range session"}</p>
             <h1 className="mt-3 text-center font-display text-[34px] leading-[1.05]">
-              {shared.senderName ? `${shared.senderName} sent you a session` : "Someone sent you a session"}
+              {isTest
+                ? score
+                  ? `${shared.senderName || "Someone"} scored ${score.hits} of ${score.total}. Can you beat it?`
+                  : shared.senderName ? `${shared.senderName} sent you a test` : "Someone sent you a test"
+                : shared.senderName ? `${shared.senderName} sent you a session` : "Someone sent you a session"}
             </h1>
             <p className="mt-2 text-center text-[16px] font-semibold">{shared.name}</p>
             <p className="mt-1 text-center text-[14px] text-muted-foreground tabular-nums">
@@ -104,7 +123,9 @@ function SharedSessionPage() {
             </ol>
 
             <p className="mt-6 text-center text-[15px] text-muted-foreground">
-              Range Rat walks you through it at the range, one club and one cue at a time. Free to run.
+              {isTest
+                ? "Tap Hit or Miss on every ball. Pass every block to pass the test. Free to take."
+                : "Range Rat walks you through it at the range, one club and one cue at a time. Free to run."}
             </p>
 
             <div className="flex-1" />
@@ -115,14 +136,18 @@ function SharedSessionPage() {
                 onClick={runIt}
                 className="h-14 w-full rounded-[14px] bg-primary text-primary-foreground font-bold text-[15px] uppercase tracking-[0.06em] active:opacity-90"
               >
-                Run this session
+                {isTest ? "Take the test" : "Run this session"}
               </button>
               {!session && (
                 <p className="mt-4 text-center text-[14px] text-muted-foreground">
                   Have an account?{" "}
                   <button
                     type="button"
-                    onClick={() => { rememberSessionShareVisit(code, false); navigate({ to: "/login" }); }}
+                    onClick={() => {
+                      if (isTest) rememberTestShareVisit(code, scoreParam, false);
+                      else rememberSessionShareVisit(code, false);
+                      navigate({ to: "/login" });
+                    }}
                     className="text-primary font-semibold p-2 -m-2"
                   >
                     Sign in

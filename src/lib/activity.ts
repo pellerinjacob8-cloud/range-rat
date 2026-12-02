@@ -5,6 +5,7 @@ import { testDef, loadTestAttempts } from "./tests";
 import { loadCombineAttempts } from "./combine";
 import { weekKey } from "./freeTaste";
 import { passLine } from "./blockScores";
+import { loadCustomTestAttempts, type CustomTestAttempt } from "./customTests";
 
 // Weekly streak and golf calendar.
 // A week (Monday to Sunday, Eastern) counts toward the streak when it has at
@@ -71,6 +72,7 @@ export function buildEvents(input: {
   tests: TestAttempt[];
   combine: CombineAttempt[];
   rounds: HandicapSnapshot[];
+  customTests?: CustomTestAttempt[];
 }): ActivityEvent[] {
   const events: ActivityEvent[] = [
     ...input.sessions.map(sessionEvent),
@@ -80,6 +82,7 @@ export function buildEvents(input: {
       return { at: t.completedAt, kind: "practice", label: name, detail: `${t.hits} of ${t.total} in` };
     }),
     ...input.combine.map((c): ActivityEvent => ({ at: c.completedAt, kind: "practice", label: "Combine", detail: `Score ${c.overallScore}` })),
+    ...(input.customTests ?? []).map((t): ActivityEvent => ({ at: t.completedAt, kind: "practice", label: t.name || "Your test", detail: `${t.hits} of ${t.total}` })),
     // Index updates are not rounds, so only rounds played count
     ...input.rounds
       .filter((r) => r.kind === "round")
@@ -103,15 +106,17 @@ function mergeById<T extends { id: string }>(a: T[], b: T[]): T[] {
  * Tests and Combines from the database plus this device's copy. Read only:
  * the Test tab and Combine screen handle uploading local results.
  */
-export async function fetchTestsAndCombine(): Promise<{ tests: TestAttempt[]; combine: CombineAttempt[] }> {
-  const { fetchTestAttempts, fetchCombineAttempts } = await import("./db");
-  const [tests, combine] = await Promise.all([
+export async function fetchTestsAndCombine(): Promise<{ tests: TestAttempt[]; combine: CombineAttempt[]; customTests: CustomTestAttempt[] }> {
+  const { fetchTestAttempts, fetchCombineAttempts, fetchCustomTestAttempts } = await import("./db");
+  const [tests, combine, customTests] = await Promise.all([
     fetchTestAttempts().catch(() => [] as TestAttempt[]),
     fetchCombineAttempts().catch(() => [] as CombineAttempt[]),
+    fetchCustomTestAttempts().catch(() => [] as CustomTestAttempt[]),
   ]);
   return {
     tests: mergeById(tests, loadTestAttempts()),
     combine: mergeById(combine, loadCombineAttempts()),
+    customTests: mergeById(customTests, loadCustomTestAttempts()),
   };
 }
 

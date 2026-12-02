@@ -2,9 +2,21 @@ import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import {
-  ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Check, ChevronRight, CircleDot, Crosshair,
-  Lock, Minus, Play, Plus, RotateCcw, Share, Target, Trophy, Undo2, Zap,
+  ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Check, ChevronRight, CircleDot, ClipboardCheck, Crosshair,
+  Lock, Minus, Play, Plus, RotateCcw, Share, Target, Trash2, Trophy, Undo2, Zap,
 } from "lucide-react";
+import { BlockSessionView } from "@/components/BlockSessionView";
+import { loadProfileName } from "@/lib/profile";
+import { loadSharedSession, shareSession, SHARE_CODE_RE } from "@/lib/sessionShare";
+import { blocksToDrills, type PracticeBlock } from "@/lib/practicePlan";
+import { passed as blockPassed } from "@/lib/blockScores";
+import {
+  attemptResults, atFreeTestLimit, bestOf, blocksPassed, clearCustomRun, FREE_TEST_LIMIT, isOwnTest,
+  loadCustomRun, loadCustomTestAttempts, loadCustomTests, newTestId, parseChallengeScore, passedAll, pctOf,
+  removeCustomTest, saveCustomRun, saveCustomTest, saveCustomTestAttempt, sharedTestId, syncCustomTestAttempts,
+  syncCustomTests, testBalls, testBlocks,
+  type CustomRun, type CustomTest, type CustomTestAttempt,
+} from "@/lib/customTests";
 import { AppShell } from "@/components/AppShell";
 import { ProModal } from "@/components/ProModal";
 import { useAuth } from "@/context/AuthContext";
@@ -26,6 +38,13 @@ import {
 } from "@/lib/tests";
 
 export const Route = createFileRoute("/tests")({
+  // run: a test just built (Save & Run). shared + s: a test from a link,
+  // with the sender's score ("24-30") when the link had one.
+  validateSearch: (search: Record<string, unknown>) => ({
+    run: typeof search.run === "string" && /^test-[\w-]{1,40}$/.test(search.run) ? search.run : undefined,
+    shared: typeof search.shared === "string" && SHARE_CODE_RE.test(search.shared) ? search.shared : undefined,
+    s: typeof search.s === "string" && parseChallengeScore(search.s) ? search.s : undefined,
+  }),
   head: () => ({ meta: [{ title: "Consistency Tests | Range Rat" }] }),
   component: TestsPage,
 });
@@ -49,7 +68,9 @@ type Screen =
   | { kind: "lobby" }
   | { kind: "setup"; testId: TestId }
   | { kind: "run"; run: ActiveRun }
-  | { kind: "results"; attempt: TestAttempt };
+  | { kind: "results"; attempt: TestAttempt }
+  | { kind: "custom-run"; run: CustomRun }
+  | { kind: "custom-results"; attempt: CustomTestAttempt; run: CustomRun };
 
 function TestsPage() {
   const { isPro, loading } = useAuth();
@@ -62,8 +83,128 @@ function TestsInner({ isPro }: { isPro: boolean }) {
   useEffect(() => { syncTestAttempts().then(setAttempts); }, []);
   const [screen, setScreen] = useState<Screen>(() => {
     const run = loadActiveRun();
-    return run ? { kind: "run", run } : { kind: "lobby" };
+    if (run) return { kind: "run", run };
+    const custom = loadCustomRun();
+    return custom ? { kind: "custom-run", run: custom } : { kind: "lobby" };
   });
+
+  // ── Build a test: tests golfers make, and their results
+  const navigate = useNavigate();
+  const search = Route.useSearch();
+  const [customTests, setCustomTests] = useState<CustomTest[]>(loadCustomTests);
+  const [customAttempts, setCustomAttempts] = useState<CustomTestAttempt[]>(loadCustomTestAttempts);
+  const [testsLoaded, setTestsLoaded] = useState(false);
+  useEffect(() => {
+    syncCustomTests().then((t) => { setCustomTests(t); setTestsLoaded(true); });
+    syncCustomTestAttempts().then(setCustomAttempts);
+  }, []);
+
+  const startCustom = (test: CustomTest, extra?: Pick<CustomRun, "challenge" | "shareCode">) => {
+    const run: CustomRun = { testId: test.id, name: test.name, blocks: testBlocks(test.blocks), index: 0, taps: {}, ...extra };
+    saveCustomRun(run);
+    markTestActive(test.name);
+    track("test_started", { test: "custom", blocks: run.blocks.length, balls: testBalls(test), shared: !!extra?.shareCode });
+    setScreen({ kind: "custom-run", run });
+    try { window.scrollTo({ top: 0 }); } catch {}
+  };
+
+  const updateCustomRun = (run: CustomRun) => {
+    saveCustomRun(run);
+    setScreen({ kind: "custom-run", run });
+  };
+
+  const finishCustom = (run: CustomRun) => {
+    const blocks = attemptResults(run.blocks, run.taps);
+    const attempt: CustomTestAttempt = {
+      id: newAttemptId(),
+      testId: run.testId,
+      name: run.name,
+      completedAt: new Date().toISOString(),
+      blocks,
+      hits: blocks.reduce((n, b) => n + b.hits, 0),
+      total: blocks.reduce((n, b) => n + b.balls, 0),
+    };
+    saveCustomTestAttempt(attempt);
+    clearCustomRun();
+    clearTestMarker();
+    track("test_completed", {
+      test: "custom",
+      hits: attempt.hits,
+      total: attempt.total,
+      passed: passedAll(attempt),
+      blocks: blocks.length,
+      blocks_passed: blocksPassed(attempt),
+      ...(run.shareCode ? { code: run.shareCode } : {}),
+    });
+    setCustomAttempts((prev) => [...prev, attempt]);
+    setScreen({ kind: "custom-results", attempt, run });
+    try { window.scrollTo({ top: 0 }); } catch {}
+  };
+
+  const quitCustom = () => {
+    clearCustomRun();
+    clearTestMarker();
+    setScreen({ kind: "lobby" });
+  };
+
+  const deleteCustom = async (id: string) => {
+    try {
+      await removeCustomTest(id);
+      setCustomTests((prev) => prev.filter((t) => t.id !== id));
+    } catch {
+      toast.error("Couldn't remove the test. Check your connection and try again.");
+    }
+  };
+
+  // ?run=<id> from the builder's Save & Run, ?shared=<code> from a test link.
+  // Handled once; a test already in progress is kept. Params are cleared so
+  // a refresh doesn't start it again.
+  const linkHandled = useRef(false);
+  useEffect(() => {
+    if ((!search.run && !search.shared) || linkHandled.current) return;
+    if (search.run && !testsLoaded) return;
+    linkHandled.current = true;
+    const clear = () => navigate({ to: "/tests", search: {}, replace: true });
+    if (screen.kind === "run" || screen.kind === "custom-run") {
+      toast("Finish or end the test you're in first.");
+      clear();
+      return;
+    }
+    if (search.run) {
+      const test = customTests.find((t) => t.id === search.run);
+      if (test) startCustom(test);
+      else toast.error("Couldn't open that test. It's in Your tests.");
+      clear();
+      return;
+    }
+    const code = search.shared!;
+    const score = parseChallengeScore(search.s);
+    loadSharedSession(code)
+      .then(async (shared) => {
+        if (!shared) { toast.error("That test isn't available."); return; }
+        // Saved to Your tests so it can be run again. Tests from a link don't
+        // count toward the free build limit.
+        const existing = customTests.find((t) => t.id === sharedTestId(code));
+        const test: CustomTest = existing ?? {
+          id: sharedTestId(code),
+          name: shared.name,
+          blocks: blocksToDrills(testBlocks(blocksToDrills(shared.blocks))),
+          createdAt: Date.now(),
+          ...(shared.senderName ? { sharedBy: shared.senderName } : {}),
+        };
+        if (!existing) {
+          saveCustomTest(test).then(() => setCustomTests((prev) => [...prev.filter((t) => t.id !== test.id), test])).catch(() => {});
+        }
+        startCustom(test, {
+          shareCode: code,
+          ...(score ? { challenge: { sender: shared.senderName, ...score } } : {}),
+        });
+        track("shared_test_started", { code, with_score: !!score });
+      })
+      .catch(() => toast.error("Couldn't load the test. Check your connection and try again."))
+      .finally(clear);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [search.run, search.shared, testsLoaded]);
 
   const start = (config: TestConfig) => {
     const run: ActiveRun = { config, shots: [] };
@@ -113,6 +254,36 @@ function TestsInner({ isPro }: { isPro: boolean }) {
   if (screen.kind === "run") {
     return <RunView initial={screen.run} onFinish={finish} onQuit={quit} />;
   }
+  if (screen.kind === "custom-run") {
+    const run = screen.run;
+    return (
+      <BlockSessionView
+        blocks={run.blocks}
+        index={run.index}
+        onIndexChange={(i) => updateCustomRun({ ...run, index: i })}
+        taps={run.taps}
+        onTapsChange={(id, t) => updateCustomRun({ ...run, taps: { ...run.taps, [id]: t } })}
+        onFinish={() => finishCustom(run)}
+        onDiscard={quitCustom}
+      />
+    );
+  }
+  if (screen.kind === "custom-results") {
+    return (
+      <CustomResultsView
+        attempt={screen.attempt}
+        run={screen.run}
+        attempts={customAttempts.filter((a) => a.testId === screen.attempt.testId)}
+        isPro={isPro}
+        onAgain={() => {
+          const test = customTests.find((t) => t.id === screen.run.testId);
+          if (test) startCustom(test);
+          else setScreen({ kind: "lobby" });
+        }}
+        onDone={() => setScreen({ kind: "lobby" })}
+      />
+    );
+  }
   if (screen.kind === "results") {
     return (
       <ResultsView
@@ -124,13 +295,28 @@ function TestsInner({ isPro }: { isPro: boolean }) {
       />
     );
   }
-  return <LobbyView attempts={attempts} isPro={isPro} onPick={(testId) => setScreen({ kind: "setup", testId })} onRunAgain={start} />;
+  return (
+    <LobbyView
+      attempts={attempts}
+      isPro={isPro}
+      onPick={(testId) => setScreen({ kind: "setup", testId })}
+      onRunAgain={start}
+      custom={{ tests: customTests, attempts: customAttempts, onStart: (t) => startCustom(t), onDelete: deleteCustom }}
+    />
+  );
+}
+
+interface CustomProps {
+  tests: CustomTest[];
+  attempts: CustomTestAttempt[];
+  onStart: (t: CustomTest) => void;
+  onDelete: (id: string) => void;
 }
 
 // ─── Lobby ────────────────────────────────────────────────────────────────────
 
-function LobbyView({ attempts, isPro, onPick, onRunAgain }: {
-  attempts: TestAttempt[]; isPro: boolean; onPick: (id: TestId) => void; onRunAgain: (c: TestConfig) => void;
+function LobbyView({ attempts, isPro, onPick, onRunAgain, custom }: {
+  attempts: TestAttempt[]; isPro: boolean; onPick: (id: TestId) => void; onRunAgain: (c: TestConfig) => void; custom: CustomProps;
 }) {
   const [combine, setCombine] = useState<CombineAttempt[]>(loadCombineAttempts);
   useEffect(() => { syncCombineAttempts().then(setCombine); }, []);
@@ -163,8 +349,12 @@ function LobbyView({ attempts, isPro, onPick, onRunAgain }: {
           <ComingSoonCard />
         </div>
 
+        <SectionLabel>Your tests</SectionLabel>
+        <YourTests custom={custom} isPro={isPro} />
+
         <SectionLabel>Your progress</SectionLabel>
         <ProgressSection attempts={attempts} combine={combine} isPro={isPro} />
+        {isPro && custom.attempts.length > 0 && <CustomTestProgress attempts={custom.attempts} />}
       </div>
     </AppShell>
   );
@@ -323,6 +513,300 @@ function TestCard({ def, attempts, onPick, onRunAgain }: {
           <ChevronRight className="h-4 w-4 shrink-0 text-primary" />
         </button>
       )}
+    </div>
+  );
+}
+
+// ─── Your tests (Build a test) ────────────────────────────────────────────────
+
+// Share a test as a link. With a result it becomes a challenge: the score
+// travels in the link (like the Combine's), so it is never labeled verified.
+async function shareCustomTest(name: string, blocks: PracticeBlock[], score?: { hits: number; total: number }) {
+  const { result, code } = await shareSession(name, blocks, loadProfileName(), {
+    query: score ? `test=1&s=${score.hits}-${score.total}` : "test=1",
+    message: (sender, title) => score
+      ? `I scored ${score.hits} of ${score.total} on my Range Rat test, ${title}. Can you beat it?`
+      : `${sender ? `${sender} sent you` : "Here's"} a range test on Range Rat: ${title}. Can you pass it?`,
+  });
+  if (result === "cancelled") return;
+  if (result === "failed") {
+    toast.error("Couldn't create the share link. Check your connection and try again.");
+    return;
+  }
+  if (result === "copied") toast.success("Link copied. Send it to anyone.");
+  track("test_shared", { test: "custom", with_score: !!score, code });
+}
+
+function YourTests({ custom, isPro }: { custom: CustomProps; isPro: boolean }) {
+  const navigate = useNavigate();
+  const [proOpen, setProOpen] = useState(false);
+  const locked = !isPro && atFreeTestLimit(custom.tests);
+  return (
+    <div className="space-y-3">
+      {custom.tests.map((t) => (
+        <CustomTestCard
+          key={t.id}
+          test={t}
+          attempts={custom.attempts.filter((a) => a.testId === t.id)}
+          onStart={() => custom.onStart(t)}
+          onDelete={() => custom.onDelete(t.id)}
+        />
+      ))}
+      <button
+        type="button"
+        onClick={() => (locked ? setProOpen(true) : navigate({ to: "/custom-session", search: { mode: "test" } }))}
+        className="w-full rounded-[22px] border-2 border-dashed border-border px-4 py-4 text-left active:bg-muted"
+      >
+        <span className="flex items-center gap-2 text-[15px] font-bold">
+          {locked ? <Zap className="h-4 w-4 text-gold" /> : <Plus className="h-4 w-4 text-primary" />}
+          Build a test
+        </span>
+        <span className="mt-1 block text-[13px] leading-snug text-muted-foreground">
+          {custom.tests.length === 0
+            ? "Make your own combine: pick the clubs, balls and pass mark for each block. Track it over time and challenge friends."
+            : isPro ? "Build as many as you want." : `Free accounts build ${FREE_TEST_LIMIT} test. Pro is unlimited.`}
+        </span>
+      </button>
+      <ProModal
+        open={proOpen}
+        onClose={() => setProOpen(false)}
+        feature="Custom tests"
+        reason={`Free accounts can build ${FREE_TEST_LIMIT} test. Go Pro to build as many as you want, or remove yours to make a new one.`}
+      />
+    </div>
+  );
+}
+
+function CustomTestCard({ test, attempts, onStart, onDelete }: {
+  test: CustomTest; attempts: CustomTestAttempt[]; onStart: () => void; onDelete: () => void;
+}) {
+  const [confirm, setConfirm] = useState(false);
+  const last = attempts[attempts.length - 1];
+  const best = bestOf(attempts);
+  const balls = testBalls(test);
+  return (
+    <div className="overflow-hidden rounded-[22px] border border-border bg-card">
+      <div className="flex items-start gap-3.5 p-4">
+        <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-[14px] bg-primary text-primary-foreground">
+          <ClipboardCheck className="h-5 w-5" />
+        </div>
+        <div className="min-w-0 flex-1">
+          <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-primary">
+            {isOwnTest(test) ? "Your test" : test.sharedBy ? `From ${test.sharedBy}` : "Shared test"}
+          </p>
+          <h2 className="mt-0.5 truncate font-display text-[24px] leading-none">{test.name}</h2>
+          <p className="mt-1.5 text-[13.5px] text-muted-foreground tabular-nums">
+            {test.blocks.length} block{test.blocks.length !== 1 ? "s" : ""} · {balls} balls · Pass every block
+          </p>
+        </div>
+        <div className="flex shrink-0 items-center">
+          {confirm ? (
+            <div className="flex gap-1">
+              <button type="button" onClick={() => { setConfirm(false); onDelete(); }} className="rounded-full bg-destructive px-3 py-1 text-xs font-bold text-white active:opacity-80">Remove</button>
+              <button type="button" onClick={() => setConfirm(false)} className="rounded-full border border-border px-3 py-1 text-xs font-bold text-muted-foreground active:bg-muted">Keep</button>
+            </div>
+          ) : (
+            <>
+              <button type="button" aria-label="Share test" onClick={() => shareCustomTest(test.name, testBlocks(test.blocks))} className="rounded-full p-2 text-muted-foreground active:text-primary">
+                <Share className="h-4 w-4" />
+              </button>
+              <button type="button" aria-label="Remove test" onClick={() => setConfirm(true)} className="rounded-full p-2 text-muted-foreground active:text-destructive">
+                <Trash2 className="h-4 w-4" />
+              </button>
+            </>
+          )}
+        </div>
+      </div>
+      {last && (
+        <p className="-mt-1 px-4 pb-3 text-[13px] font-semibold tabular-nums text-muted-foreground">
+          Last <span className="text-foreground">{last.hits}/{last.total}</span>
+          {passedAll(last) && <Check className="ml-0.5 inline h-3.5 w-3.5 text-ok" />}
+          {best && attempts.length > 1 && <> · Best <span className="text-primary">{best.hits}/{best.total}</span></>}
+          <span className="ml-1 font-medium">({blocksPassed(last)} of {last.blocks.length} blocks passed)</span>
+        </p>
+      )}
+      <button
+        type="button"
+        onClick={onStart}
+        className="flex w-full items-center gap-3 border-t border-border bg-primary/5 px-4 py-3 text-left active:bg-primary/10"
+      >
+        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground">
+          <Play className="h-3.5 w-3.5 fill-current" />
+        </span>
+        <span className="min-w-0 flex-1 text-[14px] font-bold text-primary">{last ? "Run again" : "Start test"}</span>
+        <ChevronRight className="h-4 w-4 shrink-0 text-primary" />
+      </button>
+    </div>
+  );
+}
+
+function CustomResultsView({ attempt, run, attempts, isPro, onAgain, onDone }: {
+  attempt: CustomTestAttempt; run: CustomRun; attempts: CustomTestAttempt[]; isPro: boolean; onAgain: () => void; onDone: () => void;
+}) {
+  const allPassed = passedAll(attempt);
+  const nPassed = blocksPassed(attempt);
+  const earlier = attempts.filter((a) => a.id !== attempt.id && a.total === attempt.total);
+  const prevBest = bestOf(earlier);
+  const isPb = !!prevBest && bestOf([prevBest, attempt]) === attempt;
+  const prev = earlier[earlier.length - 1];
+  const diff = prev ? attempt.hits - prev.hits : null;
+  const ch = run.challenge && run.challenge.total === attempt.total ? run.challenge : null;
+  const who = ch?.sender || "them";
+  const [showPro, setShowPro] = useState(false);
+
+  return (
+    <AppShell showBack onBack={onDone}>
+      <div className="pb-36">
+        <p className="pt-2 text-[13px] font-bold uppercase tracking-[0.2em] text-muted-foreground">{attempt.name}</p>
+
+        <div className="mt-3 flex items-end gap-4">
+          <span className="font-stats text-[84px] leading-none tabular-nums text-primary">
+            {attempt.hits}<span className="text-muted-foreground/60">/{attempt.total}</span>
+          </span>
+          <div className="pb-2">
+            <span className={cn(
+              "inline-flex items-center gap-1 rounded-full px-3 py-1 text-[12px] font-bold uppercase tracking-[0.1em]",
+              allPassed ? "bg-ok/15 text-ok" : "bg-muted text-muted-foreground",
+            )}>
+              {allPassed ? <><Check className="h-3.5 w-3.5" /> Passed</> : "Not passed"}
+            </span>
+            {isPb && (
+              <p className="mt-1.5 flex items-center gap-1 text-[13px] font-bold text-gold"><Trophy className="h-3.5 w-3.5" /> New best</p>
+            )}
+          </div>
+        </div>
+        <p className="mt-2 text-[15px] text-muted-foreground">
+          {pctOf(attempt)}% · passed {nPassed} of {attempt.blocks.length} block{attempt.blocks.length !== 1 ? "s" : ""}
+          {diff !== null && diff !== 0 && <> · <span className={diff > 0 ? "text-ok font-semibold" : "font-semibold"}>{diff > 0 ? `+${diff}` : diff} vs last time</span></>}
+          {diff === 0 && <> · same as last time</>}
+        </p>
+
+        {ch && (
+          <div className="mt-4 rounded-2xl border border-gold-border bg-gold-bg px-4 py-3">
+            <p className="text-[15px] font-bold">
+              {attempt.hits > ch.hits ? `You beat ${who} by ${attempt.hits - ch.hits}.` : attempt.hits === ch.hits ? `You tied ${who}.` : `${ch.sender || "They"} won by ${ch.hits - attempt.hits}.`}
+            </p>
+            <p className="mt-0.5 text-[13px] text-muted-foreground tabular-nums">{ch.sender || "Their score"}: {ch.hits}/{ch.total} · You: {attempt.hits}/{attempt.total}</p>
+          </div>
+        )}
+
+        <div className="mt-4 rounded-2xl border border-border bg-card px-4 py-1">
+          {attempt.blocks.map((b, i) => (
+            <div key={i} className="flex items-center gap-3 border-b border-border py-3 last:border-b-0">
+              <span className="w-5 shrink-0 font-stats text-[16px] tabular-nums text-muted-foreground">{i + 1}</span>
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-[14px] font-bold">{b.club}</p>
+                <p className="truncate text-[12.5px] text-muted-foreground">{b.target || b.cue} · pass {b.need}</p>
+              </div>
+              <p className="shrink-0 text-[15px] font-bold tabular-nums">{b.hits}/{b.balls}</p>
+              <span className={cn(
+                "w-[58px] shrink-0 rounded-full py-1 text-center text-[11px] font-bold uppercase tracking-[0.1em]",
+                blockPassed(b) ? "bg-ok/15 text-ok" : "bg-muted text-muted-foreground",
+              )}>
+                {blockPassed(b) ? "Pass" : "Miss"}
+              </span>
+            </div>
+          ))}
+        </div>
+
+        {!isPro && (
+          <button
+            type="button"
+            onClick={() => setShowPro(true)}
+            className="mt-4 w-full flex items-center gap-3 rounded-[22px] border border-gold-border bg-gold-bg px-4 py-3.5 text-left active:opacity-80"
+          >
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-gold-border">
+              <Zap className="h-4 w-4 text-gold" />
+            </div>
+            <div className="min-w-0 flex-1">
+              <p className="text-sm font-bold">Is it getting better?</p>
+              <p className="text-xs text-muted-foreground mt-0.5">Pro tracks every run of your tests: trend, best and history.</p>
+            </div>
+            <ChevronRight className="h-4 w-4 text-muted-foreground shrink-0" />
+          </button>
+        )}
+
+        <button
+          type="button"
+          onClick={() => shareCustomTest(attempt.name, run.blocks, { hits: attempt.hits, total: attempt.total })}
+          className="mt-4 w-full flex items-center justify-center gap-2 rounded-[14px] border border-primary/40 bg-primary/5 py-3.5 text-[14px] font-bold uppercase tracking-[0.06em] text-primary active:opacity-80"
+        >
+          <Share className="h-4 w-4" /> {ch ? "Send it back" : "Challenge a friend"}
+        </button>
+      </div>
+
+      <BottomBar>
+        <div className="flex gap-2">
+          <button type="button" onClick={onAgain} className="flex flex-1 items-center justify-center gap-1.5 h-14 rounded-[14px] border border-border bg-card text-[14px] font-bold uppercase tracking-[0.06em] active:bg-muted">
+            <RotateCcw className="h-4 w-4" /> Again
+          </button>
+          <button type="button" onClick={onDone} className="flex-[2] h-14 rounded-[14px] bg-primary text-primary-foreground text-[15px] font-bold uppercase tracking-[0.06em] active:opacity-90">
+            Done
+          </button>
+        </div>
+      </BottomBar>
+      <ProModal
+        open={showPro}
+        onClose={() => setShowPro(false)}
+        feature="test_history"
+        reason="Pro saves every run of your tests and shows your trend over time, so you know the work is paying off."
+      />
+    </AppShell>
+  );
+}
+
+// Pro: trend per custom test, % of balls hit, one point per run.
+function CustomTestProgress({ attempts }: { attempts: CustomTestAttempt[] }) {
+  const groups = useMemo(() => {
+    const map = new Map<string, CustomTestAttempt[]>();
+    for (const a of attempts) map.set(a.testId, [...(map.get(a.testId) ?? []), a]);
+    return [...map.entries()].sort((a, b) => b[1][b[1].length - 1].completedAt.localeCompare(a[1][a[1].length - 1].completedAt));
+  }, [attempts]);
+  const [key, setKey] = useState<string | null>(null);
+  const active = groups.find(([k]) => k === key) ?? groups[0];
+  if (!active) return null;
+  const [, list] = active;
+  const latest = list[list.length - 1];
+  const pcts = list.map(pctOf);
+  const recent = pcts.slice(-5);
+  const avgRecent = Math.round(recent.reduce((a, b) => a + b, 0) / recent.length);
+  const passes = list.filter(passedAll).length;
+  return (
+    <div className="mt-3 space-y-3">
+      {groups.length > 1 && (
+        <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none]">
+          {groups.map(([k, l]) => (
+            <PillBtn key={k} active={k === active[0]} onClick={() => setKey(k)}>{l[l.length - 1].name}</PillBtn>
+          ))}
+        </div>
+      )}
+      <div className="rounded-[22px] border border-border bg-card p-4">
+        <div className="flex items-baseline justify-between gap-3">
+          <p className="truncate text-[15px] font-bold">{latest.name}</p>
+          <p className="shrink-0 text-[12px] font-semibold text-muted-foreground">% hit</p>
+        </div>
+        <TrendChart points={pcts.slice(-12)} />
+        <div className="mt-3 grid grid-cols-3 gap-2">
+          <MiniStat label="Runs" value={String(list.length)} />
+          <MiniStat label="Last 5 avg" value={`${avgRecent}%`} />
+          <MiniStat label="Passed" value={`${passes} of ${list.length}`} />
+        </div>
+      </div>
+      <div className="rounded-[22px] border border-border bg-card overflow-hidden">
+        <p className="px-4 pt-3.5 pb-2 text-[15px] font-bold">History</p>
+        {[...list].reverse().slice(0, 10).map((a) => (
+          <div key={a.id} className="flex items-center gap-3 border-t border-border px-4 py-2.5">
+            <div className="min-w-0 flex-1">
+              <p className="text-[14px] font-semibold">
+                {new Date(a.completedAt).toLocaleDateString(undefined, { month: "short", day: "numeric" })}
+                <span className="ml-2 text-[12px] font-medium text-muted-foreground">{blocksPassed(a)} of {a.blocks.length} blocks</span>
+              </p>
+            </div>
+            <span className="font-stats text-[22px] leading-none tabular-nums">{a.hits}/{a.total}</span>
+            {passedAll(a) && <Check className="h-4 w-4 text-ok" />}
+          </div>
+        ))}
+      </div>
     </div>
   );
 }

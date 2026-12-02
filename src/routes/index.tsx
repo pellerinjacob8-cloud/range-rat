@@ -81,10 +81,10 @@ function Home() {
     Promise.all([
       fetchSessions(),
       fetchHandicapHistory().catch(() => []),
-      fetchTestsAndCombine().catch(() => ({ tests: [], combine: [] })),
+      fetchTestsAndCombine().catch(() => ({ tests: [], combine: [], customTests: [] })),
     ])
-      .then(([sessions, rounds, { tests, combine }]) => {
-        const all = buildEvents({ sessions, tests, combine, rounds });
+      .then(([sessions, rounds, { tests, combine, customTests }]) => {
+        const all = buildEvents({ sessions, tests, combine, rounds, customTests });
         setEvents(all);
         setStreak(weeklyStreak(all));
         // Home is a "this week" snapshot; profile holds the all-time totals.

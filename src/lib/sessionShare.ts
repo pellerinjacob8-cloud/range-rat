@@ -78,7 +78,14 @@ function isAbort(e: unknown): boolean {
 // Saves the share and opens the phone's share sheet. The share sheet is
 // opened right away (Safari only allows it straight from a tap), while the
 // row saves in the background; a failed save still reports "failed".
-export async function shareSession(name: string, blocks: PracticeBlock[], senderFirstName: string): Promise<{ result: ShareResult; code: string }> {
+// `opts` turns the link into a test (Build a test): extra query on the link
+// (like test=1&s=24-30) and the share text.
+export async function shareSession(
+  name: string,
+  blocks: PracticeBlock[],
+  senderFirstName: string,
+  opts?: { query?: string; message?: (sender: string, title: string) => string },
+): Promise<{ result: ShareResult; code: string }> {
   const code = newShareCode();
   const sender = cleanFirstName(senderFirstName);
   const title = name.trim().slice(0, 80) || "Range session";
@@ -86,8 +93,10 @@ export async function shareSession(name: string, blocks: PracticeBlock[], sender
     section, club, balls, unit, cue, ...(detail ? { detail } : {}), ...(aid ? { aid } : {}), ...(score ? { score } : {}),
   }));
   const saved = insertSharedSession(code, sender, title, payload).then(() => true, () => false);
-  const url = sessionShareUrl(window.location.origin, code);
-  const message = `${sender ? `${sender} sent you` : "Here's"} a range session on Range Rat: ${title}`;
+  const url = sessionShareUrl(window.location.origin, code) + (opts?.query ? `?${opts.query}` : "");
+  const message = opts?.message
+    ? opts.message(sender, title)
+    : `${sender ? `${sender} sent you` : "Here's"} a range session on Range Rat: ${title}`;
 
   let result: ShareResult;
   try {
