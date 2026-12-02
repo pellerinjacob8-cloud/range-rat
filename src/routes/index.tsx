@@ -13,6 +13,7 @@ import { fetchTrainingAids } from "@/lib/trainingAids";
 import { loadTestAttempts, syncTestAttempts, passMark, testDef, type TestAttempt } from "@/lib/tests";
 import { pickUpNext } from "@/lib/upNext";
 import { queueInstallPrompt } from "@/lib/pwa";
+import { weekKey } from "@/lib/freeTaste";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -32,14 +33,6 @@ export const Route = createFileRoute("/")({
   }),
   component: Home,
 });
-
-// Most recent Sunday at local midnight, used to scope the "This week" stat.
-function startOfWeek(d: Date): Date {
-  const x = new Date(d);
-  x.setHours(0, 0, 0, 0);
-  x.setDate(x.getDate() - x.getDay());
-  return x;
-}
 
 const CALENDAR_REASON = "Pro shows your whole golf year: past months, what you did each day, and your practice patterns.";
 
@@ -77,7 +70,10 @@ function Home() {
   const [streak, setStreak] = useState<StreakInfo>({ current: 0, best: 0, thisWeekDone: false });
   const [events, setEvents] = useState<ActivityEvent[]>([]);
   const [streakOpen, setStreakOpen] = useState(false);
+  // hasHistory: a finished practice session. hasActivity: anything that counts
+  // toward the streak (sessions, tests, Combines, rounds), which shows the stats row.
   const [hasHistory, setHasHistory] = useState(false);
+  const [hasActivity, setHasActivity] = useState(false);
   const [statsStatus, setStatsStatus] = useState<"loading" | "ready" | "error">("loading");
 
   const loadStats = useCallback(() => {
@@ -91,13 +87,15 @@ function Home() {
         const all = buildEvents({ sessions, tests, combine, rounds });
         setEvents(all);
         setStreak(weeklyStreak(all));
-        const weekStart = startOfWeek(new Date());
         // Home is a "this week" snapshot; profile holds the all-time totals.
-        const weekSessions = sessions.filter((s) => new Date(s.completedAt) >= weekStart);
+        // Same Monday to Sunday (Eastern) week as the streak and the emails.
+        const thisWeekKey = weekKey();
+        const weekSessions = sessions.filter((s) => weekKey(s.completedAt) === thisWeekKey);
         const thisWeek = weekSessions.length;
         const weekBalls = weekSessions.reduce((sum, s) => sum + s.totalBalls, 0);
         setStats({ sessions: thisWeek, balls: weekBalls });
         setHasHistory(sessions.length > 0);
+        setHasActivity(all.length > 0);
         setStatsStatus("ready");
       })
       .catch(() => setStatsStatus("error"));
@@ -221,7 +219,7 @@ function Home() {
         </button>
       )}
 
-      {statsStatus === "ready" && hasHistory && (
+      {statsStatus === "ready" && hasActivity && (
         <div className="mt-4 grid grid-cols-3 gap-2.5">
           {[
             { eyebrow: "Sessions", value: stats.sessions, sub: "this week" },
@@ -361,8 +359,10 @@ function ToolTile({ to, search, title, subtitle, Icon }: {
     <Link
       to={to}
       search={search}
-      className="block rounded-[22px] border border-border bg-card p-3.5 transition active:scale-[0.98]"
+      className="relative block rounded-[22px] border border-border bg-card p-3.5 transition active:scale-[0.98]"
     >
+      {/* Same tap hint as the Streak tile */}
+      <ChevronRight className="absolute right-3.5 top-3.5 h-4 w-4 text-muted-foreground/60" aria-hidden />
       <div className="flex h-10 w-10 items-center justify-center rounded-[12px] bg-primary text-primary-foreground">
         <Icon className="h-[18px] w-[18px]" />
       </div>

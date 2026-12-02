@@ -30,7 +30,7 @@ function GamesPage() {
   }
 
   return (
-    <AppShell showBack>
+    <AppShell>
       <div className="pt-2">
         <p className="text-xs font-bold uppercase tracking-[0.2em] text-muted-foreground">Compete</p>
         <h1 className="mt-1 font-display text-[38px] leading-[0.98] tracking-[-0.01em]">Games</h1>

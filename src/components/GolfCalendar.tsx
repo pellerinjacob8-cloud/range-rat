@@ -41,6 +41,44 @@ export function CalendarLegend({ className }: { className?: string }) {
   );
 }
 
+/** The 7 Eastern days (Monday to Sunday) of the week `today` falls in, as YYYY-MM-DD. */
+function thisWeekKeys(today: string): string[] {
+  const [y, m, d] = today.split("-").map(Number);
+  const mondayOffset = (new Date(Date.UTC(y, m - 1, d)).getUTCDay() + 6) % 7;
+  return Array.from({ length: 7 }, (_, i) =>
+    new Date(Date.UTC(y, m - 1, d - mondayOffset + i)).toISOString().slice(0, 10));
+}
+
+/** Slim this-week row for the collapsed calendar on Profile: M to S, colored like the month. */
+export function WeekStrip({ events }: { events: ActivityEvent[] }) {
+  const today = dayKey();
+  const kinds = useMemo(() => dayKinds(events), [events]);
+  const sims = useMemo(() => simDays(events), [events]);
+  return (
+    <div className="grid grid-cols-7 gap-1.5">
+      {thisWeekKeys(today).map((key, i) => {
+        const kind = kinds.get(key);
+        return (
+          <div key={key} className="flex flex-col items-center gap-1">
+            <span className="text-[10px] font-bold uppercase tracking-[0.1em] text-muted-foreground">{WEEKDAYS[i]}</span>
+            <span
+              aria-label={dayLabel(key)}
+              className={cn(
+                "relative h-7 w-full rounded-[7px]",
+                kind ? KIND_BG[kind] : "bg-muted",
+                key > today && "opacity-40",
+                key === today && "ring-2 ring-offset-2 ring-offset-background ring-foreground/30",
+              )}
+            >
+              {sims.has(key) && <span className="absolute right-[3px] top-[3px] h-[5px] w-[5px] rounded-full bg-white" aria-hidden />}
+            </span>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
 interface GolfCalendarProps {
   events: ActivityEvent[];
   isPro: boolean;
