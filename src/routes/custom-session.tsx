@@ -1,14 +1,18 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
-import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Minus, Plus, Search, Target, Trash2, X } from "lucide-react";
+import { ChevronDown, ChevronLeft, ChevronUp, Copy, Minus, Pencil, Plus, Search, Target, Trash2, X } from "lucide-react";
 import { FREE_CUSTOM_LIMIT, isAtCustomFreeLimit, loadFavoritesAsync, saveCustomSessionAsync } from "@/lib/favorites";
 import { useAuth } from "@/context/AuthContext";
 import { ProModal } from "@/components/ProModal";
 import { CANONICAL_CLUBS, DRILLS_BY_GOAL, GOALS, type ClubGroup, type SessionDrill } from "@/lib/drills";
 import { fetchPlayableBag, type Club } from "@/lib/db";
+import { sortLongestFirst } from "@/lib/clubOrder";
 import { cn } from "@/lib/utils";
 import { Switch } from "@/components/ui/switch";
+import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
+import { DispersionPicker } from "@/components/DispersionCircle";
+import { flyBall } from "@/lib/flyBall";
 import { addTrainingAid, cleanAidName, fetchTrainingAids, loadCachedAids, MAX_AID_LENGTH } from "@/lib/trainingAids";
 import { FREE_TEST_LIMIT, atFreeTestLimit, newTestId, saveCustomTest, syncCustomTests } from "@/lib/customTests";
 import { track } from "@/lib/trackEvent";
@@ -25,13 +29,13 @@ export const Route = createFileRoute("/custom-session")({
 
 const ANY_CLUB = "Any club";
 const DEFAULT_CLUBS = ["Driver", "3 Wood", "5 Iron", "7 Iron", "9 Iron", "Pitching Wedge", "Sand Wedge"];
-const BALL_CHIPS = [1, 3, 5, 10, 15];
+const BALL_CHIPS = [5, 10, 15];
+const DEFAULT_RADIUS = 5;
 
 interface ClubOption {
   name: string;  // stored on the block and shown in the runner
   short: string; // chip label
   group?: ClubGroup;
-  order: number;
 }
 
 function canonicalFor(id: string | undefined, name: string) {
@@ -42,22 +46,21 @@ function shortName(name: string, id?: string): string {
   const canon = canonicalFor(id, name);
   if (!canon) return name;
   if (canon.id === "driver") return "Driver";
-  return canon.id.toUpperCase().replace(/I$/, "i");
+  return canon.id.toUpperCase().replace(/I$/, "i").replace(/H$/, "h").replace(/W$/, "w");
 }
 
+// Only clubs in the golfer's bag, longest first: driver, woods, hybrids,
+// irons, wedges, putter. An empty bag falls back to a few common clubs.
 function clubOptions(bag: Club[]): ClubOption[] {
-  const source = bag.length > 0
-    ? bag.map((c) => ({ id: c.id, name: c.name, sort: c.sortOrder }))
-    : DEFAULT_CLUBS.map((name) => ({ id: undefined, name, sort: undefined }));
+  const source: Club[] = bag.length > 0
+    ? bag
+    : DEFAULT_CLUBS.map((name) => {
+        const canon = canonicalFor(undefined, name)!;
+        return { id: canon.id, name, type: canon.id === "driver" ? "driver" : canon.type };
+      });
   const seen = new Set<string>();
-  return source
-    .filter((c) => c.name && !seen.has(c.name) && seen.add(c.name))
-    .map((c) => {
-      const canon = canonicalFor(c.id, c.name);
-      return { name: c.name, short: shortName(c.name, c.id), group: canon?.group, order: canon?.sortOrder ?? c.sort ?? 50 };
-    })
-    // Longest club first, the way a bag reads from the top
-    .sort((a, b) => b.order - a.order);
+  return sortLongestFirst(source.filter((c) => c.name && !seen.has(c.name) && seen.add(c.name)))
+    .map((c) => ({ name: c.name, short: shortName(c.name, c.id), group: canonicalFor(c.id, c.name)?.group }));
 }
 
 // Small label over each block, from its club. Order is never changed.
@@ -96,7 +99,7 @@ const LIBRARY_CATEGORIES = ["All", ...Array.from(new Set(LIBRARY.map((d) => d.ca
 // ─── Builder block ────────────────────────────────────────────────────────────
 
 interface BlockValue {
-  club: string;
+  club: string; // "" until a club is picked
   group?: ClubGroup;
   balls: number;
   focus: string;
@@ -106,6 +109,8 @@ interface BlockValue {
   scored: boolean;
   need: number;
   target: string;
+  radius?: number;  // dispersion circle in yards
+  oneShot: boolean; // a single Make or Miss pressure shot
 }
 
 interface BuilderBlock extends BlockValue {
@@ -125,31 +130,46 @@ function defaultNeed(balls: number) {
   return Math.max(1, Math.ceil(balls * 0.7));
 }
 
+function ballsOf(b: BlockValue) {
+  return b.oneShot ? 1 : b.balls;
+}
+
 // The pass mark never goes over the block's ball count.
 function needFor(b: BlockValue) {
-  return Math.min(Math.max(1, b.need), b.balls);
+  return b.oneShot ? 1 : Math.min(Math.max(1, b.need), b.balls);
 }
 
-function scoreLine(b: BlockValue) {
-  return `Pass ${needFor(b)} of ${b.balls}${b.target.trim() ? `, ${b.target.trim()}` : ""}`;
-}
-
-function estimateMinutes(balls: number) {
-  return Math.max(5, Math.round((balls * 50) / 60 / 5) * 5);
+function ballsLabel(n: number) {
+  return `${n} ${n === 1 ? "ball" : "balls"}`;
 }
 
 function toDrills(blocks: BuilderBlock[]): SessionDrill[] {
   return blocks.map((b) => ({
     id: b.key,
-    club: b.club,
-    drillName: b.focus.trim() || "Hit to a target",
+    club: b.club || ANY_CLUB,
+    drillName: b.focus.trim() || (b.oneShot && b.scored ? "One shot. Make it count." : "Hit to a target"),
     description: b.tip.trim(),
-    balls: b.balls,
+    balls: ballsOf(b),
     unit: "balls",
     section: sectionFor(b.group),
     ...(b.aid ? { aid: b.aid } : {}),
-    ...(b.scored ? { score: { need: needFor(b), ...(b.target.trim() ? { target: b.target.trim() } : {}) } } : {}),
+    ...(b.scored
+      ? { score: { need: needFor(b), ...(b.target.trim() ? { target: b.target.trim() } : {}), ...(b.radius ? { radius: b.radius } : {}) } }
+      : {}),
   }));
+}
+
+// "Wedges · 30 balls", "Wedges and Irons · 40 balls", "Full bag · 60 balls".
+function autoName(blocks: BuilderBlock[], isTest: boolean): string {
+  const balls = blocks.reduce((s, b) => s + ballsOf(b), 0);
+  const sections = Array.from(new Set(blocks.map((b) => sectionFor(b.group))));
+  const one: Record<string, string> = { Wedges: "Wedge", Irons: "Iron", Woods: "Wood", "Tee shots": "Driver", Practice: "Range" };
+  let label: string;
+  if (blocks.length === 0) label = isTest ? "My test" : "My session";
+  else if (sections.length === 1) label = isTest ? `${one[sections[0]]} test` : sections[0];
+  else if (sections.length === 2) label = `${sections[0]} and ${sections[1]}${isTest ? " test" : ""}`;
+  else label = isTest ? "Full bag test" : "Full bag";
+  return blocks.length ? `${label} · ${balls} balls` : label;
 }
 
 // ─── Page ─────────────────────────────────────────────────────────────────────
@@ -158,27 +178,43 @@ export default function CustomSessionBuilderPage() {
   const navigate = useNavigate();
   const isTest = Route.useSearch().mode === "test";
   const backTo = isTest ? "/tests" : "/practice";
-  const [name, setName] = useState("");
+  const [customName, setCustomName] = useState("");
   const [blocks, setBlocks] = useState<BuilderBlock[]>([]);
   const [bag, setBag] = useState<Club[]>([]);
   const clubs = useMemo(() => clubOptions(bag), [bag]);
   const [aids, setAids] = useState<string[]>(loadCachedAids);
-  // The block being set up in the panel. Club and balls stay for the next
-  // block; focus, tip, aid and scoring clear after each Add.
-  const [draft, setDraft] = useState<BlockValue>({ club: ANY_CLUB, balls: 5, focus: "", tip: "", aid: "", scored: isTest, need: defaultNeed(5), target: "" });
-  const [editingKey, setEditingKey] = useState<string | null>(null);
-  const [previewOpen, setPreviewOpen] = useState(false);
+  // The block being set up in the Add block sheet. Club, balls and circle size
+  // stay for the next block; the rest clears after each Add.
+  const blankDraft = (): BlockValue => ({
+    club: "", balls: 10, focus: "", tip: "", aid: "",
+    scored: isTest, need: defaultNeed(10), target: "", radius: DEFAULT_RADIUS, oneShot: false,
+  });
+  const [draft, setDraft] = useState<BlockValue>(blankDraft);
+  const [sheetOpen, setSheetOpen] = useState(false);
+  const [openKey, setOpenKey] = useState<string | null>(null);
+  const [newestKey, setNewestKey] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const { isPro } = useAuth();
   const [proOpen, setProOpen] = useState(false);
+
+  // Top counter: ticks up when the golf ball lands, not when Add is tapped.
+  const counterRef = useRef<HTMLDivElement>(null);
+  const [inFlight, setInFlight] = useState(0);
+  const [shown, setShown] = useState({ blocks: 0, balls: 0 });
+  const [bump, setBump] = useState(0);
+  const [pulse, setPulse] = useState(0);
 
   useEffect(() => {
     fetchPlayableBag().then(setBag).catch(() => {});
     fetchTrainingAids().then(setAids).catch(() => {});
   }, []);
 
-  const totalBalls = blocks.reduce((s, b) => s + b.balls, 0);
-  const canPreview = name.trim().length > 0 && blocks.length > 0;
+  const totalBalls = blocks.reduce((s, b) => s + ballsOf(b), 0);
+  const name = customName.trim() || autoName(blocks, isTest);
+
+  useEffect(() => {
+    if (inFlight === 0) setShown({ blocks: blocks.length, balls: totalBalls });
+  }, [blocks.length, totalBalls, inFlight]);
 
   const addAid = async (aidName: string) => {
     const clean = cleanAidName(aidName);
@@ -194,18 +230,56 @@ export default function CustomSessionBuilderPage() {
     return clean;
   };
 
-  const addBlock = () => {
-    setBlocks((prev) => [...prev, { ...draft, key: newKey() }]);
-    setDraft((d) => ({ ...d, focus: "", tip: "", aid: "", scored: isTest, target: "", need: defaultNeed(d.balls) }));
-    setEditingKey(null);
+  const launch = (from: DOMRect | null, after?: () => void) => {
+    setInFlight((n) => n + 1);
+    flyBall(from, counterRef.current, () => {
+      setInFlight((n) => n - 1);
+      setBump((n) => n + 1);
+      after?.();
+    });
+  };
+
+  const addBlock = (from: DOMRect | null) => {
+    const key = newKey();
+    setBlocks((prev) => [...prev, { ...draft, key }]);
+    setNewestKey(key);
+    setOpenKey(null);
+    setSheetOpen(false);
+    setDraft((d) => ({ ...d, focus: "", tip: "", aid: "", scored: isTest, target: "", oneShot: false, need: defaultNeed(d.balls) }));
+    launch(from, () => setPulse((n) => n + 1));
+  };
+
+  // Add again: a copy right below, opened so the club is one tap to change.
+  const duplicate = (key: string, from: DOMRect | null) => {
+    const copyKey = newKey();
+    setBlocks((prev) => {
+      const i = prev.findIndex((b) => b.key === key);
+      if (i < 0) return prev;
+      const next = [...prev];
+      next.splice(i + 1, 0, { ...prev[i], key: copyKey });
+      return next;
+    });
+    setNewestKey(copyKey);
+    setOpenKey(copyKey);
+    launch(from);
   };
 
   const update = (key: string, patch: Partial<BlockValue>) =>
     setBlocks((prev) => prev.map((b) => (b.key === key ? { ...b, ...patch } : b)));
 
   const remove = (key: string) => {
+    const index = blocks.findIndex((b) => b.key === key);
+    const removed = blocks[index];
+    if (!removed) return;
     setBlocks((prev) => prev.filter((b) => b.key !== key));
-    setEditingKey(null);
+    if (openKey === key) setOpenKey(null);
+    toast(`Removed ${removed.club || "block"}`, {
+      action: {
+        label: "Undo",
+        onClick: () =>
+          setBlocks((prev) => (prev.some((b) => b.key === key) ? prev : [...prev.slice(0, index), removed, ...prev.slice(index)])),
+      },
+    });
   };
 
   const move = (index: number, dir: -1 | 1) =>
@@ -217,9 +291,9 @@ export default function CustomSessionBuilderPage() {
       return next;
     });
 
-  // Save lands on My Sessions with the new session there; Save & Run starts it.
+  // Save lands on My Sessions with the new session there; Start runs it.
   const save = async (andRun: boolean) => {
-    if (!canPreview || saving) return;
+    if (blocks.length === 0 || saving) return;
     setSaving(true);
     if (isTest) {
       await saveTest(andRun);
@@ -233,7 +307,7 @@ export default function CustomSessionBuilderPage() {
         setProOpen(true);
         return;
       }
-      const fav = await saveCustomSessionAsync(name.trim(), toDrills(blocks));
+      const fav = await saveCustomSessionAsync(name, toDrills(blocks));
       if (andRun) {
         navigate({ to: "/practice", search: { run: fav.id } });
       } else {
@@ -257,7 +331,7 @@ export default function CustomSessionBuilderPage() {
       }
       const id = newTestId();
       const drills = toDrills(blocks.map((b) => ({ ...b, scored: true })));
-      await saveCustomTest({ id, name: name.trim(), blocks: drills, createdAt: Date.now() });
+      await saveCustomTest({ id, name, blocks: drills, createdAt: Date.now() });
       track("custom_test_built", { blocks: drills.length, balls: totalBalls });
       if (andRun) {
         navigate({ to: "/tests", search: { run: id } });
@@ -271,157 +345,131 @@ export default function CustomSessionBuilderPage() {
     }
   };
 
-  const draftClubLabel = draft.club === ANY_CLUB ? "any club" : draft.club;
-
   return (
     <div className="min-h-screen bg-background flex flex-col">
-      {/* Nav bar */}
-      <div className="flex items-center justify-between px-4 pt-[max(1rem,env(safe-area-inset-top))] pb-3 border-b border-border">
-        <button
-          type="button"
-          onClick={() => navigate({ to: backTo })}
-          className="flex items-center gap-1 text-muted-foreground -ml-1 p-1"
-        >
-          <ChevronLeft className="h-5 w-5" />
-          <span className="text-[14px] font-semibold">{isTest ? "Test" : "Practice"}</span>
-        </button>
-        <p className="text-[14px] font-bold uppercase tracking-[0.12em]">{isTest ? "New Test" : "New Session"}</p>
-        <div className="w-16" />
-      </div>
-
-      <div className="flex-1 overflow-y-auto px-4 pb-40">
-        {/* Session name */}
-        <div className="mt-6">
-          <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-muted-foreground mb-2">{isTest ? "Test Name" : "Session Name"}</p>
-          <input
-            id="session-name"
-            type="text"
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            placeholder={isTest ? "e.g. Wedge Test" : "e.g. Wedge Ladder"}
-            maxLength={80}
-            className="w-full bg-transparent border-0 border-b-2 border-primary outline-none font-display text-[32px] leading-none tracking-[-0.01em] pb-1.5 placeholder:text-muted-foreground/30"
-          />
-        </div>
-
-        {isTest && (
-          <p className="mt-4 text-[13.5px] text-muted-foreground">
-            Every block is scored. Set how many hits pass each one. Pass the test by passing every block.
-          </p>
-        )}
-
-        {/* Live total */}
-        <div className="mt-5 flex items-baseline gap-4 tabular-nums">
-          <p className="text-[13px] text-muted-foreground"><span className="font-stats text-[22px] text-primary">{blocks.length}</span> blocks</p>
-          <p className="text-[13px] text-muted-foreground"><span className="font-stats text-[22px] text-primary">{totalBalls}</span> balls</p>
-          {totalBalls > 0 && (
-            <p className="text-[13px] text-muted-foreground">about <span className="font-stats text-[22px] text-primary">{estimateMinutes(totalBalls)}</span> min</p>
-          )}
-        </div>
-
-        {/* Added blocks: compact rows, tap to edit */}
-        {blocks.length > 0 && (
-          <div className="mt-4 rounded-[16px] border border-border bg-card divide-y divide-border">
-            {blocks.map((b, i) =>
-              editingKey === b.key ? (
-                <div key={b.key} className="px-4 py-4">
-                  <div className="flex items-center gap-1">
-                    <p className="flex-1 text-[10px] font-bold uppercase tracking-[0.2em] text-muted-foreground">
-                      Editing block {i + 1}
-                    </p>
-                    <button type="button" aria-label="Move block up" disabled={i === 0} onClick={() => move(i, -1)} className="p-1.5 text-muted-foreground disabled:opacity-25">
-                      <ChevronUp className="h-4 w-4" />
-                    </button>
-                    <button type="button" aria-label="Move block down" disabled={i === blocks.length - 1} onClick={() => move(i, 1)} className="p-1.5 text-muted-foreground disabled:opacity-25">
-                      <ChevronDown className="h-4 w-4" />
-                    </button>
-                    <button type="button" aria-label="Remove block" onClick={() => remove(b.key)} className="p-1.5 text-muted-foreground active:text-destructive">
-                      <Trash2 className="h-4 w-4" />
-                    </button>
-                  </div>
-                  <BlockFields value={b} clubs={clubs} aids={aids} onAddAid={addAid} onChange={(patch) => update(b.key, patch)} forceScored={isTest} />
-                  <button
-                    type="button"
-                    onClick={() => setEditingKey(null)}
-                    className="mt-4 h-11 w-full rounded-[12px] border border-border bg-background text-[14px] font-bold active:bg-muted"
-                  >
-                    Done
-                  </button>
-                </div>
-              ) : (
-                <button
-                  key={b.key}
-                  type="button"
-                  onClick={() => setEditingKey(b.key)}
-                  className="flex w-full items-center gap-3 px-4 py-3 text-left active:bg-muted"
-                >
-                  <span className="w-5 shrink-0 font-stats text-[17px] tabular-nums text-muted-foreground">{i + 1}</span>
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-baseline gap-2">
-                      <p className="truncate text-[15px] font-bold">{b.club}</p>
-                      <p className="shrink-0 text-[13px] font-semibold text-muted-foreground tabular-nums">{b.balls} {b.balls === 1 ? "ball" : "balls"}</p>
-                    </div>
-                    <p className="truncate text-[13px] text-muted-foreground">
-                      {b.focus.trim() || "Hit to a target"}{b.aid ? ` · ${b.aid}` : ""}
-                    </p>
-                    {b.scored && (
-                      <p className="mt-0.5 inline-flex items-center gap-1 text-[12px] font-bold text-gold">
-                        <Target className="h-3 w-3" /> Scored · {scoreLine(b)}
-                      </p>
-                    )}
-                  </div>
-                  <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
-                </button>
-              ),
-            )}
-          </div>
-        )}
-
-        {/* New block panel: set it all up, then add */}
-        <div className="mt-4 rounded-[16px] border-2 border-primary/40 bg-card px-4 py-4">
-          <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-primary">
-            {blocks.length === 0 ? "First block" : `Block ${blocks.length + 1}`}
-          </p>
-          <BlockFields key={blocks.length} value={draft} clubs={clubs} aids={aids} onAddAid={addAid} onChange={(patch) => setDraft((d) => ({ ...d, ...patch }))} chips forceScored={isTest} />
+      {/* Nav bar and running total, pinned to the top */}
+      <div className="sticky top-0 z-20 bg-background/95 backdrop-blur border-b border-border">
+        <div className="flex items-center justify-between px-4 pt-[max(1rem,env(safe-area-inset-top))] pb-2">
           <button
             type="button"
-            onClick={addBlock}
-            className="mt-4 h-12 w-full rounded-[12px] bg-primary text-primary-foreground text-[14px] font-bold active:opacity-90 flex items-center justify-center gap-2"
+            onClick={() => navigate({ to: backTo })}
+            className="flex items-center gap-1 text-muted-foreground -ml-1 p-1"
           >
-            <Plus className="h-4 w-4" />
-            Add {draft.balls} ball{draft.balls !== 1 ? "s" : ""} with {draftClubLabel}
+            <ChevronLeft className="h-5 w-5" />
+            <span className="text-[14px] font-semibold">{isTest ? "Test" : "Practice"}</span>
           </button>
+          <p className="text-[14px] font-bold uppercase tracking-[0.12em]">{isTest ? "New Test" : "New Session"}</p>
+          <div className="w-16" />
         </div>
+        <div className="flex items-center justify-center pb-2.5">
+          <div ref={counterRef} className="inline-flex items-center gap-2 rounded-full bg-muted px-3.5 py-1.5 tabular-nums">
+            <span
+              key={bump}
+              className={cn("h-3.5 w-3.5 rounded-full border border-black/10 bg-white shadow-sm", bump > 0 && "rr-bump")}
+              aria-hidden
+            />
+            <span key={`n-${bump}`} className={cn("text-[14px] font-bold", bump > 0 && "rr-bump")}>
+              {shown.blocks} {shown.blocks === 1 ? "block" : "blocks"} · {ballsLabel(shown.balls)}
+            </span>
+          </div>
+        </div>
+      </div>
+
+      <div className="flex-1 px-4 pb-48">
+        <NameField value={customName} auto={autoName(blocks, isTest)} onChange={setCustomName} />
+
+        {isTest && (
+          <p className="mt-2 text-[13.5px] text-muted-foreground">Every block is scored. Pass every block to pass the test.</p>
+        )}
+
+        {blocks.length === 0 ? (
+          <div className="mt-8 rounded-[18px] border-2 border-dashed border-border px-6 py-10 text-center">
+            <p className="font-display text-[26px] leading-tight">Build your first block</p>
+            <p className="mt-2 text-[14px] text-muted-foreground">
+              Pick a club and how many balls, then add it to your {isTest ? "test" : "session"}. Add as many blocks as you like.
+            </p>
+          </div>
+        ) : (
+          <div className="mt-5 space-y-2">
+            {blocks.map((b, i) => (
+              <BlockCard
+                key={b.key}
+                index={i}
+                count={blocks.length}
+                block={b}
+                isNew={b.key === newestKey}
+                open={openKey === b.key}
+                onToggle={() => setOpenKey((k) => (k === b.key ? null : b.key))}
+                onChange={(patch) => update(b.key, patch)}
+                onRemove={() => remove(b.key)}
+                onDuplicate={(rect) => duplicate(b.key, rect)}
+                onMove={(dir) => move(i, dir)}
+                clubs={clubs}
+                aids={aids}
+                onAddAid={addAid}
+                forceScored={isTest}
+              />
+            ))}
+            <p className="pt-1 text-center text-[12px] text-muted-foreground">Tap a block to change it. Swipe left to remove.</p>
+          </div>
+        )}
       </div>
 
       {/* Footer */}
-      <div className="fixed bottom-0 left-0 right-0 bg-background border-t border-border px-4 pt-3 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
+      <div className="fixed bottom-0 left-0 right-0 z-10 bg-background border-t border-border px-4 pt-3 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
         <button
+          key={`pulse-${pulse}`}
           type="button"
-          onClick={() => setPreviewOpen(true)}
-          disabled={!canPreview}
-          className="h-14 w-full rounded-[14px] bg-primary text-primary-foreground font-bold text-[14px] uppercase tracking-[0.06em] disabled:opacity-40 active:opacity-90 transition-opacity"
+          onClick={() => setSheetOpen(true)}
+          className={cn(
+            "w-full rounded-[14px] font-bold text-[15px] flex items-center justify-center gap-2 active:opacity-90",
+            blocks.length === 0
+              ? "h-14 bg-primary text-primary-foreground"
+              : "h-12 border-2 border-primary bg-background text-primary",
+            pulse > 0 && "rr-pulse",
+          )}
         >
-          {isTest ? "Preview Test" : "Preview Session"}
+          <Plus className="h-5 w-5" /> Add block
         </button>
-        {!canPreview && (
-          <p className="mt-2 text-center text-[12px] text-muted-foreground">
-            {name.trim() ? "Add at least one block to preview." : "Name your session and add a block to preview."}
-          </p>
+        {blocks.length > 0 && (
+          <div className="mt-2 grid grid-cols-[1fr_1.7fr] gap-2">
+            <button
+              type="button"
+              onClick={() => save(false)}
+              disabled={saving}
+              className="h-14 rounded-[14px] border border-border bg-card text-[14px] font-bold uppercase tracking-[0.06em] disabled:opacity-60 active:bg-muted"
+            >
+              Save
+            </button>
+            <button
+              type="button"
+              onClick={() => save(true)}
+              disabled={saving}
+              className="h-14 rounded-[14px] bg-primary text-primary-foreground text-[14px] font-bold uppercase tracking-[0.06em] disabled:opacity-60 active:opacity-90"
+            >
+              {saving ? (
+                <span className="flex items-center justify-center gap-2">
+                  <span className="h-4 w-4 rounded-full border-2 border-white border-t-transparent animate-spin" />
+                  Saving
+                </span>
+              ) : isTest ? "Start test" : "Start session"}
+            </button>
+          </div>
         )}
       </div>
 
-      {previewOpen && (
-        <PreviewSheet
-          isTest={isTest}
-          name={name.trim()}
-          blocks={blocks}
-          totalBalls={totalBalls}
-          saving={saving}
-          onBack={() => setPreviewOpen(false)}
-          onSave={save}
-        />
-      )}
+      <AddBlockSheet
+        open={sheetOpen}
+        onOpenChange={setSheetOpen}
+        value={draft}
+        onChange={(patch) => setDraft((d) => ({ ...d, ...patch }))}
+        onAdd={addBlock}
+        clubs={clubs}
+        aids={aids}
+        onAddAid={addAid}
+        forceScored={isTest}
+        isTest={isTest}
+      />
 
       <ProModal
         open={proOpen}
@@ -435,42 +483,304 @@ export default function CustomSessionBuilderPage() {
   );
 }
 
-// ─── Stepper ──────────────────────────────────────────────────────────────────
+// ─── Name ─────────────────────────────────────────────────────────────────────
 
-function Stepper({ value, onChange, label }: { value: number; onChange: (n: number) => void; label: string }) {
+// Shows the auto name until the golfer renames it. Clearing the field (or
+// typing the auto name back) returns to the auto name.
+function NameField({ value, auto, onChange }: { value: string; auto: string; onChange: (s: string) => void }) {
+  const [editing, setEditing] = useState(false);
+  const [text, setText] = useState("");
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (editing) inputRef.current?.select();
+  }, [editing]);
+
+  const done = () => {
+    const t = text.trim();
+    onChange(t === auto ? "" : t);
+    setEditing(false);
+  };
+
+  if (editing) {
+    return (
+      <input
+        ref={inputRef}
+        type="text"
+        aria-label="Name"
+        value={text}
+        onChange={(e) => setText(e.target.value)}
+        onBlur={done}
+        onKeyDown={(e) => { if (e.key === "Enter") done(); }}
+        maxLength={80}
+        className="mt-5 w-full bg-transparent border-0 border-b-2 border-primary outline-none font-display text-[30px] leading-tight pb-1"
+      />
+    );
+  }
   return (
-    <div className="flex items-center">
-      <button
-        type="button"
-        aria-label={`Fewer ${label.toLowerCase()}`}
-        onClick={() => onChange(clampBalls(value - 1))}
-        className="h-9 w-9 rounded-l-[10px] border border-border bg-muted flex items-center justify-center active:bg-muted/60"
+    <button
+      type="button"
+      onClick={() => { setText(value || auto); setEditing(true); }}
+      className="mt-5 flex w-full items-center gap-2 text-left"
+    >
+      <span className="min-w-0 truncate font-display text-[30px] leading-tight">{value || auto}</span>
+      <Pencil className="h-4 w-4 shrink-0 text-muted-foreground" aria-label="Rename" />
+    </button>
+  );
+}
+
+// ─── Add block sheet ──────────────────────────────────────────────────────────
+
+function AddBlockSheet({
+  open,
+  onOpenChange,
+  value,
+  onChange,
+  onAdd,
+  clubs,
+  aids,
+  onAddAid,
+  forceScored,
+  isTest,
+}: {
+  open: boolean;
+  onOpenChange: (o: boolean) => void;
+  value: BlockValue;
+  onChange: (patch: Partial<BlockValue>) => void;
+  onAdd: (from: DOMRect | null) => void;
+  clubs: ClubOption[];
+  aids: string[];
+  onAddAid: (name: string) => Promise<string | null>;
+  forceScored: boolean;
+  isTest: boolean;
+}) {
+  const addRef = useRef<HTMLButtonElement>(null);
+  const balls = ballsOf(value);
+  const ready = value.club !== "";
+  return (
+    <Sheet open={open} onOpenChange={onOpenChange}>
+      <SheetContent side="bottom" className="mx-auto flex max-h-[92dvh] max-w-[430px] flex-col gap-0 rounded-t-[24px] p-0">
+        <div className="px-5 pt-5 pb-2">
+          <SheetTitle className="font-display text-[26px] font-normal leading-tight">Add a block</SheetTitle>
+          <SheetDescription className="sr-only">Pick a club and balls, then add the block to your {isTest ? "test" : "session"}.</SheetDescription>
+        </div>
+        <div className="flex-1 overflow-y-auto px-5 pb-4">
+          <BlockEditor value={value} onChange={onChange} clubs={clubs} aids={aids} onAddAid={onAddAid} forceScored={forceScored} />
+        </div>
+        <div className="border-t border-border px-5 pt-3 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
+          <button
+            ref={addRef}
+            type="button"
+            disabled={!ready}
+            onClick={() => onAdd(addRef.current?.getBoundingClientRect() ?? null)}
+            className="h-14 w-full rounded-[14px] bg-primary text-primary-foreground text-[15px] font-bold active:opacity-90 disabled:opacity-40"
+          >
+            {ready ? `Add to ${isTest ? "test" : "session"} · ${ballsLabel(balls)}` : "Pick a club"}
+          </button>
+        </div>
+      </SheetContent>
+    </Sheet>
+  );
+}
+
+// ─── Block card (slim row, expands in place) ─────────────────────────────────
+
+const SWIPE_DELETE = 96; // px
+
+function BlockCard({
+  index,
+  count,
+  block,
+  isNew,
+  open,
+  onToggle,
+  onChange,
+  onRemove,
+  onDuplicate,
+  onMove,
+  clubs,
+  aids,
+  onAddAid,
+  forceScored,
+}: {
+  index: number;
+  count: number;
+  block: BuilderBlock;
+  isNew: boolean;
+  open: boolean;
+  onToggle: () => void;
+  onChange: (patch: Partial<BlockValue>) => void;
+  onRemove: () => void;
+  onDuplicate: (from: DOMRect | null) => void;
+  onMove: (dir: -1 | 1) => void;
+  clubs: ClubOption[];
+  aids: string[];
+  onAddAid: (name: string) => Promise<string | null>;
+  forceScored: boolean;
+}) {
+  const ref = useRef<HTMLDivElement>(null);
+  const copyRef = useRef<HTMLButtonElement>(null);
+  const [dx, setDx] = useState(0);
+  const [settling, setSettling] = useState(false);
+  const touch = useRef<{ x: number; y: number; horizontal: boolean | null } | null>(null);
+  const moved = useRef(false);
+  const scored = block.scored || forceScored;
+
+  useEffect(() => {
+    if (isNew) ref.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+  }, [isNew]);
+
+  // Swipe left to remove. Vertical drags scroll the page as usual.
+  const onTouchStart = (e: React.TouchEvent) => {
+    const t = e.touches[0];
+    touch.current = { x: t.clientX, y: t.clientY, horizontal: null };
+    moved.current = false;
+    setSettling(false);
+  };
+  const onTouchMove = (e: React.TouchEvent) => {
+    const s = touch.current;
+    if (!s) return;
+    const t = e.touches[0];
+    const ddx = t.clientX - s.x, ddy = t.clientY - s.y;
+    if (s.horizontal === null && (Math.abs(ddx) > 8 || Math.abs(ddy) > 8)) {
+      s.horizontal = Math.abs(ddx) > Math.abs(ddy);
+    }
+    if (s.horizontal) {
+      moved.current = true;
+      setDx(Math.min(0, ddx));
+    }
+  };
+  const onTouchEnd = () => {
+    const s = touch.current;
+    touch.current = null;
+    if (!s?.horizontal) return;
+    setSettling(true);
+    if (dx < -SWIPE_DELETE) {
+      setDx(-(ref.current?.offsetWidth ?? 400));
+      window.setTimeout(onRemove, 180);
+    } else {
+      setDx(0);
+    }
+  };
+
+  const toggle = () => {
+    if (moved.current) { moved.current = false; return; }
+    onToggle();
+  };
+
+  return (
+    <div ref={ref} className={cn("relative overflow-hidden rounded-[14px]", isNew && "rr-drop-in")}>
+      {/* Revealed while swiping */}
+      <div className="absolute inset-0 flex items-center justify-end gap-1.5 bg-destructive pr-5 text-[14px] font-bold text-white">
+        <Trash2 className="h-4 w-4" /> Remove
+      </div>
+      <div
+        onTouchStart={onTouchStart}
+        onTouchMove={onTouchMove}
+        onTouchEnd={onTouchEnd}
+        style={{ transform: `translateX(${dx}px)`, transition: settling ? "transform 180ms ease-out" : undefined, touchAction: "pan-y" }}
+        className={cn("relative rounded-[14px] border bg-card", open ? "border-primary/50" : "border-border")}
       >
+        <div className="flex items-center gap-2 px-3 py-2.5">
+          <button type="button" onClick={toggle} aria-expanded={open} className="flex min-w-0 flex-1 items-center gap-2.5 py-1 text-left">
+            <span className="w-5 shrink-0 text-center font-stats text-[17px] text-muted-foreground">{index + 1}</span>
+            <span className="truncate text-[16px] font-bold">{block.club || ANY_CLUB}</span>
+            {scored && <Target className="h-4 w-4 shrink-0 text-gold" aria-label="Scored" />}
+          </button>
+          {block.oneShot && scored ? (
+            <span className="shrink-0 rounded-full bg-gold-bg px-2.5 py-1 text-[12px] font-bold text-gold">1 shot</span>
+          ) : (
+            <MiniStepper value={block.balls} onChange={(n) => onChange(ballsPatch(block, n))} />
+          )}
+          <button type="button" onClick={toggle} aria-label={open ? "Close block" : "Open block"} className="p-1 text-muted-foreground">
+            {open ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
+          </button>
+        </div>
+
+        {open && (
+          <div className="border-t border-border px-3.5 pb-3.5 animate-in fade-in slide-in-from-top-1 duration-200">
+            <BlockEditor value={block} onChange={onChange} clubs={clubs} aids={aids} onAddAid={onAddAid} forceScored={forceScored} compact />
+            <div className="mt-4 flex items-center gap-1">
+              <button
+                ref={copyRef}
+                type="button"
+                onClick={() => onDuplicate(copyRef.current?.getBoundingClientRect() ?? null)}
+                className="inline-flex h-10 flex-1 items-center justify-center gap-1.5 rounded-[12px] border border-border bg-background text-[14px] font-bold text-primary active:bg-muted"
+              >
+                <Copy className="h-4 w-4" /> Add again
+              </button>
+              <button type="button" aria-label="Move block up" disabled={index === 0} onClick={() => onMove(-1)} className="h-10 w-10 flex items-center justify-center text-muted-foreground disabled:opacity-25">
+                <ChevronUp className="h-5 w-5" />
+              </button>
+              <button type="button" aria-label="Move block down" disabled={index === count - 1} onClick={() => onMove(1)} className="h-10 w-10 flex items-center justify-center text-muted-foreground disabled:opacity-25">
+                <ChevronDown className="h-5 w-5" />
+              </button>
+              <button type="button" aria-label="Remove block" onClick={onRemove} className="h-10 w-10 flex items-center justify-center text-muted-foreground active:text-destructive">
+                <Trash2 className="h-4 w-4" />
+              </button>
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+// Changing the ball count moves a scored block's pass mark to 70% of the new count.
+function ballsPatch(b: BlockValue, balls: number): Partial<BlockValue> {
+  const n = clampBalls(balls);
+  return b.scored ? { balls: n, need: defaultNeed(n) } : { balls: n };
+}
+
+// ─── Steppers and chips ───────────────────────────────────────────────────────
+
+function MiniStepper({ value, onChange }: { value: number; onChange: (n: number) => void }) {
+  return (
+    <div className="flex shrink-0 items-center rounded-full border border-border bg-background">
+      <button type="button" aria-label="Fewer balls" onClick={() => onChange(value - 1)} className="h-8 w-8 flex items-center justify-center active:bg-muted rounded-l-full">
         <Minus className="h-3.5 w-3.5" />
       </button>
-      <input
-        type="number"
-        inputMode="numeric"
-        aria-label={label}
-        value={value}
-        onChange={(e) => onChange(clampBalls(parseInt(e.target.value, 10)))}
-        className="h-9 w-12 border-y border-border bg-background text-center text-[15px] font-bold outline-none tabular-nums"
-      />
-      <button
-        type="button"
-        aria-label={`More ${label.toLowerCase()}`}
-        onClick={() => onChange(clampBalls(value + 1))}
-        className="h-9 w-9 rounded-r-[10px] border border-border bg-muted flex items-center justify-center active:bg-muted/60"
-      >
+      <span className="min-w-[2.2rem] text-center text-[14px] font-bold tabular-nums">{value}</span>
+      <button type="button" aria-label="More balls" onClick={() => onChange(value + 1)} className="h-8 w-8 flex items-center justify-center active:bg-muted rounded-r-full">
         <Plus className="h-3.5 w-3.5" />
       </button>
     </div>
   );
 }
 
-// ─── Block fields (new block panel and editing a block) ───────────────────────
+function BigStepper({ value, onChange, label, max = 200 }: { value: number; onChange: (n: number) => void; label: string; max?: number }) {
+  const set = (n: number) => onChange(Math.max(1, Math.min(max, Math.round(n) || 1)));
+  return (
+    <div className="flex items-center gap-1">
+      <button
+        type="button"
+        aria-label={`Fewer ${label}`}
+        onClick={() => set(value - 1)}
+        className="h-11 w-11 rounded-full border border-border bg-background flex items-center justify-center active:bg-muted"
+      >
+        <Minus className="h-4 w-4" />
+      </button>
+      <input
+        type="number"
+        inputMode="numeric"
+        aria-label={label}
+        value={value}
+        onChange={(e) => set(parseInt(e.target.value, 10))}
+        className="h-11 w-14 bg-transparent text-center font-stats text-[30px] outline-none tabular-nums"
+      />
+      <button
+        type="button"
+        aria-label={`More ${label}`}
+        onClick={() => set(value + 1)}
+        className="h-11 w-11 rounded-full border border-border bg-background flex items-center justify-center active:bg-muted"
+      >
+        <Plus className="h-4 w-4" />
+      </button>
+    </div>
+  );
+}
 
-function Chip({ active, onClick, children, label }: { active: boolean; onClick: () => void; children: React.ReactNode; label?: string }) {
+function Chip({ active, onClick, children, label, className }: { active: boolean; onClick: () => void; children: React.ReactNode; label?: string; className?: string }) {
   return (
     <button
       type="button"
@@ -478,8 +788,9 @@ function Chip({ active, onClick, children, label }: { active: boolean; onClick: 
       aria-pressed={active}
       aria-label={label}
       className={cn(
-        "h-9 min-w-[44px] rounded-full border px-3 text-[13px] font-bold tabular-nums transition-colors",
+        "h-9 min-w-[44px] shrink-0 rounded-full border px-3 text-[13px] font-bold tabular-nums transition-colors",
         active ? "border-primary bg-primary text-primary-foreground" : "border-border bg-background text-foreground active:bg-muted",
+        className,
       )}
     >
       {children}
@@ -487,33 +798,161 @@ function Chip({ active, onClick, children, label }: { active: boolean; onClick: 
   );
 }
 
-function BlockFields({
+function Label({ children }: { children: React.ReactNode }) {
+  return <p className="mt-4 mb-2 text-[11px] font-bold uppercase tracking-[0.14em] text-muted-foreground">{children}</p>;
+}
+
+// ─── Block editor (Add block sheet and an open block card) ───────────────────
+
+function BlockEditor({
   value,
+  onChange,
   clubs,
   aids,
-  onChange,
   onAddAid,
-  chips = false,
   forceScored = false,
+  compact = false,
 }: {
   value: BlockValue;
+  onChange: (patch: Partial<BlockValue>) => void;
   clubs: ClubOption[];
   aids: string[];
-  onChange: (patch: Partial<BlockValue>) => void;
   onAddAid: (name: string) => Promise<string | null>;
-  chips?: boolean; // big club and ball chips in the new block panel
   forceScored?: boolean; // tests: scoring is always on, so the switch is hidden
+  compact?: boolean;     // inside a block card: clubs scroll in one row
 }) {
-  const [tipOpen, setTipOpen] = useState(value.tip.length > 0);
+  const scored = value.scored || forceScored;
+  const setClub = (club: string) => onChange({ club, group: clubs.find((c) => c.name === club)?.group });
+  const options = clubs.some((c) => c.name === value.club) || !value.club || value.club === ANY_CLUB
+    ? clubs
+    : [{ name: value.club, short: value.club }, ...clubs];
+
+  return (
+    <div>
+      {/* Club */}
+      <Label>Club</Label>
+      {compact ? (
+        <div className="-mx-3.5 flex gap-1.5 overflow-x-auto px-3.5 pb-1">
+          {options.map((c) => (
+            <Chip key={c.name} active={value.club === c.name} onClick={() => setClub(c.name)} label={c.name}>{c.short}</Chip>
+          ))}
+          <Chip active={value.club === ANY_CLUB} onClick={() => setClub(ANY_CLUB)} label={ANY_CLUB}>Any</Chip>
+        </div>
+      ) : (
+        <div className="grid grid-cols-4 gap-1.5">
+          {[...options, { name: ANY_CLUB, short: "Any" }].map((c) => (
+            <button
+              key={c.name}
+              type="button"
+              onClick={() => setClub(c.name)}
+              aria-pressed={value.club === c.name}
+              aria-label={c.name}
+              className={cn(
+                "h-12 truncate rounded-[12px] border px-1 text-[14px] font-bold transition-colors",
+                value.club === c.name ? "border-primary bg-primary text-primary-foreground" : "border-border bg-background active:bg-muted",
+              )}
+            >
+              {c.short}
+            </button>
+          ))}
+        </div>
+      )}
+
+      {/* Balls */}
+      {!(scored && value.oneShot) && (
+        <>
+          <Label>Balls</Label>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <BigStepper value={value.balls} onChange={(n) => onChange(ballsPatch(value, n))} label="balls" />
+            <div className="flex gap-1.5">
+              {BALL_CHIPS.map((n) => (
+                <Chip key={n} active={value.balls === n} onClick={() => onChange(ballsPatch(value, n))}>{n}</Chip>
+              ))}
+            </div>
+          </div>
+        </>
+      )}
+
+      {/* Score this block */}
+      <div className="mt-4 rounded-[14px] border border-border bg-background px-3.5 py-3">
+        {forceScored ? (
+          <p className="text-[15px] font-bold">Scoring</p>
+        ) : (
+          <label className="flex items-center justify-between gap-3">
+            <span>
+              <span className="block text-[15px] font-bold">Score this block</span>
+              <span className="block text-[12.5px] text-muted-foreground">Tap Hit or Miss on each ball.</span>
+            </span>
+            <Switch
+              checked={value.scored}
+              onCheckedChange={(on) =>
+                onChange(on ? { scored: true, need: defaultNeed(value.balls), radius: value.radius ?? DEFAULT_RADIUS } : { scored: false })
+              }
+              aria-label="Score this block"
+            />
+          </label>
+        )}
+        {scored && <ScoreFields value={value} onChange={onChange} />}
+      </div>
+
+      <MoreFields value={value} onChange={onChange} aids={aids} onAddAid={onAddAid} scored={scored} />
+    </div>
+  );
+}
+
+// ─── Scoring: pass mark, one shot, dispersion circle ─────────────────────────
+
+function ScoreFields({ value, onChange }: { value: BlockValue; onChange: (patch: Partial<BlockValue>) => void }) {
+  return (
+    <div className="animate-in fade-in duration-200">
+      <label className="mt-3 flex items-center justify-between gap-3 border-t border-border pt-3">
+        <span>
+          <span className="block text-[14px] font-bold">One shot</span>
+          <span className="block text-[12.5px] text-muted-foreground">One ball, Make or Miss. A pressure shot.</span>
+        </span>
+        <Switch checked={value.oneShot} onCheckedChange={(on) => onChange({ oneShot: on })} aria-label="One shot" />
+      </label>
+
+      {!value.oneShot && (
+        <div className="mt-3 flex items-center justify-between gap-2 border-t border-border pt-3">
+          <span className="text-[14px] font-bold">Pass</span>
+          <div className="flex items-center gap-1.5">
+            <BigStepper value={Math.min(value.need, value.balls)} onChange={(n) => onChange({ need: n })} label="hits to pass" max={value.balls} />
+            <span className="text-[15px] font-bold tabular-nums text-muted-foreground">of {value.balls}</span>
+          </div>
+        </div>
+      )}
+
+      <div className="mt-3 border-t border-border pt-3">
+        <DispersionPicker radius={value.radius} onChange={(radius) => onChange({ radius })} />
+      </div>
+    </div>
+  );
+}
+
+// ─── More: cue, tip, drills, training aid, target note ───────────────────────
+
+function MoreFields({
+  value,
+  onChange,
+  aids,
+  onAddAid,
+  scored,
+}: {
+  value: BlockValue;
+  onChange: (patch: Partial<BlockValue>) => void;
+  aids: string[];
+  onAddAid: (name: string) => Promise<string | null>;
+  scored: boolean;
+}) {
+  const hasExtras = !!(value.focus || value.tip || value.aid || value.target);
+  const [open, setOpen] = useState(hasExtras);
   const [panel, setPanel] = useState<"none" | "drills" | "aids">("none");
   const [newAid, setNewAid] = useState("");
-
-  const setClub = (club: string) => onChange({ club, group: clubs.find((c) => c.name === club)?.group });
 
   const pickDrill = (d: LibraryDrill) => {
     const tip = (value.group && d.clubTips?.[value.group]) || d.tip;
     onChange({ focus: d.name, tip });
-    setTipOpen(true);
     setPanel("none");
   };
 
@@ -524,185 +963,124 @@ function BlockFields({
     setPanel("none");
   };
 
+  const input = "w-full rounded-[10px] border border-border bg-background px-3 text-[15px] outline-none focus:border-primary placeholder:text-muted-foreground/50";
+
   return (
-    <div>
-      {/* Club */}
-      {chips ? (
-        <>
-          <p className="mt-3 text-[11px] font-bold uppercase tracking-[0.14em] text-muted-foreground">Club</p>
-          <div className="mt-1.5 flex flex-wrap gap-1.5">
-            {clubs.map((c) => (
-              <Chip key={c.name} active={value.club === c.name} onClick={() => setClub(c.name)} label={c.name}>{c.short}</Chip>
-            ))}
-            <Chip active={value.club === ANY_CLUB} onClick={() => setClub(ANY_CLUB)} label={ANY_CLUB}>Any</Chip>
-          </div>
-          <p className="mt-4 text-[11px] font-bold uppercase tracking-[0.14em] text-muted-foreground">Balls</p>
-          <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
-            {BALL_CHIPS.map((n) => (
-              <Chip key={n} active={value.balls === n} onClick={() => onChange({ balls: n })}>{n}</Chip>
-            ))}
-            <Stepper value={value.balls} onChange={(n) => onChange({ balls: n })} label="Balls" />
-          </div>
-        </>
-      ) : (
-        <div className="mt-2 flex items-center gap-3">
-          <select
-            aria-label="Club"
-            value={value.club}
-            onChange={(e) => setClub(e.target.value)}
-            className="min-w-0 flex-1 h-9 rounded-[10px] border border-border bg-background px-2.5 text-[15px] font-bold outline-none"
-          >
-            {!clubs.some((c) => c.name === value.club) && value.club !== ANY_CLUB && <option value={value.club}>{value.club}</option>}
-            {clubs.map((c) => <option key={c.name} value={c.name}>{c.name}</option>)}
-            <option value={ANY_CLUB}>{ANY_CLUB}</option>
-          </select>
-          <Stepper value={value.balls} onChange={(n) => onChange({ balls: n })} label="Balls" />
-        </div>
-      )}
+    <div className="mt-3">
+      <button
+        type="button"
+        onClick={() => setOpen((o) => !o)}
+        aria-expanded={open}
+        className="flex w-full items-center justify-between py-2 text-[14px] font-bold text-primary"
+      >
+        <span>More{!open && <span className="font-semibold text-muted-foreground">: cue, tip, drill, aid</span>}</span>
+        {open ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
+      </button>
 
-      {/* Focus */}
-      <p className="mt-4 text-[11px] font-bold uppercase tracking-[0.14em] text-muted-foreground">Focus</p>
-      <input
-        type="text"
-        aria-label="Focus"
-        value={value.focus}
-        onChange={(e) => onChange({ focus: e.target.value })}
-        placeholder="e.g. Start it at the flag"
-        maxLength={200}
-        className="mt-1.5 h-10 w-full rounded-[10px] border border-border bg-background px-3 text-[15px] font-semibold outline-none focus:border-primary placeholder:font-normal placeholder:text-muted-foreground/50"
-      />
-
-      {/* Tip */}
-      {tipOpen && (
-        <textarea
-          aria-label="Tip"
-          value={value.tip}
-          onChange={(e) => onChange({ tip: e.target.value })}
-          placeholder="Tip: how to do it, or what to feel"
-          rows={4}
-          maxLength={600}
-          className="mt-2 w-full resize-y rounded-[10px] border border-border bg-background px-3 py-2 text-[14px] leading-snug outline-none focus:border-primary placeholder:text-muted-foreground/50"
-        />
-      )}
-
-      {/* Aid on this block */}
-      {value.aid && (
-        <div className="mt-2 inline-flex items-center gap-1 rounded-full border border-primary/40 bg-background pl-3 pr-1 py-1 text-[13px] font-semibold text-primary">
-          Aid: {value.aid}
-          <button type="button" aria-label="Remove aid from this block" onClick={() => onChange({ aid: "" })} className="rounded-full p-1">
-            <X className="h-3.5 w-3.5" />
-          </button>
-        </div>
-      )}
-
-      {/* Score this block */}
-      <div className="mt-3 rounded-[12px] border border-border bg-background px-3 py-2.5">
-        {forceScored ? (
-          <p className="text-[14px] font-bold">Scoring</p>
-        ) : (
-          <label className="flex items-center justify-between gap-3">
-            <span>
-              <span className="block text-[14px] font-bold">Score this block</span>
-              <span className="block text-[12px] text-muted-foreground">Tap Hit or Miss on each ball, then pass or miss.</span>
-            </span>
-            <Switch
-              checked={value.scored}
-              onCheckedChange={(on) => onChange(on ? { scored: true, need: defaultNeed(value.balls) } : { scored: false })}
-              aria-label="Score this block"
-            />
-          </label>
-        )}
-        {(value.scored || forceScored) && (
-          <>
-            <div className={cn("flex items-center gap-2", forceScored ? "mt-2" : "mt-3")}>
-              <span className="text-[13px] font-semibold">Pass with</span>
-              <Stepper
-                value={Math.min(value.need, value.balls)}
-                onChange={(n) => onChange({ need: Math.min(n, value.balls) })}
-                label="Hits to pass"
-              />
-              <span className="text-[13px] font-semibold tabular-nums">of {value.balls}</span>
-            </div>
+      {open && (
+        <div className="space-y-2 animate-in fade-in duration-200">
+          <input
+            type="text"
+            aria-label="Cue"
+            value={value.focus}
+            onChange={(e) => onChange({ focus: e.target.value })}
+            placeholder="Cue, e.g. Start it at the flag"
+            maxLength={200}
+            className={cn(input, "h-11 font-semibold placeholder:font-normal")}
+          />
+          <textarea
+            aria-label="Tip"
+            value={value.tip}
+            onChange={(e) => onChange({ tip: e.target.value })}
+            placeholder="Tip: how to do it, or what to feel"
+            rows={3}
+            maxLength={600}
+            className={cn(input, "resize-y py-2 text-[14px] leading-snug")}
+          />
+          {scored && (
             <input
               type="text"
-              aria-label="Target"
+              aria-label="Target note"
               value={value.target}
               onChange={(e) => onChange({ target: e.target.value })}
-              placeholder="Target (optional), e.g. inside 15 feet"
+              placeholder="Target note, e.g. back left flag"
               maxLength={60}
-              className="mt-2.5 h-10 w-full rounded-[10px] border border-border bg-card px-3 text-[14px] outline-none focus:border-primary placeholder:text-muted-foreground/50"
+              className={cn(input, "h-11 text-[14px]")}
             />
-          </>
-        )}
-      </div>
-
-      {/* Extras */}
-      <div className="mt-2 flex flex-wrap items-center gap-x-4">
-        {!tipOpen && (
-          <button type="button" onClick={() => setTipOpen(true)} className="text-[13px] font-semibold text-primary py-1.5">
-            + Add a tip
-          </button>
-        )}
-        <button
-          type="button"
-          onClick={() => setPanel((p) => (p === "drills" ? "none" : "drills"))}
-          aria-expanded={panel === "drills"}
-          className="text-[13px] font-semibold text-primary py-1.5 inline-flex items-center gap-1"
-        >
-          {panel === "drills" ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
-          Browse drills
-        </button>
-        <button
-          type="button"
-          onClick={() => setPanel((p) => (p === "aids" ? "none" : "aids"))}
-          aria-expanded={panel === "aids"}
-          className="text-[13px] font-semibold text-primary py-1.5 inline-flex items-center gap-1"
-        >
-          {panel === "aids" ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
-          Training aid
-        </button>
-      </div>
-
-      {panel === "drills" && <DrillBrowser onPick={pickDrill} onClose={() => setPanel("none")} />}
-
-      {panel === "aids" && (
-        <div className="mt-2 rounded-[12px] border border-border bg-background p-3">
-          {aids.length > 0 ? (
-            <div className="flex flex-wrap gap-1.5">
-              {aids.map((a) => (
-                <Chip key={a} active={value.aid === a} onClick={() => { onChange({ aid: value.aid === a ? "" : a }); setPanel("none"); }}>{a}</Chip>
-              ))}
-            </div>
-          ) : (
-            <p className="text-[13px] text-muted-foreground">No aids yet. Add one you own and it's saved to My aids in your bag.</p>
           )}
-          <div className="mt-2.5 flex gap-2">
-            <input
-              type="text"
-              aria-label="New training aid"
-              value={newAid}
-              onChange={(e) => setNewAid(e.target.value)}
-              onKeyDown={(e) => { if (e.key === "Enter") saveNewAid(); }}
-              placeholder="New aid, e.g. Alignment sticks"
-              maxLength={MAX_AID_LENGTH}
-              className="h-9 min-w-0 flex-1 rounded-[10px] border border-border bg-card px-3 text-[14px] outline-none focus:border-primary"
-            />
+
+          {value.aid && (
+            <div className="inline-flex items-center gap-1 rounded-full border border-primary/40 bg-background pl-3 pr-1 py-1 text-[13px] font-semibold text-primary">
+              Aid: {value.aid}
+              <button type="button" aria-label="Remove aid from this block" onClick={() => onChange({ aid: "" })} className="rounded-full p-1">
+                <X className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          )}
+
+          <div className="flex flex-wrap items-center gap-x-4">
             <button
               type="button"
-              onClick={saveNewAid}
-              disabled={!newAid.trim()}
-              className="h-9 shrink-0 rounded-[10px] bg-primary px-3 text-[13px] font-bold text-primary-foreground disabled:opacity-40"
+              onClick={() => setPanel((p) => (p === "drills" ? "none" : "drills"))}
+              aria-expanded={panel === "drills"}
+              className="text-[13px] font-semibold text-primary py-1.5 inline-flex items-center gap-1"
             >
-              Add
+              {panel === "drills" ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
+              Browse drills
+            </button>
+            <button
+              type="button"
+              onClick={() => setPanel((p) => (p === "aids" ? "none" : "aids"))}
+              aria-expanded={panel === "aids"}
+              className="text-[13px] font-semibold text-primary py-1.5 inline-flex items-center gap-1"
+            >
+              {panel === "aids" ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
+              Training aid
             </button>
           </div>
+
+          {panel === "drills" && <DrillBrowser onPick={pickDrill} onClose={() => setPanel("none")} />}
+
+          {panel === "aids" && (
+            <div className="rounded-[12px] border border-border bg-background p-3">
+              {aids.length > 0 ? (
+                <div className="flex flex-wrap gap-1.5">
+                  {aids.map((a) => (
+                    <Chip key={a} active={value.aid === a} onClick={() => { onChange({ aid: value.aid === a ? "" : a }); setPanel("none"); }}>{a}</Chip>
+                  ))}
+                </div>
+              ) : (
+                <p className="text-[13px] text-muted-foreground">No aids yet. Add one you own and it's saved to My aids in your bag.</p>
+              )}
+              <div className="mt-2.5 flex gap-2">
+                <input
+                  type="text"
+                  aria-label="New training aid"
+                  value={newAid}
+                  onChange={(e) => setNewAid(e.target.value)}
+                  onKeyDown={(e) => { if (e.key === "Enter") saveNewAid(); }}
+                  placeholder="New aid, e.g. Alignment sticks"
+                  maxLength={MAX_AID_LENGTH}
+                  className="h-9 min-w-0 flex-1 rounded-[10px] border border-border bg-card px-3 text-[14px] outline-none focus:border-primary"
+                />
+                <button
+                  type="button"
+                  onClick={saveNewAid}
+                  disabled={!newAid.trim()}
+                  className="h-9 shrink-0 rounded-[10px] bg-primary px-3 text-[13px] font-bold text-primary-foreground disabled:opacity-40"
+                >
+                  Add
+                </button>
+              </div>
+            </div>
+          )}
         </div>
       )}
     </div>
   );
 }
 
-// ─── Drill browser (inside a block) ───────────────────────────────────────────
+// ─── Drill browser (inside More) ──────────────────────────────────────────────
 
 function DrillBrowser({ onPick, onClose }: { onPick: (d: LibraryDrill) => void; onClose: () => void }) {
   const [query, setQuery] = useState("");
@@ -717,7 +1095,7 @@ function DrillBrowser({ onPick, onClose }: { onPick: (d: LibraryDrill) => void; 
   }, [query, category]);
 
   return (
-    <div className="mt-2 rounded-[12px] border border-border bg-background p-3">
+    <div className="rounded-[12px] border border-border bg-background p-3">
       <div className="flex items-center gap-2 rounded-[10px] border border-border px-2.5">
         <Search className="h-4 w-4 text-muted-foreground shrink-0" />
         <input
@@ -764,100 +1142,6 @@ function DrillBrowser({ onPick, onClose }: { onPick: (d: LibraryDrill) => void; 
             <p className="mt-1 text-[10.5px] font-bold uppercase tracking-[0.1em] text-primary">{d.category}</p>
           </button>
         ))}
-      </div>
-    </div>
-  );
-}
-
-// ─── Preview ──────────────────────────────────────────────────────────────────
-
-function PreviewSheet({
-  isTest,
-  name,
-  blocks,
-  totalBalls,
-  saving,
-  onBack,
-  onSave,
-}: {
-  isTest: boolean;
-  name: string;
-  blocks: BuilderBlock[];
-  totalBalls: number;
-  saving: boolean;
-  onBack: () => void;
-  onSave: (andRun: boolean) => void;
-}) {
-  return (
-    <div className="fixed inset-0 z-50 bg-background flex flex-col">
-      <div className="flex items-center justify-between px-4 pt-[max(1rem,env(safe-area-inset-top))] pb-3 border-b border-border">
-        <button type="button" onClick={onBack} className="flex items-center gap-1 text-muted-foreground -ml-1 p-1">
-          <ChevronLeft className="h-5 w-5" />
-          <span className="text-[14px] font-semibold">Edit</span>
-        </button>
-        <p className="text-[14px] font-bold uppercase tracking-[0.12em]">Preview</p>
-        <div className="w-16" />
-      </div>
-
-      <div className="flex-1 overflow-y-auto px-4 pb-36">
-        <h1 className="mt-6 font-display text-[34px] leading-[1.05]">{name}</h1>
-        <p className="mt-1 text-[14px] text-muted-foreground tabular-nums">
-          {blocks.length} block{blocks.length !== 1 ? "s" : ""} · {totalBalls} balls · about {estimateMinutes(totalBalls)} min
-        </p>
-
-        <ol className="mt-5 rounded-2xl border border-border bg-card divide-y divide-border">
-          {blocks.map((b, i) => (
-            <li key={b.key} className="flex gap-3 px-4 py-3.5">
-              <span className="w-5 shrink-0 pt-0.5 font-stats text-[16px] tabular-nums text-muted-foreground">{i + 1}</span>
-              <div className="min-w-0 flex-1">
-                <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-muted-foreground">{sectionFor(b.group)}</p>
-                <div className="mt-0.5 flex items-baseline justify-between gap-3">
-                  <p className="text-[15px] font-bold truncate">{b.club}</p>
-                  <p className="shrink-0 text-[13px] font-semibold text-muted-foreground tabular-nums">
-                    {b.balls} {b.balls === 1 ? "ball" : "balls"}
-                  </p>
-                </div>
-                <p className="mt-0.5 text-[14px]">{b.focus.trim() || "Hit to a target"}</p>
-                {b.aid && <p className="mt-0.5 text-[12.5px] font-semibold text-primary">Aid: {b.aid}</p>}
-                {(b.scored || isTest) && (
-                  <p className="mt-0.5 inline-flex items-center gap-1 text-[12.5px] font-bold text-gold">
-                    <Target className="h-3.5 w-3.5" /> {isTest ? scoreLine(b) : `Scored · ${scoreLine(b)}`}
-                  </p>
-                )}
-                {b.tip.trim() && <p className="mt-1 text-[13px] text-muted-foreground leading-snug">{b.tip.trim()}</p>}
-              </div>
-            </li>
-          ))}
-        </ol>
-        <p className="mt-3 text-[12.5px] text-muted-foreground">
-          {isTest
-            ? "Tap Hit or Miss on every ball. Pass every block to pass the test."
-            : "This is the order the runner will walk you through, one block at a time."}
-        </p>
-      </div>
-
-      <div className="fixed bottom-0 left-0 right-0 bg-background border-t border-border px-4 pt-3 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
-        <button
-          type="button"
-          onClick={() => onSave(true)}
-          disabled={saving}
-          className="h-14 w-full rounded-[14px] bg-primary text-primary-foreground font-bold text-[14px] uppercase tracking-[0.06em] disabled:opacity-60 active:opacity-90"
-        >
-          {saving ? (
-            <span className="flex items-center justify-center gap-2">
-              <span className="h-4 w-4 rounded-full border-2 border-white border-t-transparent animate-spin" />
-              Saving
-            </span>
-          ) : "Save & Run"}
-        </button>
-        <button
-          type="button"
-          onClick={() => onSave(false)}
-          disabled={saving}
-          className="mt-2 h-12 w-full rounded-[14px] border border-border bg-card text-[14px] font-bold uppercase tracking-[0.06em] text-foreground disabled:opacity-60 active:bg-muted"
-        >
-          Save
-        </button>
       </div>
     </div>
   );

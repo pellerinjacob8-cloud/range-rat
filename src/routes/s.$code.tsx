@@ -114,7 +114,7 @@ function SharedSessionPage() {
                     {b.aid && <p className="mt-0.5 text-[12.5px] font-semibold text-primary">Aid: {b.aid}</p>}
                     {b.score && (
                       <p className="mt-0.5 text-[12.5px] font-bold text-gold">
-                        Scored: pass {b.score.need} of {b.balls}{b.score.target ? `, ${b.score.target}` : ""}
+                        {b.balls === 1 ? "Scored: one shot" : `Scored: pass ${b.score.need} of ${b.balls}`}{b.score.radius ? `, inside ${b.score.radius} yds` : ""}{b.score.target ? `, ${b.score.target}` : ""}
                       </p>
                     )}
                   </div>
