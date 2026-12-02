@@ -10,8 +10,14 @@ import { fetchPlayableBag, type Club } from "@/lib/db";
 import { cn } from "@/lib/utils";
 import { Switch } from "@/components/ui/switch";
 import { addTrainingAid, cleanAidName, fetchTrainingAids, loadCachedAids, MAX_AID_LENGTH } from "@/lib/trainingAids";
+import { FREE_TEST_LIMIT, atFreeTestLimit, newTestId, saveCustomTest, syncCustomTests } from "@/lib/customTests";
+import { track } from "@/lib/trackEvent";
 
 export const Route = createFileRoute("/custom-session")({
+  // ?mode=test builds a test for the Test tab: every block is scored.
+  validateSearch: (search: Record<string, unknown>) => ({
+    mode: search.mode === "test" ? ("test" as const) : undefined,
+  }),
   component: CustomSessionBuilderPage,
 });
 
@@ -150,6 +156,8 @@ function toDrills(blocks: BuilderBlock[]): SessionDrill[] {
 
 export default function CustomSessionBuilderPage() {
   const navigate = useNavigate();
+  const isTest = Route.useSearch().mode === "test";
+  const backTo = isTest ? "/tests" : "/practice";
   const [name, setName] = useState("");
   const [blocks, setBlocks] = useState<BuilderBlock[]>([]);
   const [bag, setBag] = useState<Club[]>([]);
@@ -157,7 +165,7 @@ export default function CustomSessionBuilderPage() {
   const [aids, setAids] = useState<string[]>(loadCachedAids);
   // The block being set up in the panel. Club and balls stay for the next
   // block; focus, tip, aid and scoring clear after each Add.
-  const [draft, setDraft] = useState<BlockValue>({ club: ANY_CLUB, balls: 5, focus: "", tip: "", aid: "", scored: false, need: defaultNeed(5), target: "" });
+  const [draft, setDraft] = useState<BlockValue>({ club: ANY_CLUB, balls: 5, focus: "", tip: "", aid: "", scored: isTest, need: defaultNeed(5), target: "" });
   const [editingKey, setEditingKey] = useState<string | null>(null);
   const [previewOpen, setPreviewOpen] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -188,7 +196,7 @@ export default function CustomSessionBuilderPage() {
 
   const addBlock = () => {
     setBlocks((prev) => [...prev, { ...draft, key: newKey() }]);
-    setDraft((d) => ({ ...d, focus: "", tip: "", aid: "", scored: false, target: "" }));
+    setDraft((d) => ({ ...d, focus: "", tip: "", aid: "", scored: isTest, target: "", need: defaultNeed(d.balls) }));
     setEditingKey(null);
   };
 
@@ -213,6 +221,10 @@ export default function CustomSessionBuilderPage() {
   const save = async (andRun: boolean) => {
     if (!canPreview || saving) return;
     setSaving(true);
+    if (isTest) {
+      await saveTest(andRun);
+      return;
+    }
     try {
       // Free accounts keep FREE_CUSTOM_LIMIT custom sessions. Checked at save
       // so the blocks stay on screen if they hit the limit.
@@ -234,6 +246,31 @@ export default function CustomSessionBuilderPage() {
     }
   };
 
+  // Tests go to the Test tab (custom_tests), never My Sessions. Every block
+  // is scored. Free accounts build FREE_TEST_LIMIT; Pro is unlimited.
+  const saveTest = async (andRun: boolean) => {
+    try {
+      if (!isPro && atFreeTestLimit(await syncCustomTests())) {
+        setSaving(false);
+        setProOpen(true);
+        return;
+      }
+      const id = newTestId();
+      const drills = toDrills(blocks.map((b) => ({ ...b, scored: true })));
+      await saveCustomTest({ id, name: name.trim(), blocks: drills, createdAt: Date.now() });
+      track("custom_test_built", { blocks: drills.length, balls: totalBalls });
+      if (andRun) {
+        navigate({ to: "/tests", search: { run: id } });
+      } else {
+        toast.success("Test saved to Your tests.");
+        navigate({ to: "/tests" });
+      }
+    } catch {
+      toast.error("Couldn't save the test. Your blocks are still here, so try again.");
+      setSaving(false);
+    }
+  };
+
   const draftClubLabel = draft.club === ANY_CLUB ? "any club" : draft.club;
 
   return (
@@ -242,30 +279,36 @@ export default function CustomSessionBuilderPage() {
       <div className="flex items-center justify-between px-4 pt-[max(1rem,env(safe-area-inset-top))] pb-3 border-b border-border">
         <button
           type="button"
-          onClick={() => navigate({ to: "/practice" })}
+          onClick={() => navigate({ to: backTo })}
           className="flex items-center gap-1 text-muted-foreground -ml-1 p-1"
         >
           <ChevronLeft className="h-5 w-5" />
-          <span className="text-[14px] font-semibold">Practice</span>
+          <span className="text-[14px] font-semibold">{isTest ? "Test" : "Practice"}</span>
         </button>
-        <p className="text-[14px] font-bold uppercase tracking-[0.12em]">New Session</p>
+        <p className="text-[14px] font-bold uppercase tracking-[0.12em]">{isTest ? "New Test" : "New Session"}</p>
         <div className="w-16" />
       </div>
 
       <div className="flex-1 overflow-y-auto px-4 pb-40">
         {/* Session name */}
         <div className="mt-6">
-          <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-muted-foreground mb-2">Session Name</p>
+          <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-muted-foreground mb-2">{isTest ? "Test Name" : "Session Name"}</p>
           <input
             id="session-name"
             type="text"
             value={name}
             onChange={(e) => setName(e.target.value)}
-            placeholder="e.g. Wedge Ladder"
+            placeholder={isTest ? "e.g. Wedge Test" : "e.g. Wedge Ladder"}
             maxLength={80}
             className="w-full bg-transparent border-0 border-b-2 border-primary outline-none font-display text-[32px] leading-none tracking-[-0.01em] pb-1.5 placeholder:text-muted-foreground/30"
           />
         </div>
+
+        {isTest && (
+          <p className="mt-4 text-[13.5px] text-muted-foreground">
+            Every block is scored. Set how many hits pass each one. Pass the test by passing every block.
+          </p>
+        )}
 
         {/* Live total */}
         <div className="mt-5 flex items-baseline gap-4 tabular-nums">
@@ -296,7 +339,7 @@ export default function CustomSessionBuilderPage() {
                       <Trash2 className="h-4 w-4" />
                     </button>
                   </div>
-                  <BlockFields value={b} clubs={clubs} aids={aids} onAddAid={addAid} onChange={(patch) => update(b.key, patch)} />
+                  <BlockFields value={b} clubs={clubs} aids={aids} onAddAid={addAid} onChange={(patch) => update(b.key, patch)} forceScored={isTest} />
                   <button
                     type="button"
                     onClick={() => setEditingKey(null)}
@@ -339,7 +382,7 @@ export default function CustomSessionBuilderPage() {
           <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-primary">
             {blocks.length === 0 ? "First block" : `Block ${blocks.length + 1}`}
           </p>
-          <BlockFields key={blocks.length} value={draft} clubs={clubs} aids={aids} onAddAid={addAid} onChange={(patch) => setDraft((d) => ({ ...d, ...patch }))} chips />
+          <BlockFields key={blocks.length} value={draft} clubs={clubs} aids={aids} onAddAid={addAid} onChange={(patch) => setDraft((d) => ({ ...d, ...patch }))} chips forceScored={isTest} />
           <button
             type="button"
             onClick={addBlock}
@@ -359,7 +402,7 @@ export default function CustomSessionBuilderPage() {
           disabled={!canPreview}
           className="h-14 w-full rounded-[14px] bg-primary text-primary-foreground font-bold text-[14px] uppercase tracking-[0.06em] disabled:opacity-40 active:opacity-90 transition-opacity"
         >
-          Preview Session
+          {isTest ? "Preview Test" : "Preview Session"}
         </button>
         {!canPreview && (
           <p className="mt-2 text-center text-[12px] text-muted-foreground">
@@ -370,6 +413,7 @@ export default function CustomSessionBuilderPage() {
 
       {previewOpen && (
         <PreviewSheet
+          isTest={isTest}
           name={name.trim()}
           blocks={blocks}
           totalBalls={totalBalls}
@@ -382,8 +426,10 @@ export default function CustomSessionBuilderPage() {
       <ProModal
         open={proOpen}
         onClose={() => setProOpen(false)}
-        reason={`Free accounts can keep ${FREE_CUSTOM_LIMIT} custom session. Go Pro to save as many as you want, or remove your saved one in My Sessions.`}
-        feature="Custom sessions"
+        reason={isTest
+          ? `Free accounts can build ${FREE_TEST_LIMIT} test. Go Pro to build as many as you want, or remove your test on the Test tab.`
+          : `Free accounts can keep ${FREE_CUSTOM_LIMIT} custom session. Go Pro to save as many as you want, or remove your saved one in My Sessions.`}
+        feature={isTest ? "Custom tests" : "Custom sessions"}
       />
     </div>
   );
@@ -448,6 +494,7 @@ function BlockFields({
   onChange,
   onAddAid,
   chips = false,
+  forceScored = false,
 }: {
   value: BlockValue;
   clubs: ClubOption[];
@@ -455,6 +502,7 @@ function BlockFields({
   onChange: (patch: Partial<BlockValue>) => void;
   onAddAid: (name: string) => Promise<string | null>;
   chips?: boolean; // big club and ball chips in the new block panel
+  forceScored?: boolean; // tests: scoring is always on, so the switch is hidden
 }) {
   const [tipOpen, setTipOpen] = useState(value.tip.length > 0);
   const [panel, setPanel] = useState<"none" | "drills" | "aids">("none");
@@ -549,20 +597,24 @@ function BlockFields({
 
       {/* Score this block */}
       <div className="mt-3 rounded-[12px] border border-border bg-background px-3 py-2.5">
-        <label className="flex items-center justify-between gap-3">
-          <span>
-            <span className="block text-[14px] font-bold">Score this block</span>
-            <span className="block text-[12px] text-muted-foreground">Tap Hit or Miss on each ball, then pass or miss.</span>
-          </span>
-          <Switch
-            checked={value.scored}
-            onCheckedChange={(on) => onChange(on ? { scored: true, need: defaultNeed(value.balls) } : { scored: false })}
-            aria-label="Score this block"
-          />
-        </label>
-        {value.scored && (
+        {forceScored ? (
+          <p className="text-[14px] font-bold">Scoring</p>
+        ) : (
+          <label className="flex items-center justify-between gap-3">
+            <span>
+              <span className="block text-[14px] font-bold">Score this block</span>
+              <span className="block text-[12px] text-muted-foreground">Tap Hit or Miss on each ball, then pass or miss.</span>
+            </span>
+            <Switch
+              checked={value.scored}
+              onCheckedChange={(on) => onChange(on ? { scored: true, need: defaultNeed(value.balls) } : { scored: false })}
+              aria-label="Score this block"
+            />
+          </label>
+        )}
+        {(value.scored || forceScored) && (
           <>
-            <div className="mt-3 flex items-center gap-2">
+            <div className={cn("flex items-center gap-2", forceScored ? "mt-2" : "mt-3")}>
               <span className="text-[13px] font-semibold">Pass with</span>
               <Stepper
                 value={Math.min(value.need, value.balls)}
@@ -720,6 +772,7 @@ function DrillBrowser({ onPick, onClose }: { onPick: (d: LibraryDrill) => void; 
 // ─── Preview ──────────────────────────────────────────────────────────────────
 
 function PreviewSheet({
+  isTest,
   name,
   blocks,
   totalBalls,
@@ -727,6 +780,7 @@ function PreviewSheet({
   onBack,
   onSave,
 }: {
+  isTest: boolean;
   name: string;
   blocks: BuilderBlock[];
   totalBalls: number;
@@ -765,9 +819,9 @@ function PreviewSheet({
                 </div>
                 <p className="mt-0.5 text-[14px]">{b.focus.trim() || "Hit to a target"}</p>
                 {b.aid && <p className="mt-0.5 text-[12.5px] font-semibold text-primary">Aid: {b.aid}</p>}
-                {b.scored && (
+                {(b.scored || isTest) && (
                   <p className="mt-0.5 inline-flex items-center gap-1 text-[12.5px] font-bold text-gold">
-                    <Target className="h-3.5 w-3.5" /> Scored · {scoreLine(b)}
+                    <Target className="h-3.5 w-3.5" /> {isTest ? scoreLine(b) : `Scored · ${scoreLine(b)}`}
                   </p>
                 )}
                 {b.tip.trim() && <p className="mt-1 text-[13px] text-muted-foreground leading-snug">{b.tip.trim()}</p>}
@@ -775,7 +829,11 @@ function PreviewSheet({
             </li>
           ))}
         </ol>
-        <p className="mt-3 text-[12.5px] text-muted-foreground">This is the order the runner will walk you through, one block at a time.</p>
+        <p className="mt-3 text-[12.5px] text-muted-foreground">
+          {isTest
+            ? "Tap Hit or Miss on every ball. Pass every block to pass the test."
+            : "This is the order the runner will walk you through, one block at a time."}
+        </p>
       </div>
 
       <div className="fixed bottom-0 left-0 right-0 bg-background border-t border-border px-4 pt-3 pb-[max(1.5rem,env(safe-area-inset-bottom))]">

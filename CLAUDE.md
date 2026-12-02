@@ -68,6 +68,13 @@ Pro is checked with `isPro` from `src/context/AuthContext.tsx` (reads `profiles.
 - Done screen: "Passed X of Y scored blocks" with each block. Saved to `sessions.block_scores` (jsonb, `supabase-migration-block-scores.sql`; saves fall back without it). My Sessions and Saved cards show Last and Best for that session; the calendar day detail adds the pass line. Not on the Test tab.
 - Shared links carry the score settings, so a receiver takes the same test. Access follows the builder (free keeps 1 custom session, Pro unlimited).
 
+## Build a test (2026-12-02)
+
+- Test tab "Your tests" section: "Build a test" opens `/custom-session?mode=test` (every block scored, no switch). Saves to `custom_tests` (`supabase-migration-custom-tests.sql`, with grants; in `api/delete-account.ts`), never My Sessions. Logic and local copies in `src/lib/customTests.ts`.
+- Free builds `FREE_TEST_LIMIT` (1) test; tests received from a link (`shared-<code>` ids) don't count. Pro unlimited. Taking tests, results, last and best are free; the trend and history under Your progress are Pro (`CustomTestProgress` in `tests.tsx`).
+- Runs in `BlockSessionView` with Hit and Miss on every block (active run in localStorage `range-rat:active-custom-test`). Pass = every block passed; unplayed blocks count as 0 hits. Results save to `test_attempts` as `test_id = custom:<id>` (club = test name, shots = per block results); `fetchTestAttempts` skips those rows. They count for the streak and calendar.
+- Share: card share sends `/s/<code>?test=1`; results "Challenge a friend" adds `&s=hits-total` (unverified, like the Combine). `/s/<code>` shows "Jacob scored 24 of 30. Can you beat it?" and Take the test goes to `/tests?shared=<code>&s=...` (through signup for logged-out visitors). The receiver's results show "You beat Jacob by 3" with Send it back. Events: `test_started` / `test_completed` / `test_shared` with `test: "custom"`, `custom_test_built`, `shared_test_started`.
+
 ## Session library v1 (2026-12-02, admin only)
 
 - Admin accounts live in `public.admins` (Jacob's account only; no insert policy, app users only get select). `is_admin()` (security definer) is what RLS and the app check. Migration: `supabase-migration-library.sql` (with grants).

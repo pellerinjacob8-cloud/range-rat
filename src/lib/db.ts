@@ -8,6 +8,7 @@ import type { PracticeArea } from "./areas";
 import type { CombineAttempt } from "./combine";
 import type { TestAttempt } from "./tests";
 import { parseSavedScores, type SavedBlockScores } from "./blockScores";
+import type { CustomTest, CustomTestAttempt } from "./customTests";
 
 async function getLocalUser() {
   const { data: { session } } = await supabase.auth.getSession();
@@ -616,6 +617,8 @@ export async function fetchTestAttempts(): Promise<TestAttempt[]> {
     .from("test_attempts")
     .select("*")
     .eq("user_id", user.id)
+    // Tests golfers build themselves are stored here too, as custom:<id>
+    .not("test_id", "like", "custom:%")
     .order("completed_at", { ascending: true });
   if (error) throw new Error(error.message);
 
@@ -656,6 +659,98 @@ export async function insertTestAttempts(attempts: TestAttempt[]): Promise<void>
       hits: a.hits,
       total: a.total,
     }))
+  );
+  if (error) throw new Error(error.message);
+}
+
+// ─── Custom tests (Build a test) ──────────────────────────────────────────────
+
+// Test definitions live in custom_tests (supabase-migration-custom-tests.sql).
+export async function fetchCustomTests(): Promise<CustomTest[]> {
+  const user = await getLocalUser();
+  if (!user) return [];
+  const { data, error } = await supabase
+    .from("custom_tests")
+    .select("*")
+    .eq("user_id", user.id)
+    .order("created_at", { ascending: true });
+  if (error) throw new Error(error.message);
+  return (data ?? []).map((r) => ({
+    id: r.id,
+    name: r.name,
+    blocks: Array.isArray(r.blocks) ? (r.blocks as SessionDrill[]) : [],
+    createdAt: r.created_at,
+    ...(r.shared_by ? { sharedBy: r.shared_by } : {}),
+  }));
+}
+
+export async function upsertCustomTest(t: CustomTest): Promise<void> {
+  const user = await getLocalUser();
+  if (!user) throw new Error("Not signed in");
+  const { error } = await supabase.from("custom_tests").upsert({
+    id: t.id,
+    user_id: user.id,
+    name: t.name,
+    blocks: t.blocks,
+    created_at: t.createdAt,
+    shared_by: t.sharedBy ?? null,
+  });
+  if (error) throw new Error(error.message);
+}
+
+export async function deleteCustomTest(id: string): Promise<void> {
+  const user = await getLocalUser();
+  if (!user) return;
+  const { error } = await supabase.from("custom_tests").delete().eq("user_id", user.id).eq("id", id);
+  if (error) throw new Error(error.message);
+}
+
+// Results share the test_attempts table: test_id is custom:<test id>, club
+// holds the test name, shots holds each block's result.
+export async function fetchCustomTestAttempts(): Promise<CustomTestAttempt[]> {
+  const user = await getLocalUser();
+  if (!user) return [];
+  const { data, error } = await supabase
+    .from("test_attempts")
+    .select("*")
+    .eq("user_id", user.id)
+    .like("test_id", "custom:%")
+    .order("completed_at", { ascending: true });
+  if (error) throw new Error(error.message);
+  return (data ?? []).flatMap((r) => {
+    const blocks = parseSavedScores({ blocks: r.shots })?.blocks;
+    if (!blocks) return [];
+    return [{
+      id: r.id,
+      testId: String(r.test_id).slice("custom:".length),
+      name: r.club,
+      completedAt: r.completed_at,
+      blocks,
+      hits: r.hits,
+      total: r.total,
+    }];
+  });
+}
+
+export async function insertCustomTestAttempts(attempts: CustomTestAttempt[]): Promise<void> {
+  const user = await getLocalUser();
+  if (!user || attempts.length === 0) return;
+  const { error } = await supabase.from("test_attempts").upsert(
+    attempts.map((a) => ({
+      id: a.id,
+      user_id: user.id,
+      completed_at: a.completedAt,
+      test_id: `custom:${a.testId}`,
+      club: a.name.slice(0, 80),
+      club_type: "custom",
+      target_yards: null,
+      step_yards: null,
+      window_yards: 0,
+      monitor: false,
+      shots: a.blocks,
+      hits: a.hits,
+      total: a.total,
+    })),
   );
   if (error) throw new Error(error.message);
 }

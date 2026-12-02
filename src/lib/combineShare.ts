@@ -107,6 +107,16 @@ export function rememberSessionShareVisit(code: string, referral = true): void {
   } catch {}
 }
 
+// A shared test (Build a test link) lands on the Test tab after signup, with
+// the sender's score when the link had one.
+export function rememberTestShareVisit(code: string, score: string | undefined, referral = true): void {
+  try {
+    if (referral) localStorage.setItem(REF_KEY, `test_share:${code}`);
+    const s = score && /^\d{1,3}-\d{1,3}$/.test(score) ? `&s=${score}` : "";
+    localStorage.setItem(LANDING_KEY, `/tests?shared=${code}${s}`);
+  } catch {}
+}
+
 // A shared session's referral also carries its link code (random, never
 // typed text), so signups can be traced to the link that brought them.
 export function takeReferralSource(): { source: string; code?: string } | null {
@@ -136,6 +146,7 @@ export function takeLandingPath(): string {
     if (path === "/combine") return path;
     if (path && EMAIL_LANDINGS.includes(path)) return path;
     if (path && /^\/practice\?shared=[a-z0-9]{8}$/.test(path)) return path;
+    if (path && /^\/tests\?shared=[a-z0-9]{8}(&s=\d{1,3}-\d{1,3})?$/.test(path)) return path;
     return "/";
   } catch { return "/"; }
 }

@@ -10,6 +10,7 @@ import { streakLine } from "@/components/StreakSheet";
 import { buildEvents, fetchTestsAndCombine, weeklyStreak } from "@/lib/activity";
 import type { TestAttempt } from "@/lib/tests";
 import type { CombineAttempt } from "@/lib/combine";
+import type { CustomTestAttempt } from "@/lib/customTests";
 import { AppShell } from "@/components/AppShell";
 import { cn } from "@/lib/utils";
 import { useTheme } from "@/context/ThemeContext";
@@ -148,7 +149,7 @@ function ProfilePage() {
   });
   const [homeScreenDone, setHomeScreenDone] = useState(() => isHomeScreenDone());
   const [installOpen, setInstallOpen] = useState(false);
-  const [testsAndCombine, setTestsAndCombine] = useState<{ tests: TestAttempt[]; combine: CombineAttempt[] }>({ tests: [], combine: [] });
+  const [testsAndCombine, setTestsAndCombine] = useState<{ tests: TestAttempt[]; combine: CombineAttempt[]; customTests?: CustomTestAttempt[] }>({ tests: [], combine: [] });
   const [calendarProOpen, setCalendarProOpen] = useState(false);
   // Golf calendar starts as a slim this-week row; the full month opens on tap
   const [calendarOpen, setCalendarOpen] = useState(false);
