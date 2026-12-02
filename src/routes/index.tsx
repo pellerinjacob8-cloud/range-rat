@@ -245,8 +245,10 @@ function Home() {
             type="button"
             onClick={() => setStreakOpen(true)}
             aria-label={`${streak.current} week streak. Open calendar`}
-            className="rounded-[22px] border border-border bg-card p-3 text-center active:bg-muted transition-colors"
+            className="relative rounded-[22px] border border-border bg-card p-3 text-center active:bg-muted transition-colors"
           >
+            {/* Same tap hint as the round stat tiles on Profile */}
+            <ChevronRight className="absolute right-3 top-3.5 h-3 w-3 text-muted-foreground/60" aria-hidden />
             <Eyebrow>Streak</Eyebrow>
             <div className="mt-1">
               <StatNum value={streak.current} size={32} />
