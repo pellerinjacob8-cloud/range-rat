@@ -257,7 +257,7 @@
   opacity: 0;
   transform-box: fill-box;
   transform-origin: center;
-  animation: rr-swing-ball 380ms cubic-bezier(0.2, 0.7, 0.4, 1) 560ms both;
+  animation: rr-swing-ball 260ms cubic-bezier(0.2, 0.7, 0.4, 1) 560ms both;
 }
 @media (prefers-reduced-motion: reduce) {
   .rr-swing-letters, .rr-swing-ticks { animation: none; opacity: 1; }
