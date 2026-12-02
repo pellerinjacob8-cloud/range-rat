@@ -67,6 +67,12 @@ Pro is checked with `isPro` from `src/context/AuthContext.tsx` (reads `profiles.
 - App: `src/lib/library.ts` (`useIsAdmin`, fetch, add, update, remove), `src/components/library/` (LibraryForm, LibraryLink, LibrarySaveButton). Admins see a library icon on My Sessions cards and an "Open library" row at the top of My Sessions. `/library` is the hidden page (edit tags, remove, show blocks); others see "This page isn't available". Home is untouched on purpose: the page is self-contained so it can move into a future Home or Practice section.
 - Next (spring): free users see a few library sessions, Pro unlocks all. That needs a new select policy for approved rows and a way to run an entry.
 
+## Weekly streak and golf calendar (2026-12-02)
+
+- Weekly streak (Monday to Sunday, Eastern): a week counts with any session, test, Combine or round played (course or sim). No grace weeks. Logic in `src/lib/activity.ts`; calendar in `src/components/GolfCalendar.tsx`; Home's Streak tile opens `StreakSheet`, Profile has a Golf calendar card.
+- Calendar colors: green practice, navy played, gold both, white dot = sim round. Free: current month. Pro: past months, year view, tap a day, insights.
+- Rounds vs index (`supabase-migration-rounds.sql`): `handicap_history.kind` is `round` (course or sim, 9 or 18, optional stats, no handicap) or `index` (Update index button, onboarding). Range Rat is not a handicap tracker. Sim rounds never store putts and stay out of round stat tiles, stat detail and Built for you; only course rounds feed those. The handicap trend reads index rows only.
+
 ## Data notes
 
 - Up and downs are stored as a count (0-18), not a percent. GIR and fairways are stored as rounded percents (`parsePercentEntry` in `src/routes/profile.tsx`).

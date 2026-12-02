@@ -23,7 +23,8 @@ import {
   fetchProfile, saveProfile as dbSaveProfile,
   fetchSessions, fetchBag, saveBag as dbSaveBag,
   fetchYardages, saveYardage as dbSaveYardage,
-  saveHandicapSnapshot, fetchHandicapHistory, deleteHandicapSnapshot,
+  saveHandicapSnapshot, saveRound as dbSaveRound, fetchHandicapHistory, deleteHandicapSnapshot,
+  type RoundType,
   type SavedSession, type Club as DbClub, type YardageMap as DbYardageMap,
   type HandicapSnapshot,
   fetchEmailsEnabled,
@@ -133,7 +134,10 @@ function ProfilePage() {
   const [logOpen, setLogOpen] = useState(false);
   const [historyLoaded, setHistoryLoaded] = useState(false);
   const [removingRound, setRemovingRound] = useState<string | null>(null);
-  const [roundInputs, setRoundInputs] = useState({ handicap: "", gir: "", fairways: "", putts: "", upAndDowns: "", date: new Date().toISOString().slice(0, 10) });
+  const [roundInputs, setRoundInputs] = useState({ roundType: "course" as RoundType, holes: 18 as 9 | 18, gir: "", fairways: "", putts: "", upAndDowns: "", date: new Date().toISOString().slice(0, 10) });
+  // Update index: its own small form, separate from logging a round
+  const [indexOpen, setIndexOpen] = useState(false);
+  const [indexInputs, setIndexInputs] = useState({ handicap: "", date: new Date().toISOString().slice(0, 10) });
   const [portalLoading, setPortalLoading] = useState(false);
   const [portalError, setPortalError] = useState<string | null>(null);
   const [hasBag, setHasBag] = useState(false);
@@ -152,7 +156,6 @@ function ProfilePage() {
       setProfile(p);
       setFirstInput(p.firstName);
       setLastInput(p.lastName);
-      if (p.handicap !== undefined) setRoundInputs(prev => ({ ...prev, handicap: String(p.handicap) }));
       try { localStorage.setItem("rangeRat_profile", JSON.stringify(p)); } catch {}
     });
     fetchSessions().then(setAllTimeSessions).catch(() => {});
@@ -233,10 +236,17 @@ function ProfilePage() {
   };
   const cancelEdit = () => { setFirstInput(profile.firstName); setLastInput(profile.lastName); setEditing(false); };
 
+  // Index updates (handicap trend) vs rounds played. Round stats and
+  // Built for you only read course rounds: sim numbers aren't the real game.
+  const indexHistory = useMemo(() => roundHistory.filter(h => h.handicap !== undefined), [roundHistory]);
+  const playedRounds = useMemo(() => roundHistory.filter(h => h.kind === "round"), [roundHistory]);
+  const courseRounds = useMemo(() => playedRounds.filter(h => h.roundType !== "sim"), [playedRounds]);
+
   const openLogRound = () => {
-    const latest = roundHistory[roundHistory.length - 1];
+    const latest = playedRounds[playedRounds.length - 1];
     setRoundInputs({
-      handicap: profile.handicap !== undefined ? fmtHdx(profile.handicap) : "",
+      roundType: latest?.roundType ?? "course",
+      holes: latest?.holes ?? 18,
       gir: latest?.gir !== undefined ? String(latest.gir) : "",
       fairways: latest?.fairways !== undefined ? String(latest.fairways) : "",
       putts: latest?.putts !== undefined ? String(latest.putts) : "",
@@ -244,6 +254,14 @@ function ProfilePage() {
       date: new Date().toISOString().slice(0, 10),
     });
     setLogOpen(true);
+  };
+
+  const openIndex = () => {
+    setIndexInputs({
+      handicap: profile.handicap !== undefined ? fmtHdx(profile.handicap) : "",
+      date: new Date().toISOString().slice(0, 10),
+    });
+    setIndexOpen(true);
   };
 
   // From Home's "Log a round": open the form once history has loaded (so it
@@ -266,48 +284,72 @@ function ProfilePage() {
     const v = parsePercentEntry(raw);
     return v !== null && v >= 0 && v <= 100;
   };
-  const hdxValue = parseHdx(roundInputs.handicap);
+  const isSim = roundInputs.roundType === "sim";
   const roundValid =
-    roundInputs.handicap !== "" && !isNaN(hdxValue) && hdxValue >= -10 && hdxValue <= 54 &&
     percentValid(roundInputs.gir) && percentValid(roundInputs.fairways) &&
-    inRange(roundInputs.putts, 0, 72) && inRange(roundInputs.upAndDowns, 0, 18);
+    (isSim || inRange(roundInputs.putts, 0, 72)) && inRange(roundInputs.upAndDowns, 0, 18);
+  const sortByDate = (list: HandicapSnapshot[]) =>
+    [...list].sort((a, b) => new Date(a.recordedAt).getTime() - new Date(b.recordedAt).getTime());
+  const noonOf = (date: string) => (date ? new Date(date + "T12:00:00").toISOString() : new Date().toISOString());
 
+  // A round played: course or sim, no handicap. Stats are optional.
   const saveRound = async () => {
     if (!roundValid) return;
-    const hdx = hdxValue;
-    const stats = {
+    const round = {
+      roundType: roundInputs.roundType,
+      holes: roundInputs.holes,
       gir: roundInputs.gir ? parsePercentEntry(roundInputs.gir) ?? undefined : undefined,
       fairways: roundInputs.fairways ? parsePercentEntry(roundInputs.fairways) ?? undefined : undefined,
-      putts: roundInputs.putts ? parseFloat(roundInputs.putts) : undefined,
+      putts: !isSim && roundInputs.putts ? parseFloat(roundInputs.putts) : undefined,
       upAndDowns: roundInputs.upAndDowns ? parseFloat(roundInputs.upAndDowns) : undefined,
+      recordedAt: noonOf(roundInputs.date),
     };
-    const recordedAt = roundInputs.date
-      ? new Date(roundInputs.date + "T12:00:00").toISOString()
-      : new Date().toISOString();
     // Optimistic update, UI reflects the save immediately
     const tempId = `temp-${Date.now()}`;
-    const optimistic: HandicapSnapshot = { id: tempId, handicap: hdx, ...stats, recordedAt };
-    // A back-dated round goes into history but doesn't replace a newer index.
-    // Compare calendar days: a round logged today counts as the newest.
+    setRoundHistory(prev => sortByDate([...prev, { id: tempId, kind: "round", ...round }]));
+    setLogOpen(false);
+    queueInstallPrompt();
+    const saved = await dbSaveRound(round);
+    if (saved) setRoundHistory(prev => prev.map(h => h.id === tempId ? saved : h));
+    else {
+      setRoundHistory(prev => prev.filter(h => h.id !== tempId));
+      toast.error("Couldn't save this round. Check your connection and try again.");
+    }
+  };
+
+  const indexValue = parseHdx(indexInputs.handicap);
+  const indexValid = indexInputs.handicap !== "" && !isNaN(indexValue) && indexValue >= -10 && indexValue <= 54;
+
+  const saveIndex = async () => {
+    if (!indexValid) return;
+    const hdx = indexValue;
+    const recordedAt = noonOf(indexInputs.date);
+    const tempId = `temp-${Date.now()}`;
+    const optimistic: HandicapSnapshot = { id: tempId, kind: "index", handicap: hdx, recordedAt };
+    // A back-dated update goes into history but doesn't replace a newer index.
+    // Compare calendar days: an update logged today counts as the newest.
     const dayOf = (iso: string) => { const d = new Date(iso); return d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate(); };
-    const newest = roundHistory[roundHistory.length - 1];
+    const newest = indexHistory[indexHistory.length - 1];
     const currentHdx = !newest || dayOf(recordedAt) >= dayOf(newest.recordedAt) ? hdx : newest.handicap;
     setProfile(prev => ({ ...prev, handicap: currentHdx }));
-    setRoundHistory(prev => [...prev, optimistic].sort((a, b) => new Date(a.recordedAt).getTime() - new Date(b.recordedAt).getTime()));
-    setLogOpen(false);
+    setRoundHistory(prev => sortByDate([...prev, optimistic]));
+    setIndexOpen(false);
     queueInstallPrompt();
     dbSaveProfile({ ...profile, handicap: currentHdx }).catch(() =>
       toast.error("Couldn't update your handicap. Check your connection and try again."));
-    const snapshot = await saveHandicapSnapshot(hdx, stats, recordedAt);
+    const snapshot = await saveHandicapSnapshot(hdx, undefined, recordedAt);
     if (snapshot) setRoundHistory(prev => prev.map(h => h.id === tempId ? snapshot : h));
   };
 
   const removeSnapshot = async (id: string) => {
     setRemovingRound(null);
     await deleteHandicapSnapshot(id);
+    const removed = roundHistory.find(h => h.id === id);
     const next = roundHistory.filter(h => h.id !== id);
     setRoundHistory(next);
-    const latest = next[next.length - 1];
+    // Removing a round leaves the index alone
+    if (removed?.handicap === undefined) return;
+    const latest = next.filter(h => h.handicap !== undefined).slice(-1)[0];
     const updated = { ...profile, handicap: latest?.handicap };
     setProfile(updated);
     await dbSaveProfile(updated);
@@ -363,15 +405,31 @@ function ProfilePage() {
             <ChevronLeft className="h-5 w-5" /> Profile
           </button>
           <h1 className="font-display text-[32px] mb-[3px]">Round History</h1>
-          <p className="text-[13px] text-muted-foreground mb-[18px]">{sorted.length} round{sorted.length === 1 ? "" : "s"} logged</p>
+          <p className="text-[13px] text-muted-foreground mb-[18px]">
+            {playedRounds.length} round{playedRounds.length === 1 ? "" : "s"} played, {indexHistory.length} index update{indexHistory.length === 1 ? "" : "s"}
+          </p>
           <div className="flex flex-col gap-[10px]">
             {sorted.map((entry, i) => (
               <div key={entry.id} className="rounded-[22px] border border-border bg-card p-[14px_16px]">
                 <div className="flex items-start justify-between mb-[11px]">
                   <div>
                     <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-muted-foreground">{fmtDate(entry.recordedAt)}</p>
-                    <p className="font-stats text-[32px] font-bold text-primary leading-none mt-[2px]">{fmtHdx(entry.handicap)}</p>
-                    <p className="text-[10px] text-muted-foreground">Handicap Index</p>
+                    {entry.kind === "round" ? (
+                      <>
+                        <p className="font-stats text-[32px] font-bold text-primary leading-none mt-[2px]">
+                          {entry.roundType === "sim" ? "Sim" : "Course"}
+                        </p>
+                        <p className="text-[10px] text-muted-foreground">
+                          {entry.holes ? `${entry.holes} holes` : "Round"}
+                          {entry.roundType === "sim" && ", not in your stats"}
+                        </p>
+                      </>
+                    ) : (
+                      <>
+                        <p className="font-stats text-[32px] font-bold text-primary leading-none mt-[2px]">{fmtHdx(entry.handicap ?? 0)}</p>
+                        <p className="text-[10px] text-muted-foreground">Index update</p>
+                      </>
+                    )}
                   </div>
                   <div className="flex items-center gap-2">
                     {i === 0 && (
@@ -386,20 +444,21 @@ function ProfilePage() {
                         <button type="button" onClick={() => setRemovingRound(null)} className="rounded-full border border-border px-3 py-1 text-xs font-bold text-muted-foreground transition active:bg-muted">No</button>
                       </div>
                     ) : (
-                      <button type="button" onClick={() => setRemovingRound(entry.id)} aria-label="Delete round" className="text-muted-foreground p-1 -m-1">
+                      <button type="button" onClick={() => setRemovingRound(entry.id)} aria-label={entry.kind === "round" ? "Delete round" : "Delete index update"} className="text-muted-foreground p-1 -m-1">
                         <Trash2 className="h-[15px] w-[15px]" />
                       </button>
                     )}
                   </div>
                 </div>
+                {entry.kind === "round" && (
                 <div
-                  className={cn("relative grid grid-cols-4 gap-1 border-t border-border pt-[10px]", !isPro && "cursor-pointer")}
+                  className={cn("relative grid gap-1 border-t border-border pt-[10px]", entry.roundType === "sim" ? "grid-cols-3" : "grid-cols-4", !isPro && "cursor-pointer")}
                   onClick={!isPro ? () => setProOpen(true) : undefined}
                 >
                   {[
                     { label: "GIR", value: entry.gir !== undefined ? `${entry.gir}%` : "–" },
                     { label: "FWY", value: entry.fairways !== undefined ? `${entry.fairways}%` : "–" },
-                    { label: "PUTTS", value: entry.putts !== undefined ? String(entry.putts) : "–" },
+                    ...(entry.roundType === "sim" ? [] : [{ label: "PUTTS", value: entry.putts !== undefined ? String(entry.putts) : "–" }]),
                     { label: "U & D", value: entry.upAndDowns !== undefined ? String(entry.upAndDowns) : "–" },
                   ].map(({ label, value }) => (
                     <div key={label} className="text-center">
@@ -408,6 +467,7 @@ function ProfilePage() {
                     </div>
                   ))}
                 </div>
+                )}
               </div>
             ))}
           </div>
@@ -477,7 +537,7 @@ function ProfilePage() {
           const steps: { label: string; done: boolean; action: () => void; info?: () => void }[] = [
             { label: "Set up your bag", done: hasBag, action: () => setSubView("bag") },
             { label: "Complete a practice session", done: allTimeSessions.length > 0, action: () => navigate({ to: "/practice" }) },
-            { label: "Log your handicap", done: roundHistory.length > 0, action: () => openLogRound() },
+            { label: "Log your handicap", done: indexHistory.length > 0, action: () => openIndex() },
             { label: "Set your yardages", done: hasYardages, action: () => setSubView("yardage") },
             { label: "Add to Home Screen", done: homeScreenDone, action: () => setInstallOpen(true), info: () => setInstallOpen(true) },
           ];
@@ -579,17 +639,17 @@ function ProfilePage() {
                   ? fmtHdx(profile.handicap)
                   : <span className="text-[18px] text-muted-foreground font-sans font-medium">Not set</span>}
               </p>
-              {roundHistory.length > 0 && (() => {
-                const latest = roundHistory[roundHistory.length - 1];
+              {indexHistory.length > 0 && (() => {
+                const latest = indexHistory[indexHistory.length - 1];
                 const fmt = (d: string) => new Date(d).toLocaleDateString("en-US", { month: "short", day: "numeric" });
                 const now = new Date();
-                const thisMonthRounds = roundHistory.filter((r) => {
+                const thisMonthRounds = indexHistory.filter((r) => {
                   const d = new Date(r.recordedAt);
                   return d.getMonth() === now.getMonth() && d.getFullYear() === now.getFullYear();
                 });
                 const monthFirst = thisMonthRounds.length > 1 ? thisMonthRounds[0] : null;
                 const monthLatest = thisMonthRounds.length > 1 ? thisMonthRounds[thisMonthRounds.length - 1] : null;
-                const delta = monthFirst && monthLatest ? +(monthFirst.handicap - monthLatest.handicap).toFixed(1) : null;
+                const delta = monthFirst && monthLatest ? +((monthFirst.handicap ?? 0) - (monthLatest.handicap ?? 0)).toFixed(1) : null;
                 return (
                   <p className="text-[11px] text-muted-foreground mt-1">
                     {fmt(latest.recordedAt)}
@@ -605,10 +665,16 @@ function ProfilePage() {
                 );
               })()}
             </div>
-            <button type="button" onClick={openLogRound}
-              className="shrink-0 flex items-center gap-1.5 border border-border rounded-[10px] bg-muted px-3 py-[7px] text-[12px] font-bold text-primary">
-              <Plus className="h-3 w-3" /> Log Round
-            </button>
+            <div className="shrink-0 flex flex-col items-end gap-1.5">
+              <button type="button" onClick={openLogRound}
+                className="flex items-center gap-1.5 border border-border rounded-[10px] bg-muted px-3 py-[7px] text-[12px] font-bold text-primary">
+                <Plus className="h-3 w-3" /> Log a round
+              </button>
+              <button type="button" onClick={openIndex}
+                className="px-1 py-[3px] text-[12px] font-semibold text-muted-foreground">
+                Update index
+              </button>
+            </div>
           </div>
 
           {/* Handicap trend chart (free for all users) */}
@@ -620,10 +686,10 @@ function ProfilePage() {
             </button>
             {trendOpen && (
               <div>
-                {roundHistory.length > 1 ? (
-                  <HandicapChart history={roundHistory} />
+                {indexHistory.length > 1 ? (
+                  <HandicapChart history={indexHistory} />
                 ) : (
-                  <p className="text-[12px] text-muted-foreground">Log a round after you play to see your trend.</p>
+                  <p className="text-[12px] text-muted-foreground">Update your index when it changes to see your trend.</p>
                 )}
               </div>
             )}
@@ -633,8 +699,8 @@ function ProfilePage() {
           <div className="relative mb-4">
             <div className={!isPro ? "blur-[6px] pointer-events-none select-none" : undefined} aria-hidden={!isPro}>
               {(() => {
-                const latest = roundHistory[roundHistory.length - 1];
-                const prev = roundHistory[roundHistory.length - 2];
+                const latest = courseRounds[courseRounds.length - 1];
+                const prev = courseRounds[courseRounds.length - 2];
                 return (
                   <div className="grid grid-cols-2 gap-2">
                     {(Object.keys(STAT_CONFIG) as StatKey[]).map((key) => {
@@ -684,14 +750,14 @@ function ProfilePage() {
           {roundHistory.length > 0 && (
             <button type="button" onClick={() => setSubView("history")}
               className="mt-3 w-full text-center text-[12px] font-semibold text-muted-foreground border-t border-border pt-3">
-              View all {roundHistory.length} round{roundHistory.length === 1 ? "" : "s"} →
+              View round history →
             </button>
           )}
         </div>
 
         {/* ── Stat Detail Sheet ── */}
         {statDetail && (
-          <StatDetailSheet statKey={statDetail} history={roundHistory} onClose={() => setStatDetail(null)} />
+          <StatDetailSheet statKey={statDetail} history={courseRounds} onClose={() => setStatDetail(null)} />
         )}
 
         {/* ── Log Round Sheet ── */}
@@ -701,7 +767,7 @@ function ProfilePage() {
             <div className="relative w-full max-w-[430px] max-h-[90dvh] overflow-y-auto overflow-x-hidden rounded-[28px] bg-background p-6 shadow-2xl" onClick={e => e.stopPropagation()}>
               <div className="flex items-start justify-between mb-[18px]">
                 <div>
-                  <h2 className="font-display text-[26px] leading-none">Log Round Stats</h2>
+                  <h2 className="font-display text-[26px] leading-none">Log a round</h2>
                   <input
                     type="date"
                     value={roundInputs.date}
@@ -715,20 +781,32 @@ function ProfilePage() {
                 </button>
               </div>
 
-              {/* Handicap, large focal input */}
-              <div className="mb-3">
-                <p className="text-[9.5px] font-bold uppercase tracking-[0.18em] text-muted-foreground mb-[6px]">Handicap Index</p>
-                <div className="flex items-center h-[62px] rounded-[16px] border-2 border-primary px-[18px] gap-2.5 bg-primary/[0.04]">
-                  <input
-                    type="text" inputMode="decimal" autoFocus
-                    value={roundInputs.handicap}
-                    onChange={e => setRoundInputs(p => ({ ...p, handicap: e.target.value }))}
-                    placeholder="22.8"
-                    className="flex-1 min-w-0 bg-transparent outline-none font-stats text-[40px] font-bold leading-none text-primary placeholder:text-muted-foreground/30"
-                  />
-                  <span className="text-[11px] font-bold uppercase tracking-[0.12em] text-muted-foreground mt-1">HDX</span>
-                </div>
+              {/* Where and how many holes */}
+              <div className="mb-[18px] grid grid-cols-2 gap-[9px]">
+                {([
+                  { label: "Where", key: "roundType", options: [["course", "Course"], ["sim", "Sim"]] },
+                  { label: "Holes", key: "holes", options: [[9, "9"], [18, "18"]] },
+                ] as const).map(({ label, key, options }) => (
+                  <div key={key}>
+                    <p className="text-[9.5px] font-bold uppercase tracking-[0.18em] text-muted-foreground mb-[6px]">{label}</p>
+                    <div className="flex h-[44px] rounded-[13px] border-[1.5px] border-border bg-card p-1 gap-1">
+                      {options.map(([value, text]) => (
+                        <button key={String(value)} type="button"
+                          onClick={() => setRoundInputs(p => ({ ...p, [key]: value }))}
+                          className={cn("flex-1 rounded-[9px] text-[13px] font-bold transition-colors",
+                            roundInputs[key] === value ? "bg-primary text-primary-foreground" : "text-muted-foreground")}>
+                          {text}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                ))}
               </div>
+              {isSim && (
+                <p className="-mt-2 mb-[18px] text-[12px] text-muted-foreground leading-snug">
+                  Sim rounds count toward your streak and calendar. Their stats stay out of your round stats and practice plans.
+                </p>
+              )}
 
               {/* 2×2 stat inputs. GIR/Fairways accept a percent or a count like "11/18". */}
               {/* Logging is free; what Pro does with the numbers (tiles, trends, built-for-you practice) is not. */}
@@ -739,7 +817,7 @@ function ProfilePage() {
                     { key: "fairways" as const, label: "Fairways", placeholder: "40 or 8/14", percent: true },
                     { key: "putts" as const, label: "Putts / Round", placeholder: "31", percent: false },
                     { key: "upAndDowns" as const, label: "Up & Downs", placeholder: "2", percent: false },
-                  ].map(({ key, label, placeholder, percent }) => {
+                  ].filter(({ key }) => !(isSim && key === "putts")).map(({ key, label, placeholder, percent }) => {
                     const raw = roundInputs[key];
                     const computed = percent && /[/]|of/i.test(raw) ? parsePercentEntry(raw) : null;
                     return (
@@ -761,7 +839,7 @@ function ProfilePage() {
                     );
                   })}
                 </div>
-                {!isPro && (
+                {!isPro && !isSim && (
                   <p className="-mt-2 mb-[18px] flex items-center gap-1.5 text-[12px] text-muted-foreground">
                     <Zap className="h-3 w-3 shrink-0 text-gold" fill="currentColor" />
                     Pro turns these into practice sessions built for your game.
@@ -778,6 +856,54 @@ function ProfilePage() {
                   disabled={!roundValid}
                   className="flex-[2] h-[50px] rounded-[14px] bg-primary text-primary-foreground text-[13px] font-bold uppercase tracking-[0.06em] disabled:opacity-40">
                   Save Round
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* ── Update Index Sheet ── */}
+        {indexOpen && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center px-4" onClick={() => setIndexOpen(false)}>
+            <div className="absolute inset-0 bg-black/[0.44]" />
+            <div className="relative w-full max-w-[430px] rounded-[28px] bg-background p-6 shadow-2xl" onClick={e => e.stopPropagation()}>
+              <div className="flex items-start justify-between mb-[18px]">
+                <div>
+                  <h2 className="font-display text-[26px] leading-none">Update index</h2>
+                  <input
+                    type="date"
+                    value={indexInputs.date}
+                    max={new Date().toISOString().slice(0, 10)}
+                    onChange={e => setIndexInputs(p => ({ ...p, date: e.target.value }))}
+                    className="mt-1 text-[12px] text-muted-foreground bg-transparent outline-none"
+                  />
+                </div>
+                <button type="button" onClick={() => setIndexOpen(false)} aria-label="Close" className="text-muted-foreground mt-0.5">
+                  <X className="h-5 w-5" />
+                </button>
+              </div>
+              <p className="text-[9.5px] font-bold uppercase tracking-[0.18em] text-muted-foreground mb-[6px]">Handicap Index</p>
+              <div className="flex items-center h-[62px] rounded-[16px] border-2 border-primary px-[18px] gap-2.5 bg-primary/[0.04]">
+                <input
+                  type="text" inputMode="decimal" autoFocus
+                  value={indexInputs.handicap}
+                  onChange={e => setIndexInputs(p => ({ ...p, handicap: e.target.value }))}
+                  onKeyDown={e => { if (e.key === "Enter") saveIndex(); }}
+                  placeholder="22.8"
+                  className="flex-1 min-w-0 bg-transparent outline-none font-stats text-[40px] font-bold leading-none text-primary placeholder:text-muted-foreground/30"
+                />
+                <span className="text-[11px] font-bold uppercase tracking-[0.12em] text-muted-foreground mt-1">HDX</span>
+              </div>
+              <p className="mt-2 mb-[18px] text-[12px] text-muted-foreground">Use a plus sign for plus handicaps, like +2.1.</p>
+              <div className="flex gap-[9px]">
+                <button type="button" onClick={() => setIndexOpen(false)}
+                  className="flex-1 h-[50px] rounded-[14px] border border-border text-[13px] font-bold uppercase tracking-[0.06em] text-muted-foreground bg-transparent">
+                  Cancel
+                </button>
+                <button type="button" onMouseDown={e => { e.preventDefault(); saveIndex(); }}
+                  disabled={!indexValid}
+                  className="flex-[2] h-[50px] rounded-[14px] bg-primary text-primary-foreground text-[13px] font-bold uppercase tracking-[0.06em] disabled:opacity-40">
+                  Save Index
                 </button>
               </div>
             </div>
@@ -1926,7 +2052,7 @@ function EmptyState({
 
 function HandicapChart({ history }: { history: HandicapSnapshot[] }) {
   const W = 300, H = 68, P = 8;
-  const values = history.map(h => h.handicap);
+  const values = history.map(h => h.handicap ?? 0);
   const labels = history.map(h => new Date(h.recordedAt).toLocaleDateString("en-US", { month: "short", day: "numeric" }));
 
   // Higher handicap = worse golfer = higher on the chart, so improvement falls toward 0

@@ -21,6 +21,7 @@ export interface ActivityEvent {
   kind: ActivityKind;
   label: string;
   detail?: string;
+  sim?: boolean; // a simulator round
 }
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -44,8 +45,6 @@ export function currentMonth(now: Date | number = Date.now()): { year: number; m
   const [y, m] = dayKey(now).split("-").map(Number);
   return { year: y, month: m - 1 };
 }
-
-const fmtHdx = (h: number) => (h < 0 ? `+${Math.abs(h)}` : String(h));
 
 function sessionEvent(s: SavedSession): ActivityEvent {
   const goal = s.filters?.goal ?? "";
@@ -78,7 +77,16 @@ export function buildEvents(input: {
       return { at: t.completedAt, kind: "practice", label: name, detail: `${t.hits} of ${t.total} in` };
     }),
     ...input.combine.map((c): ActivityEvent => ({ at: c.completedAt, kind: "practice", label: "Combine", detail: `Score ${c.overallScore}` })),
-    ...input.rounds.map((r): ActivityEvent => ({ at: r.recordedAt, kind: "played", label: "Logged round", detail: `Index ${fmtHdx(r.handicap)}` })),
+    // Index updates are not rounds, so only rounds played count
+    ...input.rounds
+      .filter((r) => r.kind === "round")
+      .map((r): ActivityEvent => ({
+        at: r.recordedAt,
+        kind: "played",
+        label: r.roundType === "sim" ? "Sim round" : "Course round",
+        detail: r.holes ? `${r.holes} holes` : undefined,
+        sim: r.roundType === "sim",
+      })),
   ];
   return events.filter((e) => !Number.isNaN(Date.parse(e.at))).sort((a, b) => a.at.localeCompare(b.at));
 }
@@ -114,6 +122,11 @@ export function dayKinds(events: ActivityEvent[]): Map<string, DayKind> {
     else if (prev !== e.kind && prev !== "both") map.set(key, "both");
   }
   return map;
+}
+
+/** Days with a simulator round, shown with a dot on the calendar. */
+export function simDays(events: ActivityEvent[]): Set<string> {
+  return new Set(events.filter((e) => e.sim).map((e) => dayKey(e.at)));
 }
 
 /** The events on one Eastern day. */

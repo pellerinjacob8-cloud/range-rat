@@ -3,11 +3,11 @@ import { ChevronLeft, ChevronRight, Crown } from "lucide-react";
 import { cn } from "@/lib/utils";
 import {
   type ActivityEvent, type DayKind,
-  MONTHS, currentMonth, dayKey, dayKinds, dayLabel, eventsOn, monthGrid, yearInsights,
+  MONTHS, currentMonth, dayKey, dayKinds, dayLabel, eventsOn, monthGrid, simDays, yearInsights,
 } from "@/lib/activity";
 
 // Habit tracker calendar: green = practiced, navy = played a round,
-// gold = both on the same day. Free sees the current month. Pro can move
+// gold = both on the same day. A white dot marks a simulator round. Free sees the current month. Pro can move
 // between months, open a year view, tap a day for what was done, and see
 // simple insights. Free gets one quiet Pro row, no pop-ups.
 
@@ -28,6 +28,12 @@ export function CalendarLegend({ className }: { className?: string }) {
           {label}
         </span>
       ))}
+      <span className="flex items-center gap-1.5">
+        <span className={cn("relative h-2.5 w-2.5 rounded-[3px]", KIND_BG.played)}>
+          <span className="absolute right-[1px] top-[1px] h-[3px] w-[3px] rounded-full bg-white" />
+        </span>
+        Sim
+      </span>
     </div>
   );
 }
@@ -46,6 +52,7 @@ export function GolfCalendar({ events, isPro, onLocked }: GolfCalendarProps) {
   const [selected, setSelected] = useState<string | null>(null);
 
   const kinds = useMemo(() => dayKinds(events), [events]);
+  const sims = useMemo(() => simDays(events), [events]);
   // Pro can go back to the first month with an activity (or January last year)
   const first = events[0] ? currentMonth(Date.parse(events[0].at)) : now;
   const earliest = first.year * 12 + first.month;
@@ -106,8 +113,11 @@ export function GolfCalendar({ events, isPro, onLocked }: GolfCalendarProps) {
               const kind = kinds.get(cell.key);
               const future = cell.key > today;
               const isToday = cell.key === today;
+              const dot = sims.has(cell.key) && (
+                <span className="absolute right-[3px] top-[3px] h-[5px] w-[5px] rounded-full bg-white" aria-hidden />
+              );
               const cls = cn(
-                "aspect-square w-full rounded-[8px] flex items-center justify-center text-[12px] font-semibold tabular-nums",
+                "relative aspect-square w-full rounded-[8px] flex items-center justify-center text-[12px] font-semibold tabular-nums",
                 kind ? KIND_BG[kind] : "bg-muted text-muted-foreground",
                 future && "opacity-40",
                 isToday && "ring-2 ring-offset-2 ring-offset-background ring-foreground/30",
@@ -116,10 +126,10 @@ export function GolfCalendar({ events, isPro, onLocked }: GolfCalendarProps) {
               return isPro && !future ? (
                 <button key={i} type="button" className={cls} aria-label={dayLabel(cell.key)}
                   onClick={() => setSelected(selected === cell.key ? null : cell.key)}>
-                  {cell.date}
+                  {cell.date}{dot}
                 </button>
               ) : (
-                <span key={i} className={cls}>{cell.date}</span>
+                <span key={i} className={cls}>{cell.date}{dot}</span>
               );
             })}
           </div>
