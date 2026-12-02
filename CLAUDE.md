@@ -74,6 +74,7 @@ Pro is checked with `isPro` from `src/context/AuthContext.tsx` (reads `profiles.
 - Block cards are one line (club, balls stepper, target icon if scored), open in place, have Add again (copy below, opened) and swipe left to remove with an Undo toast.
 - Scored blocks: One shot (1 ball, Make or Miss) and a dispersion circle saved as `score.radius` (3, 5, 10 or 15 yds, default 5; `CIRCLE_SIZES` in `drills.ts`, checked by `cleanScore`). Shown in the runner and on `/s/<code>`. Older scored blocks have no radius and show no circle.
 - Names are automatic ("Wedges · 30 balls") until renamed. Later: auto session timing.
+- Target yardage (2026-12-02): every block with a club (not Any club, not putter) gets a target carry, filled from the club's saved yardage (`yardages.full_swing`, carry) when the club is picked, changed with - / + by 5 or typed (`TargetField`). No saved carry: empty with a nudge to Yardages. Stored as `yards` on the block (`SessionDrill.yards`, `PracticeBlock.yards`, checked by `cleanYards` in `practicePlan.ts`), shown on block cards, in the runner ("Target 150 yds", or "Target 150 yds · Hit = inside 5 yds" on scored blocks), on the dispersion circle, and on `/s/<code>`. Shared links carry it. No wedge partial yardages yet.
 
 ## Build a test (2026-12-02)
 
@@ -95,6 +96,10 @@ Pro is checked with `isPro` from `src/context/AuthContext.tsx` (reads `profiles.
 - Calendar colors: green practice, navy played, gold both, white dot = sim round. Free: current month. Pro: past months, year view, tap a day, insights.
 - Share my month: button under the calendar (sheet and Profile) draws a 1080x1920 story image (`drawMonthCard` in `src/lib/monthShare.ts`): logo, month calendar on a white panel, streak (current month) or active weeks, practice days, rounds, rangeratapp.com. Share sheet, else download. Free; Pro can share any month they can view. Logs `calendar_shared`.
 - Rounds vs index (`supabase-migration-rounds.sql`): `handicap_history.kind` is `round` (course or sim, 9 or 18, optional stats, no handicap) or `index` (Update index button, onboarding). Range Rat is not a handicap tracker. Sim rounds never store putts and stay out of round stat tiles, stat detail and Built for you; only course rounds feed those. The handicap trend reads index rows only.
+
+## Loading screen (2026-12-02)
+
+- `LogoSwing` (`src/components/LogoSwing.tsx`, CSS in `styles.css`): the RR fades in, the tail is uncovered along its arc like a swing, the tick marks pop in, about 1.1s. Layers in `public/brand/swing/` are cut from `icon-rr.png` (white on clear, used as SVG masks so one set works in light and dark). The loading screen stays at least 1150ms (was 800). Reduced motion shows the finished logo.
 
 ## Data notes
 

@@ -7,6 +7,7 @@ import { supabase } from "@/lib/supabase";
 import { track } from "@/lib/trackEvent";
 import { rememberEmailLanding, takeLandingPath } from "@/lib/combineShare";
 import { InstallPrompt } from "@/components/InstallPrompt";
+import { LogoSwing } from "@/components/LogoSwing";
 
 function NotFoundComponent() {
   return (
@@ -43,7 +44,7 @@ function AuthGate() {
   const [minTimeElapsed, setMinTimeElapsed] = useState(false);
 
   useEffect(() => {
-    const t = setTimeout(() => setMinTimeElapsed(true), 800);
+    const t = setTimeout(() => setMinTimeElapsed(true), 1150);
     return () => clearTimeout(t);
   }, []);
 
@@ -153,8 +154,7 @@ function AuthGate() {
   if (loading || (session && hasProfile === null) || !minTimeElapsed) {
     return (
       <div className="min-h-screen bg-background flex flex-col items-center justify-center text-center px-8 relative">
-        <img src="/brand/logo-navy-trim.png" alt="Range Rat" className="h-24 w-auto dark:hidden" />
-        <img src="/brand/logo-white-solid.png" alt="Range Rat" className="h-24 w-auto hidden dark:block" />
+        <LogoSwing className="h-28 w-28" />
         <div className="absolute bottom-12 left-0 right-0 flex justify-center">
           <div className="h-6 w-6 rounded-full border-[2.5px] border-border border-t-primary animate-spin" />
         </div>

@@ -182,12 +182,18 @@ export function BlockSessionView({ blocks, index, onIndexChange, taps, onTapsCha
           )}
 
           <p className={cn("max-w-[320px] text-[19px] font-semibold leading-snug text-foreground", tally ? "mt-5" : "mt-7")}>{block.cue}</p>
-          {block.score?.radius && (
+          {block.score?.radius ? (
             <div className="mt-3 inline-flex items-center gap-2.5 rounded-full border border-border bg-card py-1 pl-1 pr-4">
               <CircleBadge radius={block.score.radius} className="h-9 w-9" />
-              <span className="text-[14px] font-bold">Hit = inside {block.score.radius} yds</span>
+              <span className="text-[14px] font-bold">
+                {block.yards ? `Target ${block.yards} yds · Hit = inside ${block.score.radius} yds` : `Hit = inside ${block.score.radius} yds`}
+              </span>
             </div>
-          )}
+          ) : block.yards ? (
+            <p className="mt-3 inline-flex items-center gap-1.5 rounded-full border border-border bg-card px-4 py-1.5 text-[14px] font-bold tabular-nums">
+              <Target className="h-4 w-4 text-primary" /> Target {block.yards} yds
+            </p>
+          ) : null}
           {block.score?.target && (
             <p className="mt-2 inline-flex items-center gap-1.5 text-[14px] font-semibold text-gold">
               <Target className="h-4 w-4" /> {block.score.target}

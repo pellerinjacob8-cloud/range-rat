@@ -6,7 +6,9 @@ import { FREE_CUSTOM_LIMIT, isAtCustomFreeLimit, loadFavoritesAsync, saveCustomS
 import { useAuth } from "@/context/AuthContext";
 import { ProModal } from "@/components/ProModal";
 import { CANONICAL_CLUBS, DRILLS_BY_GOAL, GOALS, type ClubGroup, type SessionDrill } from "@/lib/drills";
-import { fetchPlayableBag, type Club } from "@/lib/db";
+import { fetchPlayableBag, fetchYardages, type Club, type YardageMap } from "@/lib/db";
+import { standardCarry } from "@/lib/shots";
+import { MAX_TARGET_YARDS } from "@/lib/practicePlan";
 import { sortLongestFirst } from "@/lib/clubOrder";
 import { cn } from "@/lib/utils";
 import { Switch } from "@/components/ui/switch";
@@ -36,6 +38,9 @@ interface ClubOption {
   name: string;  // stored on the block and shown in the runner
   short: string; // chip label
   group?: ClubGroup;
+  carry?: number;   // the golfer's saved carry (Yardages), fills the block's target
+  typical?: number; // a standard carry for this club, the starting point when nothing is saved
+  noTarget?: boolean; // putter: no target yardage
 }
 
 function canonicalFor(id: string | undefined, name: string) {
@@ -51,7 +56,7 @@ function shortName(name: string, id?: string): string {
 
 // Only clubs in the golfer's bag, longest first: driver, woods, hybrids,
 // irons, wedges, putter. An empty bag falls back to a few common clubs.
-function clubOptions(bag: Club[]): ClubOption[] {
+function clubOptions(bag: Club[], yardages: YardageMap): ClubOption[] {
   const source: Club[] = bag.length > 0
     ? bag
     : DEFAULT_CLUBS.map((name) => {
@@ -60,7 +65,17 @@ function clubOptions(bag: Club[]): ClubOption[] {
       });
   const seen = new Set<string>();
   return sortLongestFirst(source.filter((c) => c.name && !seen.has(c.name) && seen.add(c.name)))
-    .map((c) => ({ name: c.name, short: shortName(c.name, c.id), group: canonicalFor(c.id, c.name)?.group }));
+    .map((c) => {
+      const saved = yardages[c.id]?.fullSwing;
+      const noTarget = c.type === "putter" || /putter/i.test(c.name);
+      return {
+        name: c.name,
+        short: shortName(c.name, c.id),
+        group: canonicalFor(c.id, c.name)?.group,
+        ...(saved && saved > 0 && !noTarget ? { carry: saved } : {}),
+        ...(noTarget ? { noTarget } : { typical: standardCarry(c) }),
+      };
+    });
 }
 
 // Small label over each block, from its club. Order is never changed.
@@ -111,6 +126,7 @@ interface BlockValue {
   target: string;
   radius?: number;  // dispersion circle in yards
   oneShot: boolean; // a single Make or Miss pressure shot
+  yards?: number;   // target carry; filled from the club's saved yardage
 }
 
 interface BuilderBlock extends BlockValue {
@@ -153,6 +169,7 @@ function toDrills(blocks: BuilderBlock[]): SessionDrill[] {
     unit: "balls",
     section: sectionFor(b.group),
     ...(b.aid ? { aid: b.aid } : {}),
+    ...(b.yards && b.club && b.club !== ANY_CLUB ? { yards: b.yards } : {}),
     ...(b.scored
       ? { score: { need: needFor(b), ...(b.target.trim() ? { target: b.target.trim() } : {}), ...(b.radius ? { radius: b.radius } : {}) } }
       : {}),
@@ -181,7 +198,8 @@ export default function CustomSessionBuilderPage() {
   const [customName, setCustomName] = useState("");
   const [blocks, setBlocks] = useState<BuilderBlock[]>([]);
   const [bag, setBag] = useState<Club[]>([]);
-  const clubs = useMemo(() => clubOptions(bag), [bag]);
+  const [yardages, setYardages] = useState<YardageMap>({});
+  const clubs = useMemo(() => clubOptions(bag, yardages), [bag, yardages]);
   const [aids, setAids] = useState<string[]>(loadCachedAids);
   // The block being set up in the Add block sheet. Club, balls and circle size
   // stay for the next block; the rest clears after each Add.
@@ -206,6 +224,7 @@ export default function CustomSessionBuilderPage() {
 
   useEffect(() => {
     fetchPlayableBag().then(setBag).catch(() => {});
+    fetchYardages().then(setYardages).catch(() => {});
     fetchTrainingAids().then(setAids).catch(() => {});
   }, []);
 
@@ -685,6 +704,9 @@ function BlockCard({
           <button type="button" onClick={toggle} aria-expanded={open} className="flex min-w-0 flex-1 items-center gap-2.5 py-1 text-left">
             <span className="w-5 shrink-0 text-center font-stats text-[17px] text-muted-foreground">{index + 1}</span>
             <span className="truncate text-[16px] font-bold">{block.club || ANY_CLUB}</span>
+            {block.yards && block.club !== ANY_CLUB && (
+              <span className="shrink-0 text-[13px] font-semibold tabular-nums text-muted-foreground">{block.yards} yds</span>
+            )}
             {scored && <Target className="h-4 w-4 shrink-0 text-gold" aria-label="Scored" />}
           </button>
           {block.oneShot && scored ? (
@@ -822,7 +844,13 @@ function BlockEditor({
   compact?: boolean;     // inside a block card: clubs scroll in one row
 }) {
   const scored = value.scored || forceScored;
-  const setClub = (club: string) => onChange({ club, group: clubs.find((c) => c.name === club)?.group });
+  // Picking a club fills the target with its saved carry (nothing saved: empty, ask for one).
+  const setClub = (club: string) => {
+    const opt = clubs.find((c) => c.name === club);
+    onChange({ club, group: opt?.group, yards: opt?.carry });
+  };
+  const clubOpt = clubs.find((c) => c.name === value.club);
+  const showTarget = !!value.club && value.club !== ANY_CLUB && !clubOpt?.noTarget;
   const options = clubs.some((c) => c.name === value.club) || !value.club || value.club === ANY_CLUB
     ? clubs
     : [{ name: value.club, short: value.club }, ...clubs];
@@ -856,6 +884,17 @@ function BlockEditor({
             </button>
           ))}
         </div>
+      )}
+
+      {/* Target yardage */}
+      {showTarget && (
+        <TargetField
+          yards={value.yards}
+          carry={clubOpt?.carry}
+          typical={clubOpt?.typical}
+          club={value.club}
+          onChange={(yards) => onChange({ yards })}
+        />
       )}
 
       {/* Balls */}
@@ -892,7 +931,7 @@ function BlockEditor({
             />
           </label>
         )}
-        {scored && <ScoreFields value={value} onChange={onChange} />}
+        {scored && <ScoreFields value={value} onChange={onChange} yards={showTarget ? value.yards : undefined} />}
       </div>
 
       <MoreFields value={value} onChange={onChange} aids={aids} onAddAid={onAddAid} scored={scored} />
@@ -900,9 +939,82 @@ function BlockEditor({
   );
 }
 
+// ─── Target yardage ──────────────────────────────────────────────────────────
+
+// Every block with a club gets a target: the club's saved carry, changed with
+// - / + by 5 or typed. No saved carry: empty, asking for a number.
+function TargetField({
+  yards,
+  carry,
+  typical,
+  club,
+  onChange,
+}: {
+  yards?: number;
+  carry?: number;
+  typical?: number;
+  club: string;
+  onChange: (yards: number | undefined) => void;
+}) {
+  const clamp = (n: number) => Math.max(5, Math.min(MAX_TARGET_YARDS, Math.round(n)));
+  const step = (d: number) => {
+    const base = yards ?? carry ?? typical ?? 150;
+    onChange(clamp(yards === undefined ? base : Math.round((base + d) / 5) * 5));
+  };
+  return (
+    <>
+      <Label>Target</Label>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-1">
+          <button
+            type="button"
+            aria-label="5 yards shorter"
+            onClick={() => step(-5)}
+            className="h-11 w-11 rounded-full border border-border bg-background flex items-center justify-center active:bg-muted"
+          >
+            <Minus className="h-4 w-4" />
+          </button>
+          <input
+            type="number"
+            inputMode="numeric"
+            aria-label="Target yards"
+            value={yards ?? ""}
+            placeholder={typical ? String(typical) : "150"}
+            onChange={(e) => {
+              const n = parseInt(e.target.value, 10);
+              onChange(Number.isFinite(n) && n > 0 ? Math.min(MAX_TARGET_YARDS, n) : undefined);
+            }}
+            className="h-11 w-[4.5rem] bg-transparent text-center font-stats text-[30px] outline-none tabular-nums placeholder:text-muted-foreground/35"
+          />
+          <button
+            type="button"
+            aria-label="5 yards longer"
+            onClick={() => step(5)}
+            className="h-11 w-11 rounded-full border border-border bg-background flex items-center justify-center active:bg-muted"
+          >
+            <Plus className="h-4 w-4" />
+          </button>
+          <span className="ml-1 text-[15px] font-bold text-muted-foreground">yds</span>
+        </div>
+        {carry !== undefined && yards !== carry && (
+          <Chip active={false} onClick={() => onChange(carry)} label={`Back to your ${carry} yard carry`}>
+            Your carry {carry}
+          </Chip>
+        )}
+      </div>
+      {carry === undefined && (
+        <p className="mt-2 text-[12.5px] leading-snug text-muted-foreground">
+          {yards === undefined && <>No yardage saved for {club}. Type your carry above. </>}
+          Save your carries in <span className="font-semibold text-foreground">Yardages</span> on Home and every block fills in by itself.
+        </p>
+      )}
+    </>
+  );
+}
+
 // ─── Scoring: pass mark, one shot, dispersion circle ─────────────────────────
 
-function ScoreFields({ value, onChange }: { value: BlockValue; onChange: (patch: Partial<BlockValue>) => void }) {
+function ScoreFields({ value, onChange, yards }: { value: BlockValue; onChange: (patch: Partial<BlockValue>) => void; yards?: number }) {
   return (
     <div className="animate-in fade-in duration-200">
       <label className="mt-3 flex items-center justify-between gap-3 border-t border-border pt-3">
@@ -924,7 +1036,7 @@ function ScoreFields({ value, onChange }: { value: BlockValue; onChange: (patch:
       )}
 
       <div className="mt-3 border-t border-border pt-3">
-        <DispersionPicker radius={value.radius} onChange={(radius) => onChange({ radius })} />
+        <DispersionPicker radius={value.radius} yards={yards} onChange={(radius) => onChange({ radius })} />
       </div>
     </div>
   );
