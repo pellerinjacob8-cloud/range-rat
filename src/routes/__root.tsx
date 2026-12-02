@@ -6,6 +6,7 @@ import { fetchProfile } from "@/lib/db";
 import { supabase } from "@/lib/supabase";
 import { track } from "@/lib/trackEvent";
 import { rememberEmailLanding, takeLandingPath } from "@/lib/combineShare";
+import { InstallPrompt } from "@/components/InstallPrompt";
 
 function NotFoundComponent() {
   return (
@@ -161,7 +162,12 @@ function AuthGate() {
     );
   }
 
-  return <Outlet />;
+  return (
+    <>
+      <Outlet />
+      {session && <InstallPrompt />}
+    </>
+  );
 }
 
 class ErrorBoundary extends Component<{ children: ReactNode }, { hasError: boolean }> {

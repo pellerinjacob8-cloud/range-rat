@@ -5,9 +5,11 @@ import { getRouter } from "./router";
 import { ThemeProvider } from "./context/ThemeContext";
 import { Toaster } from "./components/ui/sonner";
 import { initSentry } from "./lib/sentry";
+import { initInstallCapture } from "./lib/pwa";
 import "./styles.css";
 
 initSentry();
+initInstallCapture();
 
 const router = getRouter();
 

@@ -1,0 +1,166 @@
+import { useEffect, useState } from "react";
+import { useLocation } from "@tanstack/react-router";
+import { X, Share, SquarePlus, EllipsisVertical, Ellipsis, ArrowDown, Check, Smartphone } from "lucide-react";
+import {
+  canNativeInstall,
+  dismissInstallPrompt,
+  iosSafariVersion,
+  isAndroidDevice,
+  isIOSSafari,
+  isInAppBrowser,
+  markHomeScreenInstalled,
+  onInstallPromptQueued,
+  onNativeInstallReady,
+  runNativeInstall,
+  shouldShowInstallPrompt,
+} from "@/lib/pwa";
+
+function StepNum({ n }: { n: number }) {
+  return (
+    <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-primary/10 text-[13px] font-bold text-primary">
+      {n}
+    </span>
+  );
+}
+
+// "Add to Home Screen" pop-up. Shows right after the first real action
+// (queueInstallPrompt), or on Home if it was never seen or a week has passed
+// since it was closed once. Never shows when opened from the home screen.
+export function InstallPrompt() {
+  const { pathname } = useLocation();
+  const [open, setOpen] = useState(false);
+  const [native, setNative] = useState(() => canNativeInstall());
+
+  // Short delay so the results screen lands first.
+  const showSoon = () => {
+    const t = setTimeout(() => {
+      if (shouldShowInstallPrompt()) setOpen(true);
+    }, 1200);
+    return () => clearTimeout(t);
+  };
+
+  useEffect(() => onInstallPromptQueued(() => { showSoon(); }), []);
+  useEffect(() => onNativeInstallReady(() => setNative(true)), []);
+  useEffect(() => {
+    if (pathname === "/") return showSoon();
+  }, [pathname]);
+
+  if (!open) return null;
+
+  const close = () => {
+    dismissInstallPrompt();
+    setOpen(false);
+  };
+  const added = () => {
+    markHomeScreenInstalled();
+    setOpen(false);
+  };
+  const install = async () => {
+    const accepted = await runNativeInstall();
+    setNative(false);
+    if (accepted) setOpen(false);
+    else close();
+  };
+
+  const inApp = isInAppBrowser();
+  const safari = isIOSSafari();
+  const newSafari = safari && (iosSafariVersion() ?? 0) >= 26;
+  const android = isAndroidDevice();
+  const showNative = native && android && !inApp;
+  // Arrow points at Safari's toolbar: Share in the middle, or ... at the right on Safari 26.
+  const arrow = safari ? (newSafari ? "right-6" : "left-1/2 -translate-x-1/2") : null;
+
+  return (
+    <div className="fixed inset-0 z-[60] flex items-end justify-center bg-black/50 px-4" onClick={close}>
+      <div
+        className={`w-full max-w-sm rounded-[22px] bg-background border border-border p-6 ${arrow ? "mb-24" : "mb-4"}`}
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="flex items-start justify-between gap-3">
+          <img src="/brand/icon-rr.png" alt="" className="h-14 w-14 rounded-[14px] border border-border" />
+          <button onClick={close} aria-label="Close" className="text-muted-foreground -mr-1 -mt-1 p-1">
+            <X className="h-5 w-5" />
+          </button>
+        </div>
+        <h2 className="mt-4 font-display text-[26px] leading-[1.05]">Put Range Rat on your home screen</h2>
+        <p className="mt-2 text-[14px] text-muted-foreground leading-relaxed">
+          One tap to open it next time you're at the range.
+        </p>
+
+        {showNative ? (
+          <button
+            onClick={install}
+            className="mt-5 h-14 w-full rounded-[14px] bg-primary text-white font-bold text-[14px] uppercase tracking-[0.06em] active:opacity-90 transition-opacity flex items-center justify-center gap-2"
+          >
+            <Smartphone className="h-4 w-4" /> Add to Home Screen
+          </button>
+        ) : (
+          <ol className="mt-5 space-y-3.5">
+            {inApp ? (
+              <>
+                <li className="flex items-center gap-3 text-[15px]">
+                  <StepNum n={1} />
+                  <span>Open this page in {android ? "Chrome" : "Safari"} from the app's menu.</span>
+                </li>
+                <li className="flex items-center gap-3 text-[15px]">
+                  <StepNum n={2} />
+                  <span>Then choose <span className="font-semibold">Add to Home Screen</span>.</span>
+                </li>
+              </>
+            ) : android ? (
+              <>
+                <li className="flex items-center gap-3 text-[15px]">
+                  <StepNum n={1} />
+                  <span className="flex items-center gap-1.5">
+                    Tap the <EllipsisVertical className="h-4 w-4 text-primary" /> menu in your browser.
+                  </span>
+                </li>
+                <li className="flex items-center gap-3 text-[15px]">
+                  <StepNum n={2} />
+                  <span>Choose <span className="font-semibold">Add to Home screen</span> or <span className="font-semibold">Install</span>.</span>
+                </li>
+              </>
+            ) : (
+              <>
+                <li className="flex items-center gap-3 text-[15px]">
+                  <StepNum n={1} />
+                  <span className="flex flex-wrap items-center gap-1.5">
+                    {newSafari ? (
+                      <>Tap <Ellipsis className="h-4 w-4 text-primary" /> below, then <Share className="h-4 w-4 text-primary" /> Share.</>
+                    ) : (
+                      <>Tap the <Share className="h-4 w-4 text-primary" /> Share button {safari ? "below" : "in your browser"}.</>
+                    )}
+                  </span>
+                </li>
+                <li className="flex items-center gap-3 text-[15px]">
+                  <StepNum n={2} />
+                  <span className="flex flex-wrap items-center gap-1.5">
+                    Choose <span className="font-semibold">Add to Home Screen</span> <SquarePlus className="h-4 w-4 text-primary" />
+                  </span>
+                </li>
+              </>
+            )}
+          </ol>
+        )}
+
+        <p className="mt-5 rounded-[14px] bg-primary/5 px-4 py-3 text-[13px] leading-relaxed text-foreground">
+          The App Store app is coming this spring. Add it now and you'll be first to know.
+        </p>
+
+        <button
+          onClick={added}
+          className="mt-4 h-12 w-full rounded-[14px] border border-border bg-card text-foreground font-bold text-[13px] uppercase tracking-[0.06em] active:bg-muted transition-colors flex items-center justify-center gap-2"
+        >
+          <Check className="h-4 w-4" /> I've added it
+        </button>
+      </div>
+
+      {arrow && (
+        <div className={`pointer-events-none absolute bottom-6 ${arrow} flex flex-col items-center text-white`}>
+          {newSafari ? <Ellipsis className="h-5 w-5" /> : <Share className="h-5 w-5" />}
+          <ArrowDown className="mt-1 h-9 w-9 animate-bounce" strokeWidth={2.5} />
+        </div>
+      )}
+    </div>
+  );
+}

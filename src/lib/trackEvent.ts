@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { supabase as appSupabase } from "@/lib/supabase";
+import { queueInstallPrompt } from "@/lib/pwa";
 
 // Product usage events, stored in public.app_events (supabase-migration-app-events.sql).
 // Only non-personal details go in properties: no emails, names, or free text.
@@ -28,8 +29,21 @@ export async function trackEvent(supabase: SupabaseClient, eventName: string, pr
 
 // App call sites: the shared client, without awaiting.
 export function track(eventName: string, properties: Props = {}): void {
+  if (INSTALL_TRIGGERS.has(eventName)) queueInstallPrompt();
   void trackEvent(appSupabase, eventName, properties);
 }
+
+// The first real action (any session, game or test finished, bag or yardages
+// saved) queues the Add to Home Screen pop-up. Logging a round queues it in
+// profile.tsx. queueInstallPrompt skips onboarding and only queues once.
+const INSTALL_TRIGGERS = new Set([
+  "session_completed",
+  "game_completed",
+  "test_completed",
+  "bag_saved",
+  "yardages_saved",
+  "yardages_printed",
+]);
 
 // For screens that autosave on every edit (bag, yardages): send one event
 // after the edits settle instead of one per change.
