@@ -1,0 +1,108 @@
+import { CIRCLE_SIZES } from "@/lib/drills";
+import { cn } from "@/lib/utils";
+
+// Top-down target for scored blocks: a flag in the middle and a circle around
+// it showing how close a ball has to finish to count as a hit. Drawn to scale,
+// so 15 yds really is three times 5 yds.
+
+const MAX_YDS = 15;
+
+function Flag({ cx, cy, size }: { cx: number; cy: number; size: number }) {
+  return (
+    <g>
+      <ellipse cx={cx} cy={cy} rx={size * 0.28} ry={size * 0.12} fill="#0b2a14" opacity={0.55} />
+      <line x1={cx} y1={cy} x2={cx} y2={cy - size} stroke="currentColor" strokeWidth={size * 0.07} strokeLinecap="round" className="text-foreground" />
+      <path d={`M ${cx} ${cy - size} L ${cx + size * 0.62} ${cy - size * 0.8} L ${cx} ${cy - size * 0.6} Z`} fill="#d64545" />
+    </g>
+  );
+}
+
+// Big interactive version for the builder: the target plus size chips.
+export function DispersionPicker({ radius, onChange }: { radius?: number; onChange: (yds: number) => void }) {
+  const W = 300, H = 170, cx = W / 2, cy = H / 2;
+  const maxR = 76; // px for 15 yds
+  const scale = radius ? radius / MAX_YDS : 0;
+  return (
+    <div>
+      <div className="overflow-hidden rounded-[14px] border border-border">
+        <svg viewBox={`0 0 ${W} ${H}`} className="block h-auto w-full" role="img" aria-label={radius ? `Circle of ${radius} yards around the target` : "Target"}>
+          <defs>
+            <radialGradient id="rr-turf" cx="50%" cy="50%" r="65%">
+              <stop offset="0%" stopColor="#7cc48f" />
+              <stop offset="100%" stopColor="#4c9a63" />
+            </radialGradient>
+          </defs>
+          <rect width={W} height={H} fill="url(#rr-turf)" />
+          {/* Mowing stripes */}
+          {Array.from({ length: 8 }, (_, i) => (
+            <rect key={i} x={i * 40 - 10} y={0} width={20} height={H} fill="#ffffff" opacity={0.05} />
+          ))}
+          {/* Guide rings for every size */}
+          {CIRCLE_SIZES.map((y) => (
+            <circle key={y} cx={cx} cy={cy} r={(y / MAX_YDS) * maxR} fill="none" stroke="#ffffff" strokeOpacity={0.35} strokeDasharray="3 4" strokeWidth={1} />
+          ))}
+          {/* The circle that counts */}
+          <circle
+            cx={cx}
+            cy={cy}
+            r={maxR}
+            fill="#ffffff"
+            fillOpacity={0.22}
+            stroke="#ffffff"
+            strokeWidth={2.5 / Math.max(scale, 0.2)}
+            style={{
+              transform: `scale(${scale})`,
+              transformOrigin: `${cx}px ${cy}px`,
+              transition: "transform 380ms cubic-bezier(0.34, 1.56, 0.64, 1)",
+            }}
+          />
+          <Flag cx={cx} cy={cy} size={30} />
+          {radius && (
+            <text
+              x={cx + (radius / MAX_YDS) * maxR * 0.71 + 4}
+              y={cy + (radius / MAX_YDS) * maxR * 0.71 + 14}
+              fill="#ffffff"
+              fontSize={13}
+              fontWeight={700}
+              style={{ transition: "all 380ms ease-out" }}
+            >
+              {radius} yds
+            </text>
+          )}
+        </svg>
+      </div>
+      <div className="mt-2.5 grid grid-cols-4 gap-1.5">
+        {CIRCLE_SIZES.map((y) => (
+          <button
+            key={y}
+            type="button"
+            onClick={() => onChange(y)}
+            aria-pressed={radius === y}
+            className={cn(
+              "h-10 rounded-full border text-[14px] font-bold tabular-nums transition-colors",
+              radius === y ? "border-primary bg-primary text-primary-foreground" : "border-border bg-background active:bg-muted",
+            )}
+          >
+            {y} yds
+          </button>
+        ))}
+      </div>
+      <p className="mt-2 text-center text-[13.5px] font-semibold text-muted-foreground">
+        {radius ? <>Hit = inside <span className="text-foreground">{radius} yds</span> of your target.</> : "Tap a size to set the circle."}
+      </p>
+    </div>
+  );
+}
+
+// Small badge for the runner, shared pages and block cards.
+export function CircleBadge({ radius, className }: { radius: number; className?: string }) {
+  const S = 44, c = S / 2;
+  const r = 6 + (radius / MAX_YDS) * 14;
+  return (
+    <svg viewBox={`0 0 ${S} ${S}`} className={cn("h-11 w-11 shrink-0", className)} aria-hidden>
+      <circle cx={c} cy={c} r={c} fill="#5fae76" />
+      <circle cx={c} cy={c} r={r} fill="#ffffff" fillOpacity={0.25} stroke="#ffffff" strokeWidth={1.75} />
+      <Flag cx={c} cy={c + 4} size={13} />
+    </svg>
+  );
+}

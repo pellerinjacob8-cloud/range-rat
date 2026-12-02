@@ -74,3 +74,19 @@ export function sortForYardages<T extends OrderClub>(clubs: T[]): T[] {
     .sort((a, b) => group(a.c) - group(b.c) || shortness(b.c) - shortness(a.c) || a.i - b.i)
     .map(({ c }) => c);
 }
+
+/**
+ * Longest club first, for pickers: driver, woods, hybrids, irons (low number
+ * first), wedges (low loft first), putter. Works on a flat list with no
+ * iron-set rows, so a loose "2i" lands with the irons, never after a wedge.
+ */
+export function sortLongestFirst<T extends OrderClub>(clubs: T[]): T[] {
+  const group = (c: T) =>
+    c.type === "driver" || /driver/i.test(c.name) ? 0 : c.type === "wood" ? 1 : c.type === "hybrid" ? 2 : isWedge(c) ? 4 : c.type === "iron" ? 3 : c.type === "putter" ? 5 : 6;
+  const length = (c: T) => (isWedge(c) ? wedgeLoft(c) : clubNumber(c) ?? 99);
+  return clubs
+    .filter((c) => c.type !== "iron-set")
+    .map((c, i) => ({ c, i }))
+    .sort((a, b) => group(a.c) - group(b.c) || length(a.c) - length(b.c) || a.i - b.i)
+    .map(({ c }) => c);
+}

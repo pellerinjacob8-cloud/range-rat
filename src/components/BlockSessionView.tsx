@@ -14,6 +14,7 @@ import {
 import { cn } from "@/lib/utils";
 import type { PracticeBlock } from "@/lib/practicePlan";
 import { tallyOf, type BlockTaps } from "@/lib/blockScores";
+import { CircleBadge } from "@/components/DispersionCircle";
 
 const HINT_KEY = "range-rat:seen-block-hint";
 
@@ -78,6 +79,7 @@ export function BlockSessionView({ blocks, index, onIndexChange, taps, onTapsCha
   const blockTaps = block ? taps?.[block.id] ?? "" : "";
   const tally = block ? tallyOf(block, blockTaps) : null;
   const tallyFull = !!tally && tally.hits + tally.misses >= tally.balls;
+  const oneShot = !!tally && tally.balls === 1;
   const tap = (c: "h" | "m") => {
     if (!block || !tally || tallyFull) return;
     onTapsChange?.(block.id, blockTaps + c);
@@ -140,7 +142,19 @@ export function BlockSessionView({ blocks, index, onIndexChange, taps, onTapsCha
             <p className="mt-2 text-[13px] font-bold uppercase tracking-[0.12em] text-muted-foreground">Aid: {block.aid}</p>
           )}
 
-          {tally ? (
+          {tally && oneShot ? (
+            <>
+              <p className="mt-5 text-[12px] font-bold uppercase tracking-[0.2em] text-muted-foreground">One shot</p>
+              <p
+                className={cn(
+                  "mt-1 font-display text-[64px] leading-none",
+                  tally.status === "passed" ? "text-primary" : tally.status === "missed" ? "text-destructive" : "text-foreground",
+                )}
+              >
+                {tally.status === "passed" ? "Made it" : tally.status === "missed" ? "Missed" : "Make it count"}
+              </p>
+            </>
+          ) : tally ? (
             <>
               <p className="mt-5 font-stats text-[88px] leading-none tabular-nums text-foreground">
                 {tally.hits}<span className="text-[40px] text-muted-foreground"> of {tally.balls}</span>
@@ -168,6 +182,12 @@ export function BlockSessionView({ blocks, index, onIndexChange, taps, onTapsCha
           )}
 
           <p className={cn("max-w-[320px] text-[19px] font-semibold leading-snug text-foreground", tally ? "mt-5" : "mt-7")}>{block.cue}</p>
+          {block.score?.radius && (
+            <div className="mt-3 inline-flex items-center gap-2.5 rounded-full border border-border bg-card py-1 pl-1 pr-4">
+              <CircleBadge radius={block.score.radius} className="h-9 w-9" />
+              <span className="text-[14px] font-bold">Hit = inside {block.score.radius} yds</span>
+            </div>
+          )}
           {block.score?.target && (
             <p className="mt-2 inline-flex items-center gap-1.5 text-[14px] font-semibold text-gold">
               <Target className="h-4 w-4" /> {block.score.target}
@@ -186,7 +206,7 @@ export function BlockSessionView({ blocks, index, onIndexChange, taps, onTapsCha
 
           {showHint && safeIndex === 0 && (
             <p className="mt-5 text-[13px] text-muted-foreground">
-              {tally ? "Tap Hit or Miss after each ball, then tap Next." : "Hit your balls, then tap Next."}
+              {oneShot ? "Tap Make or Miss, then tap Next." : tally ? "Tap Hit or Miss after each ball, then tap Next." : "Hit your balls, then tap Next."}
             </p>
           )}
         </div>
@@ -201,7 +221,7 @@ export function BlockSessionView({ blocks, index, onIndexChange, taps, onTapsCha
                 disabled={tallyFull}
                 className="flex h-16 items-center justify-center gap-2 rounded-[16px] border-2 border-primary bg-primary/5 text-[17px] font-bold uppercase tracking-[0.06em] text-primary active:bg-primary/15 disabled:opacity-40"
               >
-                <Check className="h-5 w-5" /> Hit
+                <Check className="h-5 w-5" /> {oneShot ? "Make" : "Hit"}
               </button>
               <button
                 type="button"

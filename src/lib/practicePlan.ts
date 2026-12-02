@@ -1,4 +1,4 @@
-import { CANONICAL_CLUBS, type BlockScore, type CanonicalClub, type SessionDrill } from "./drills";
+import { CANONICAL_CLUBS, CIRCLE_SIZES, type BlockScore, type CanonicalClub, type SessionDrill } from "./drills";
 import { phaseOf } from "./phases";
 
 // Range practice plan: a short, fixed list of blocks built from how a real
@@ -667,7 +667,8 @@ export function cleanScore(raw: unknown, balls: number): { score: BlockScore } |
   const need = typeof r.need === "number" && Number.isFinite(r.need) ? Math.round(r.need) : NaN;
   if (!(need >= 1)) return null;
   const target = typeof r.target === "string" ? r.target.trim().slice(0, 60) : "";
-  return { score: { need: Math.min(need, Math.round(balls)), ...(target ? { target } : {}) } };
+  const radius = (CIRCLE_SIZES as readonly number[]).includes(r.radius as number) ? (r.radius as number) : undefined;
+  return { score: { need: Math.min(need, Math.round(balls)), ...(target ? { target } : {}), ...(radius ? { radius } : {}) } };
 }
 
 // Blocks are stored in favorites as SessionDrill rows so the existing tables

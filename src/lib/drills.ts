@@ -65,10 +65,14 @@ export interface SessionDrill {
 
 // A block the golfer scores ball by ball. Pass means at least `need` hits
 // out of the block's balls. `target` is an optional short goal line.
+// `radius` is the dispersion circle in yards: a hit lands inside it.
 export interface BlockScore {
   need: number;
   target?: string;
+  radius?: number;
 }
+
+export const CIRCLE_SIZES = [3, 5, 10, 15] as const;
 
 // ─── Canonical club registry ─────────────────────────────────────────────────
 // Single source of truth for club names, groups, and sort order.

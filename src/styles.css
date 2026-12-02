@@ -202,3 +202,27 @@
     line-height: 0.95;
   }
 }
+
+/* Session builder: a new block drops into the list, the counter bumps when
+   the golf ball lands, and the Add block button pulses once. */
+@keyframes rr-drop-in {
+  0% { opacity: 0; transform: translateY(-14px) scale(0.97); }
+  60% { opacity: 1; transform: translateY(3px) scale(1.01); }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+@keyframes rr-bump {
+  0% { transform: scale(1); }
+  35% { transform: scale(1.22); }
+  65% { transform: scale(0.94); }
+  100% { transform: scale(1); }
+}
+@keyframes rr-pulse {
+  0% { box-shadow: 0 0 0 0 color-mix(in oklab, var(--primary) 45%, transparent); }
+  100% { box-shadow: 0 0 0 14px transparent; }
+}
+.rr-drop-in { animation: rr-drop-in 420ms cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.rr-bump { animation: rr-bump 380ms ease-out; }
+.rr-pulse { animation: rr-pulse 700ms ease-out 1; }
+@media (prefers-reduced-motion: reduce) {
+  .rr-drop-in, .rr-bump, .rr-pulse { animation: none; }
+}

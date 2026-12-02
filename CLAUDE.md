@@ -68,6 +68,13 @@ Pro is checked with `isPro` from `src/context/AuthContext.tsx` (reads `profiles.
 - Done screen: "Passed X of Y scored blocks" with each block. Saved to `sessions.block_scores` (jsonb, `supabase-migration-block-scores.sql`; saves fall back without it). My Sessions and Saved cards show Last and Best for that session; the calendar day detail adds the pass line. Not on the Test tab.
 - Shared links carry the score settings, so a receiver takes the same test. Access follows the builder (free keeps 1 custom session, Pro unlimited).
 
+## Session builder layout (2026-12-02)
+
+- `/custom-session` works like a food ordering app: "+ Add block" opens a sheet (club grid from the bag only, longest first via `sortLongestFirst` in `src/lib/clubOrder.ts`; balls with - / + and 5, 10, 15 chips; Score this block; More for cue, tip, target note, drills, aid). "Add to session" closes the sheet and a golf ball arcs into the top counter (`flyBall` in `src/lib/flyBall.ts`, skipped with reduced motion). No templates, no preview step: Save or Start session from the footer.
+- Block cards are one line (club, balls stepper, target icon if scored), open in place, have Add again (copy below, opened) and swipe left to remove with an Undo toast.
+- Scored blocks: One shot (1 ball, Make or Miss) and a dispersion circle saved as `score.radius` (3, 5, 10 or 15 yds, default 5; `CIRCLE_SIZES` in `drills.ts`, checked by `cleanScore`). Shown in the runner and on `/s/<code>`. Older scored blocks have no radius and show no circle.
+- Names are automatic ("Wedges · 30 balls") until renamed. Later: auto session timing.
+
 ## Build a test (2026-12-02)
 
 - Test tab "Your tests" section: "Build a test" opens `/custom-session?mode=test` (every block scored, no switch). Saves to `custom_tests` (`supabase-migration-custom-tests.sql`, with grants; in `api/delete-account.ts`), never My Sessions. Logic and local copies in `src/lib/customTests.ts`.
