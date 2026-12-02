@@ -6,7 +6,9 @@ import { loadProfileName } from "@/lib/profile";
 import { loadActiveMarker, clearActiveSession } from "@/lib/active-session";
 import { useAuth } from "@/context/AuthContext";
 import { ProModal } from "@/components/ProModal";
-import { fetchPlayableBag, fetchSessions, fetchYardages } from "@/lib/db";
+import { fetchHandicapHistory, fetchPlayableBag, fetchSessions, fetchYardages } from "@/lib/db";
+import { buildEvents, fetchTestsAndCombine, weeklyStreak, type ActivityEvent, type StreakInfo } from "@/lib/activity";
+import { StreakSheet } from "@/components/StreakSheet";
 import { fetchTrainingAids } from "@/lib/trainingAids";
 import { loadTestAttempts, syncTestAttempts, passMark, testDef, type TestAttempt } from "@/lib/tests";
 import { pickUpNext } from "@/lib/upNext";
@@ -31,10 +33,6 @@ export const Route = createFileRoute("/")({
   component: Home,
 });
 
-function dayKey(d: Date) {
-  return `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
-}
-
 // Most recent Sunday at local midnight, used to scope the "This week" stat.
 function startOfWeek(d: Date): Date {
   const x = new Date(d);
@@ -43,17 +41,7 @@ function startOfWeek(d: Date): Date {
   return x;
 }
 
-function calcStreak(sessions: { completedAt: string }[]): number {
-  const dates = new Set(sessions.map(s => dayKey(new Date(s.completedAt))));
-  if (dates.size === 0) return 0;
-  const start = new Date();
-  start.setHours(0, 0, 0, 0);
-  if (!dates.has(dayKey(start))) start.setDate(start.getDate() - 1);
-  let streak = 0;
-  const cur = new Date(start);
-  while (dates.has(dayKey(cur))) { streak++; cur.setDate(cur.getDate() - 1); }
-  return streak;
-}
+const CALENDAR_REASON = "Pro shows your whole golf year: past months, what you did each day, and your practice patterns.";
 
 function StatNum({ value, size }: { value: number; size: number }) {
   return (
@@ -84,21 +72,31 @@ function Home() {
   const latest = (all: TestAttempt[]) => all[all.length - 1] ?? null;
   const [lastTest, setLastTest] = useState<TestAttempt | null>(() => latest(loadTestAttempts()));
   useEffect(() => { syncTestAttempts().then((all) => setLastTest(latest(all))); }, []);
-  const [stats, setStats] = useState({ sessions: 0, balls: 0, streak: 0 });
+  const [stats, setStats] = useState({ sessions: 0, balls: 0 });
+  // Weekly streak: sessions, tests, Combines and logged rounds all count
+  const [streak, setStreak] = useState<StreakInfo>({ current: 0, best: 0, thisWeekDone: false });
+  const [events, setEvents] = useState<ActivityEvent[]>([]);
+  const [streakOpen, setStreakOpen] = useState(false);
   const [hasHistory, setHasHistory] = useState(false);
   const [statsStatus, setStatsStatus] = useState<"loading" | "ready" | "error">("loading");
 
   const loadStats = useCallback(() => {
     setStatsStatus("loading");
-    fetchSessions()
-      .then((sessions) => {
-        const streak = calcStreak(sessions);
+    Promise.all([
+      fetchSessions(),
+      fetchHandicapHistory().catch(() => []),
+      fetchTestsAndCombine().catch(() => ({ tests: [], combine: [] })),
+    ])
+      .then(([sessions, rounds, { tests, combine }]) => {
+        const all = buildEvents({ sessions, tests, combine, rounds });
+        setEvents(all);
+        setStreak(weeklyStreak(all));
         const weekStart = startOfWeek(new Date());
         // Home is a "this week" snapshot; profile holds the all-time totals.
         const weekSessions = sessions.filter((s) => new Date(s.completedAt) >= weekStart);
         const thisWeek = weekSessions.length;
         const weekBalls = weekSessions.reduce((sum, s) => sum + s.totalBalls, 0);
-        setStats({ sessions: thisWeek, balls: weekBalls, streak });
+        setStats({ sessions: thisWeek, balls: weekBalls });
         setHasHistory(sessions.length > 0);
         setStatsStatus("ready");
       })
@@ -228,7 +226,6 @@ function Home() {
           {[
             { eyebrow: "Sessions", value: stats.sessions, sub: "this week" },
             { eyebrow: "Balls", value: stats.balls, sub: "this week" },
-            { eyebrow: "Streak", value: stats.streak, sub: "days" },
           ].map(({ eyebrow, value, sub }) => (
             <div
               key={eyebrow}
@@ -243,6 +240,21 @@ function Home() {
               </p>
             </div>
           ))}
+          {/* Weekly streak: tap for this month's calendar */}
+          <button
+            type="button"
+            onClick={() => setStreakOpen(true)}
+            aria-label={`${streak.current} week streak. Open calendar`}
+            className="rounded-[22px] border border-border bg-card p-3 text-center active:bg-muted transition-colors"
+          >
+            <Eyebrow>Streak</Eyebrow>
+            <div className="mt-1">
+              <StatNum value={streak.current} size={32} />
+            </div>
+            <p className="mt-0.5 text-[12px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
+              {streak.current === 1 ? "week" : "weeks"}
+            </p>
+          </button>
         </div>
       )}
 
@@ -283,10 +295,20 @@ function Home() {
         </button>
       )}
 
+      <StreakSheet
+        open={streakOpen}
+        onClose={() => setStreakOpen(false)}
+        streak={streak}
+        events={events}
+        isPro={isPro}
+        onLocked={() => { setStreakOpen(false); setProReason(CALENDAR_REASON); }}
+      />
+
       <ProModal
         open={proReason !== null}
         onClose={() => setProReason(null)}
         reason={proReason ?? undefined}
+        feature={proReason === CALENDAR_REASON ? "golf_calendar" : undefined}
       />
     </AppShell>
   );

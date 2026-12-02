@@ -5,6 +5,11 @@ import { useMemo, useState, useEffect, useRef } from "react";
 import { toast } from "sonner";
 import { BarChart2, Briefcase, Check, ChevronDown, ChevronLeft, ChevronRight, Crown, Flag, LogOut, Mail, Moon, Pencil, Plus, Ruler, Settings, Sun, Target, Trash2, X, Zap } from "lucide-react";
 import { TrainingAidsSection } from "@/components/TrainingAidsSection";
+import { GolfCalendar } from "@/components/GolfCalendar";
+import { streakLine } from "@/components/StreakSheet";
+import { buildEvents, fetchTestsAndCombine, weeklyStreak } from "@/lib/activity";
+import type { TestAttempt } from "@/lib/tests";
+import type { CombineAttempt } from "@/lib/combine";
 import { AppShell } from "@/components/AppShell";
 import { cn } from "@/lib/utils";
 import { useTheme } from "@/context/ThemeContext";
@@ -138,6 +143,8 @@ function ProfilePage() {
   });
   const [homeScreenDone, setHomeScreenDone] = useState(() => isHomeScreenDone());
   const [installOpen, setInstallOpen] = useState(false);
+  const [testsAndCombine, setTestsAndCombine] = useState<{ tests: TestAttempt[]; combine: CombineAttempt[] }>({ tests: [], combine: [] });
+  const [calendarProOpen, setCalendarProOpen] = useState(false);
 
   useEffect(() => {
     fetchProfile().then((p) => {
@@ -156,6 +163,7 @@ function ProfilePage() {
     fetchBag().then((b) => setHasBag(b.length > 0));
     fetchYardages().then((y) => setHasYardages(Object.keys(y).length > 0));
     fetchEmailsEnabled().then(setEmailsEnabled).catch(() => {});
+    fetchTestsAndCombine().then(setTestsAndCombine).catch(() => {});
   }, []);
 
   // null: unknown or the emails migration hasn't run, so the row stays hidden
@@ -307,21 +315,12 @@ function ProfilePage() {
 
   const totalBalls = allTimeSessions.reduce((s, x) => s + x.totalBalls, 0);
 
-  // Best streak
-  const bestStreak = useMemo(() => {
-    if (!allTimeSessions.length) return 0;
-    const dayKey = (d: Date) => `${d.getFullYear()}-${String(d.getMonth()).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-    const dates = [...new Set(allTimeSessions.map(s => dayKey(new Date(s.completedAt))))].sort();
-    let best = 1, cur = 1;
-    for (let i = 1; i < dates.length; i++) {
-      const prev = new Date(dates[i - 1]);
-      const curr = new Date(dates[i]);
-      const diff = (curr.getTime() - prev.getTime()) / (1000 * 60 * 60 * 24);
-      cur = diff === 1 ? cur + 1 : 1;
-      if (cur > best) best = cur;
-    }
-    return best;
-  }, [allTimeSessions]);
+  // Weekly streak and golf calendar: sessions, tests, Combines and rounds
+  const activity = useMemo(
+    () => buildEvents({ sessions: allTimeSessions, rounds: roundHistory, ...testsAndCombine }),
+    [allTimeSessions, roundHistory, testsAndCombine],
+  );
+  const streak = useMemo(() => weeklyStreak(activity), [activity]);
 
   // Sub-view: Bag or Yardage
   if (subView === "bag") {
@@ -546,7 +545,7 @@ function ProfilePage() {
           {[
             { eyebrow: "Sessions", value: String(allTimeSessions.length), sub: "logged" },
             { eyebrow: "Balls", value: totalBalls.toLocaleString(), sub: "hit" },
-            { eyebrow: "Best", value: String(bestStreak), sub: "day run" },
+            { eyebrow: "Best", value: String(streak.best), sub: "week run" },
           ].map(({ eyebrow, value, sub }) => (
             <div key={eyebrow} className="rounded-[18px] border border-border bg-card p-3 text-center">
               <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-muted-foreground">{eyebrow}</p>
@@ -554,6 +553,18 @@ function ProfilePage() {
               <p className="mt-0.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">{sub}</p>
             </div>
           ))}
+        </div>
+
+        {/* ── Golf calendar ── */}
+        <p className="mt-6 mb-3 text-[11px] font-bold uppercase tracking-[0.2em] text-muted-foreground">Golf calendar</p>
+        <div className="rounded-[22px] border border-border bg-card p-[18px]">
+          <div className="mb-4">
+            <p className="font-display text-[24px] leading-tight">
+              {streak.current} week streak
+            </p>
+            <p className="mt-1 text-[13px] text-muted-foreground leading-snug">{streakLine(streak)}</p>
+          </div>
+          <GolfCalendar events={activity} isPro={isPro} onLocked={() => setCalendarProOpen(true)} />
         </div>
 
         {/* ── On-Course Stats ── */}
@@ -884,6 +895,12 @@ function ProfilePage() {
       />
 
       <ProModal open={proOpen} onClose={() => setProOpen(false)} />
+      <ProModal
+        open={calendarProOpen}
+        onClose={() => setCalendarProOpen(false)}
+        feature="golf_calendar"
+        reason="Pro shows your whole golf year: past months, what you did each day, and your practice patterns."
+      />
     </AppShell>
   );
 }
