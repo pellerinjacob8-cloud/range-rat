@@ -42,7 +42,7 @@ export function StreakSheet({ open, onClose, streak, events, isPro, onLocked }: 
           <GolfCalendar events={events} isPro={isPro} onLocked={onLocked} />
         </div>
         <p className="mt-4 text-[12px] text-muted-foreground">
-          Sessions, tests, short game and logged rounds all count. Best run: {streak.best} {streak.best === 1 ? "week" : "weeks"}.{" "}
+          Sessions, tests, short game and rounds (course or sim) all count. Best run: {streak.best} {streak.best === 1 ? "week" : "weeks"}.{" "}
           <Link to="/profile" className="font-semibold text-primary">Calendar on Profile</Link>
         </p>
       </div>

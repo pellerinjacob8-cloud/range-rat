@@ -365,7 +365,9 @@ function PracticePage() {
       } catch {}
     }).catch(() => {}).finally(() => setProfileLoaded(true));
     fetchHandicapHistory().then((h) => {
-      const latest = h[h.length - 1];
+      // Built for you reads the last course round: sim rounds and index updates don't count
+      const courseRounds = h.filter((r) => r.kind === "round" && r.roundType !== "sim");
+      const latest = courseRounds[courseRounds.length - 1];
       if (latest) setLatestStats({ gir: latest.gir, fairways: latest.fairways, putts: latest.putts, upAndDowns: latest.upAndDowns });
     });
     fetchPlayableBag().then((b) => { setUserBag(b); setBagLoaded(true); }).catch(() => setBagLoaded(true));

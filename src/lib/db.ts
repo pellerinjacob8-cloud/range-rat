@@ -24,9 +24,17 @@ export interface Profile {
   handicap?: number;
 }
 
+export type RoundType = "course" | "sim";
+
+// handicap_history rows: an index update ("index", always has a handicap) or a
+// round played ("round", course or sim, no handicap). Before
+// supabase-migration-rounds.sql runs, rows with any stat count as rounds.
 export interface HandicapSnapshot {
   id: string;
-  handicap: number;
+  kind: "index" | "round";
+  roundType?: RoundType;
+  holes?: 9 | 18;
+  handicap?: number;
   gir?: number;
   fairways?: number;
   putts?: number;
@@ -153,17 +161,7 @@ export async function saveHandicapSnapshot(
     .select("id, handicap, gir, fairways, putts, up_and_downs, recorded_at")
     .single();
 
-  if (data) {
-    return {
-      id: data.id,
-      handicap: data.handicap,
-      gir: data.gir ?? undefined,
-      fairways: data.fairways ?? undefined,
-      putts: data.putts ?? undefined,
-      upAndDowns: data.up_and_downs ?? undefined,
-      recordedAt: data.recorded_at,
-    };
-  }
+  if (data) return { ...mapHistoryRow(data as HistoryRow), kind: "index" };
 
   // Fallback: stats columns may not exist yet, insert handicap only
   if (error) {
@@ -173,7 +171,7 @@ export async function saveHandicapSnapshot(
       .select("id, handicap, recorded_at")
       .single();
     if (!fallback) return null;
-    return { id: fallback.id, handicap: fallback.handicap, recordedAt: fallback.recorded_at };
+    return { ...mapHistoryRow(fallback as HistoryRow), kind: "index" };
   }
 
   return null;
@@ -185,9 +183,70 @@ export async function deleteHandicapSnapshot(id: string): Promise<void> {
   await supabase.from("handicap_history").delete().eq("id", id).eq("user_id", user.id);
 }
 
+type HistoryRow = {
+  id: string; handicap: number | null; recorded_at: string;
+  gir?: number | null; fairways?: number | null; putts?: number | null; up_and_downs?: number | null;
+  kind?: string | null; round_type?: string | null; holes?: number | null;
+};
+
+function mapHistoryRow(r: HistoryRow): HandicapSnapshot {
+  const hasStats = r.gir != null || r.fairways != null || r.putts != null || r.up_and_downs != null;
+  const kind = r.kind === "round" || r.kind === "index" ? r.kind : hasStats ? "round" : "index";
+  return {
+    id: r.id,
+    kind,
+    roundType: kind === "round" ? (r.round_type === "sim" ? "sim" : "course") : undefined,
+    holes: r.holes === 9 || r.holes === 18 ? r.holes : undefined,
+    handicap: r.handicap ?? undefined,
+    gir: r.gir ?? undefined,
+    fairways: r.fairways ?? undefined,
+    putts: r.putts ?? undefined,
+    upAndDowns: r.up_and_downs ?? undefined,
+    recordedAt: r.recorded_at,
+  };
+}
+
+/** Save a round played. Needs supabase-migration-rounds.sql; returns null on failure. */
+export async function saveRound(round: {
+  roundType: RoundType;
+  holes: 9 | 18;
+  gir?: number; fairways?: number; putts?: number; upAndDowns?: number;
+  recordedAt: string;
+}): Promise<HandicapSnapshot | null> {
+  const user = await getLocalUser();
+  if (!user) return null;
+  const { data, error } = await supabase
+    .from("handicap_history")
+    .insert({
+      user_id: user.id,
+      kind: "round",
+      round_type: round.roundType,
+      holes: round.holes,
+      handicap: null,
+      gir: round.gir ?? null,
+      fairways: round.fairways ?? null,
+      // Sim putting is often conceded, so sim rounds never store putts
+      putts: round.roundType === "sim" ? null : round.putts ?? null,
+      up_and_downs: round.upAndDowns ?? null,
+      recorded_at: round.recordedAt,
+    })
+    .select("id, handicap, gir, fairways, putts, up_and_downs, recorded_at, kind, round_type, holes")
+    .single();
+  if (error || !data) return null;
+  return mapHistoryRow(data as HistoryRow);
+}
+
 export async function fetchHandicapHistory(): Promise<HandicapSnapshot[]> {
   const user = await getLocalUser();
   if (!user) return [];
+
+  // With the rounds columns (supabase-migration-rounds.sql)
+  const { data: full } = await supabase
+    .from("handicap_history")
+    .select("id, handicap, gir, fairways, putts, up_and_downs, recorded_at, kind, round_type, holes")
+    .eq("user_id", user.id)
+    .order("recorded_at", { ascending: true });
+  if (full) return (full as HistoryRow[]).map(mapHistoryRow);
 
   // Try with stats columns first
   const { data, error } = await supabase
@@ -196,17 +255,7 @@ export async function fetchHandicapHistory(): Promise<HandicapSnapshot[]> {
     .eq("user_id", user.id)
     .order("recorded_at", { ascending: true });
 
-  if (data) {
-    return data.map(r => ({
-      id: r.id,
-      handicap: r.handicap,
-      gir: r.gir ?? undefined,
-      fairways: r.fairways ?? undefined,
-      putts: r.putts ?? undefined,
-      upAndDowns: r.up_and_downs ?? undefined,
-      recordedAt: r.recorded_at,
-    }));
-  }
+  if (data) return (data as HistoryRow[]).map(mapHistoryRow);
 
   // Fallback: stats columns may not exist yet
   if (error) {
@@ -216,7 +265,7 @@ export async function fetchHandicapHistory(): Promise<HandicapSnapshot[]> {
       .eq("user_id", user.id)
       .order("recorded_at", { ascending: true });
     if (!basic) return [];
-    return basic.map(r => ({ id: r.id, handicap: r.handicap, recordedAt: r.recorded_at }));
+    return (basic as HistoryRow[]).map(mapHistoryRow);
   }
 
   return [];
