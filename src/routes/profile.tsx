@@ -624,7 +624,7 @@ function ProfilePage() {
             </p>
             <p className="mt-1 text-[13px] text-muted-foreground leading-snug">{streakLine(streak)}</p>
           </div>
-          <GolfCalendar events={activity} isPro={isPro} onLocked={() => setCalendarProOpen(true)} />
+          <GolfCalendar events={activity} isPro={isPro} onLocked={() => setCalendarProOpen(true)} streak={streak.current} />
         </div>
 
         {/* ── On-Course Stats ── */}

@@ -1,5 +1,8 @@
-import { useMemo, useState } from "react";
-import { ChevronLeft, ChevronRight, Crown } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { ChevronLeft, ChevronRight, Crown, Share } from "lucide-react";
+import { toast } from "sonner";
+import { drawMonthCard, shareMonthCard } from "@/lib/monthShare";
+import { track } from "@/lib/trackEvent";
 import { cn } from "@/lib/utils";
 import {
   type ActivityEvent, type DayKind,
@@ -42,9 +45,10 @@ interface GolfCalendarProps {
   events: ActivityEvent[];
   isPro: boolean;
   onLocked: () => void;
+  streak?: number; // current weekly streak, shown on the shared image for this month
 }
 
-export function GolfCalendar({ events, isPro, onLocked }: GolfCalendarProps) {
+export function GolfCalendar({ events, isPro, onLocked, streak }: GolfCalendarProps) {
   const today = dayKey();
   const now = currentMonth();
   const [view, setView] = useState<"month" | "year">("month");
@@ -68,6 +72,35 @@ export function GolfCalendar({ events, isPro, onLocked }: GolfCalendarProps) {
 
   const insights = useMemo(() => (isPro ? yearInsights(events, shown.year) : null), [events, isPro, shown.year]);
   const selectedEvents = selected ? eventsOn(events, selected) : [];
+
+  // Share my month: draw the story image ahead of the tap (Safari only opens
+  // the share sheet straight from a tap). Free shares the current month,
+  // which is the only month free can see.
+  const isCurrent = idx === nowIdx;
+  const [card, setCard] = useState<Blob | null>(null);
+  const [sharing, setSharing] = useState(false);
+  useEffect(() => {
+    if (view !== "month") return;
+    let live = true;
+    setCard(null);
+    drawMonthCard(events, shown.year, shown.month, isCurrent && streak !== undefined ? streak : null)
+      .then((b) => { if (live) setCard(b); })
+      .catch(() => {});
+    return () => { live = false; };
+  }, [events, shown.year, shown.month, view, isCurrent, streak]);
+
+  const shareMonth = async () => {
+    if (!card) return;
+    setSharing(true);
+    const result = await shareMonthCard(card, shown.year, shown.month);
+    setSharing(false);
+    if (result === "shared" || result === "downloaded") {
+      track("calendar_shared", { current_month: isCurrent, method: result });
+      if (result === "downloaded") toast("Image saved. Post it to your story.");
+    } else if (result === "failed") {
+      toast.error("Couldn't share right now. Try again.");
+    }
+  };
 
   return (
     <div>
@@ -177,6 +210,13 @@ export function GolfCalendar({ events, isPro, onLocked }: GolfCalendarProps) {
       )}
 
       <CalendarLegend className="mt-3" />
+
+      {view === "month" && (
+        <button type="button" onClick={shareMonth} disabled={!card || sharing}
+          className="mt-3 w-full h-11 rounded-[12px] border border-border bg-background text-[13px] font-bold uppercase tracking-[0.06em] text-primary inline-flex items-center justify-center gap-2 active:bg-muted disabled:opacity-60">
+          <Share className="h-4 w-4" /> Share my month
+        </button>
+      )}
 
       {/* Pro insights for the year on screen */}
       {insights && (
