@@ -630,7 +630,7 @@ function ProfilePage() {
         {/* ── On-Course Stats ── */}
         <p className="mt-6 mb-3 text-[11px] font-bold uppercase tracking-[0.2em] text-muted-foreground">On-Course Stats</p>
         <div className="rounded-[22px] border border-border bg-card p-[18px]">
-          {/* Top row: handicap + Update/Log Round */}
+          {/* Top row: handicap index */}
           <div className="flex items-start justify-between mb-[14px]">
             <div>
               <p className="text-[9.5px] font-bold uppercase tracking-[0.18em] text-muted-foreground">Handicap Index</p>
@@ -665,16 +665,18 @@ function ProfilePage() {
                 );
               })()}
             </div>
-            <div className="shrink-0 flex flex-col items-end gap-1.5">
-              <button type="button" onClick={openLogRound}
-                className="flex items-center gap-1.5 border border-border rounded-[10px] bg-muted px-3 py-[7px] text-[12px] font-bold text-primary">
-                <Plus className="h-3 w-3" /> Log a round
-              </button>
-              <button type="button" onClick={openIndex}
-                className="px-1 py-[3px] text-[12px] font-semibold text-muted-foreground">
-                Update index
-              </button>
-            </div>
+          </div>
+
+          {/* Two equal actions: the index is what golfers share, rounds feed the calendar and stats */}
+          <div className="mb-[14px] grid grid-cols-2 gap-2">
+            <button type="button" onClick={openLogRound}
+              className="h-10 flex items-center justify-center gap-1.5 border border-border rounded-[10px] bg-muted text-[13px] font-bold text-primary active:bg-border/60">
+              <Plus className="h-3.5 w-3.5" /> Log a round
+            </button>
+            <button type="button" onClick={openIndex}
+              className="h-10 flex items-center justify-center gap-1.5 border border-border rounded-[10px] bg-muted text-[13px] font-bold text-primary active:bg-border/60">
+              <Pencil className="h-3.5 w-3.5" /> Update index
+            </button>
           </div>
 
           {/* Handicap trend chart (free for all users) */}
