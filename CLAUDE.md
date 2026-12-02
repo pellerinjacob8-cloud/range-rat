@@ -39,7 +39,7 @@ Pro is checked with `isPro` from `src/context/AuthContext.tsx` (reads `profiles.
 ## Home layout (2026-11-28)
 
 - Home is a dashboard, not a menu: greeting, Resume or first session card, this week stats, Finish your setup, one Up next card (`pickUpNext` in `src/lib/upNext.ts`: first test, retest after 7 days, otherwise today's practice), Quick tools (Yardages, and Log a round, which opens Profile's Log Round form via `/profile?log=1`), upgrade nudge.
-- Discoverability pass (2026-12-02): the Practice area picker has a "Your sessions" row that opens Saved or My Sessions; Home's stats row and Streak tile show after any activity (rounds count), and "this week" uses the Monday Eastern week (`weekKey`). Profile order: Get started (one line, tap to open), On-Course Stats (Round history row), Your setup, All-time, Golf calendar (slim this-week row `WeekStrip`, tap for the month), Pro card. Update index has a + toggle for plus handicaps.
+- Discoverability pass (2026-12-02): the Practice area picker has a "Your sessions" row (a navy card like the Combine card since the runner batch) that opens Saved or My Sessions; Home's stats row and Streak tile show after any activity (rounds count), and "this week" uses the Monday Eastern week (`weekKey`). Profile order: Get started (one line, tap to open), On-Course Stats (Round history row), Your setup, All-time, Golf calendar (slim this-week row `WeekStrip`, tap for the month), Pro card. Update index has a + toggle for plus handicaps.
 - Round Warm Up is linked from the Practice tab's area picker ("Heading to the course?"). Random Practice lives on the Games tab; the Combine lives on the Test tab. Tabs highlight for their sub-screens (`also` in `AppShell.tsx`).
 
 ## Chipping (2026-11-28)
@@ -74,6 +74,9 @@ Pro is checked with `isPro` from `src/context/AuthContext.tsx` (reads `profiles.
 - Block cards are one line (club, balls stepper, target icon if scored), open in place, have Add again (copy below, opened) and swipe left to remove with an Undo toast.
 - Scored blocks: One shot (1 ball, Make or Miss) and a dispersion circle saved as `score.radius` (3, 5, 10 or 15 yds, default 5; `CIRCLE_SIZES` in `drills.ts`, checked by `cleanScore`). Shown in the runner and on `/s/<code>`. Older scored blocks have no radius and show no circle.
 - Names are automatic ("Wedges · 30 balls") until renamed. Later: auto session timing.
+- Runner batch (2026-12-02): scored blocks show a row of ball boxes (`BallSlots`, green check for Hit, soft red X for Miss, gold notch after the pass box, two rows over 12 balls, one big box for one shot). No early lock: Passed or Missed shows only once every ball is tapped (`tallyOf`). The last ball of a block (or a one shot) auto-advances after a short beat, except on the final block.
+- Guided and Checklist (`src/lib/runMode.ts`, last choice in localStorage `range-rat:run-mode`): Guided is one block at a time; Checklist shows every block to check off in any order, scored blocks take a typed hit count (stored as taps via `tapsForScore`). A toggle at the top of the runner switches mid-session; checked blocks live on the run as `checked`. Builder footer and My Sessions / Saved cards start with two buttons (`StartButtons` in `src/components/SessionStart.tsx`); other starts use the last mode. Cards also have a Show blocks dropdown (`BlockPreview`).
+- The golf ball waits for the phone keyboard to close (cue, tip or number field focused), then flies from the Add block bar.
 - Target yardage (2026-12-02): every block with a club (not Any club, not putter) gets a target carry, filled from the club's saved yardage (`yardages.full_swing`, carry) when the club is picked, changed with - / + by 5 or typed (`TargetField`). No saved carry: empty with a nudge to Yardages. Stored as `yards` on the block (`SessionDrill.yards`, `PracticeBlock.yards`, checked by `cleanYards` in `practicePlan.ts`), shown on block cards, in the runner ("Target 150 yds", or "Target 150 yds · Hit = inside 5 yds" on scored blocks), on the dispersion circle, and on `/s/<code>`. Shared links carry it. No wedge partial yardages yet.
 
 ## Build a test (2026-12-02)
@@ -99,7 +102,7 @@ Pro is checked with `isPro` from `src/context/AuthContext.tsx` (reads `profiles.
 
 ## Loading screen (2026-12-02)
 
-- `LogoSwing` (`src/components/LogoSwing.tsx`, CSS in `styles.css`): the RR fades in, the tail is uncovered along its arc like a swing, the tick marks pop in and a golf ball pops off the tail tip and flies away, about 0.9s. Layers in `public/brand/swing/` are cut from `icon-rr.png` (white on clear, used as SVG masks so one set works in light and dark). The loading screen stays at least 950ms (was 800). Reduced motion shows the finished logo.
+- `LogoSwing` (`src/components/LogoSwing.tsx`, CSS in `styles.css`): the RR fades in, the tail is uncovered along its arc like a swing, the tick marks pop in and a golf ball pops off the tail tip and flies away, about 0.9s. Layers in `public/brand/swing/` are cut from `icon-rr.png` (white on clear, used as SVG masks so one set works in light and dark). The loading screen stays at least 950ms (was 800). Reduced motion shows the finished logo. The first open of each day (localStorage `range-rat:swing-day`) plays it slower, about 1.3s, with a 1.4s minimum screen.
 
 ## Data notes
 

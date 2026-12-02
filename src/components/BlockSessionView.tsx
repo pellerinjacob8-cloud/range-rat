@@ -1,5 +1,5 @@
-import { useEffect, useState } from "react";
-import { ArrowLeftRight, Check, ChevronLeft, Lightbulb, Sparkles, Target, Undo2, X } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { ArrowLeftRight, Check, ChevronLeft, Lightbulb, ListChecks, Sparkles, Target, Undo2, X } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import {
@@ -13,7 +13,9 @@ import {
 } from "@/components/ui/alert-dialog";
 import { cn } from "@/lib/utils";
 import type { PracticeBlock } from "@/lib/practicePlan";
-import { tallyOf, type BlockTaps } from "@/lib/blockScores";
+import { tallyOf, tapsForScore, type BlockTaps } from "@/lib/blockScores";
+import { BallSlots } from "@/components/BallSlots";
+import { loadRunMode, saveRunMode, type RunMode } from "@/lib/runMode";
 import { CircleBadge } from "@/components/DispersionCircle";
 
 const HINT_KEY = "range-rat:seen-block-hint";
@@ -24,7 +26,11 @@ interface BlockSessionViewProps {
   onIndexChange: (i: number) => void;
   taps?: BlockTaps;                               // scored blocks: Hit / Miss taps so far
   onTapsChange?: (blockId: string, taps: string) => void;
-  onFinish: (blocksDone: number) => void;
+  checked?: string[];                             // Checklist mode: blocks checked off
+  onCheckedChange?: (ids: string[]) => void;
+  // Guided passes how many blocks were done in order; Checklist also passes
+  // the ids of the blocks checked off, in any order.
+  onFinish: (blocksDone: number, doneIds?: string[]) => void;
   onDiscard: () => void;
 }
 
@@ -54,8 +60,32 @@ function useWakeLock() {
   }, []);
 }
 
-export function BlockSessionView({ blocks, index, onIndexChange, taps, onTapsChange, onFinish, onDiscard }: BlockSessionViewProps) {
+// Guided or Checklist, switchable any time from the top of the runner.
+function ModeToggle({ mode, onChange }: { mode: RunMode; onChange: (m: RunMode) => void }) {
+  return (
+    <div className="mx-auto mb-3 flex w-fit rounded-full bg-muted p-1" role="tablist" aria-label="Session mode">
+      {(["guided", "checklist"] as const).map((m) => (
+        <button
+          key={m}
+          type="button"
+          role="tab"
+          aria-selected={mode === m}
+          onClick={() => onChange(m)}
+          className={cn(
+            "h-8 rounded-full px-4 text-[13px] font-bold transition-colors",
+            mode === m ? "bg-background text-foreground shadow-sm" : "text-muted-foreground",
+          )}
+        >
+          {m === "guided" ? "Guided" : "Checklist"}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+export function BlockSessionView({ blocks, index, onIndexChange, taps, onTapsChange, checked, onCheckedChange, onFinish, onDiscard }: BlockSessionViewProps) {
   useWakeLock();
+  const [mode, setMode] = useState<RunMode>(loadRunMode);
   const [tipOpen, setTipOpen] = useState(false);
   const [endOpen, setEndOpen] = useState(false);
   const [showHint, setShowHint] = useState(() => {
@@ -80,12 +110,42 @@ export function BlockSessionView({ blocks, index, onIndexChange, taps, onTapsCha
   const tally = block ? tallyOf(block, blockTaps) : null;
   const tallyFull = !!tally && tally.hits + tally.misses >= tally.balls;
   const oneShot = !!tally && tally.balls === 1;
+  // The last ball of a block (or a one shot) moves on by itself after a
+  // short beat, so the box can be seen filling. Not on the final block.
+  const advanceTimer = useRef<number | null>(null);
+  const cancelAdvance = () => {
+    if (advanceTimer.current !== null) window.clearTimeout(advanceTimer.current);
+    advanceTimer.current = null;
+  };
+  useEffect(() => cancelAdvance, [safeIndex]);
   const tap = (c: "h" | "m") => {
     if (!block || !tally || tallyFull) return;
-    onTapsChange?.(block.id, blockTaps + c);
+    const nextTaps = blockTaps + c;
+    onTapsChange?.(block.id, nextTaps);
+    if (nextTaps.length >= tally.balls && !isLast) {
+      cancelAdvance();
+      advanceTimer.current = window.setTimeout(() => { advanceTimer.current = null; next(); }, 650);
+    }
   };
   const undoTap = () => {
+    cancelAdvance();
     if (block && blockTaps) onTapsChange?.(block.id, blockTaps.slice(0, -1));
+  };
+
+  const checkedIds = checked ?? [];
+  const switchMode = (m: RunMode) => {
+    if (m === mode) return;
+    cancelAdvance();
+    saveRunMode(m);
+    setMode(m);
+    if (m === "checklist") {
+      // Blocks already walked through in Guided count as checked.
+      const done = new Set([...checkedIds, ...blocks.slice(0, safeIndex).map((b) => b.id)]);
+      onCheckedChange?.(blocks.filter((b) => done.has(b.id)).map((b) => b.id));
+    } else {
+      const first = blocks.findIndex((b) => !checkedIds.includes(b.id));
+      onIndexChange(first === -1 ? total - 1 : first);
+    }
   };
 
   const next = () => {
@@ -105,9 +165,25 @@ export function BlockSessionView({ blocks, index, onIndexChange, taps, onTapsCha
 
   if (!block) return null;
 
+  if (mode === "checklist") {
+    return (
+      <ChecklistView
+        blocks={blocks}
+        taps={taps}
+        onTapsChange={onTapsChange}
+        checked={checkedIds}
+        onCheckedChange={(ids) => onCheckedChange?.(ids)}
+        onFinish={onFinish}
+        onDiscard={onDiscard}
+        toggle={<ModeToggle mode={mode} onChange={switchMode} />}
+      />
+    );
+  }
+
   return (
     <AppShell showBack onBack={() => setEndOpen(true)} hideTabBar>
       <div className="flex min-h-[calc(100dvh-5.5rem-env(safe-area-inset-top))] flex-col">
+        <ModeToggle mode={mode} onChange={switchMode} />
         {/* Progress */}
         <div className="flex items-center justify-between text-[13px] font-bold tabular-nums text-muted-foreground">
           <span>{safeIndex + 1} of {total}</span>
@@ -145,9 +221,10 @@ export function BlockSessionView({ blocks, index, onIndexChange, taps, onTapsCha
           {tally && oneShot ? (
             <>
               <p className="mt-5 text-[12px] font-bold uppercase tracking-[0.2em] text-muted-foreground">One shot</p>
+              <div className="mt-3"><BallSlots taps={blockTaps} balls={1} need={1} /></div>
               <p
                 className={cn(
-                  "mt-1 font-display text-[64px] leading-none",
+                  "mt-3 font-display text-[40px] leading-none",
                   tally.status === "passed" ? "text-primary" : tally.status === "missed" ? "text-destructive" : "text-foreground",
                 )}
               >
@@ -156,9 +233,10 @@ export function BlockSessionView({ blocks, index, onIndexChange, taps, onTapsCha
             </>
           ) : tally ? (
             <>
-              <p className="mt-5 font-stats text-[88px] leading-none tabular-nums text-foreground">
-                {tally.hits}<span className="text-[40px] text-muted-foreground"> of {tally.balls}</span>
+              <p className="mt-5 font-stats text-[72px] leading-none tabular-nums text-foreground">
+                {tally.hits}<span className="text-[34px] text-muted-foreground"> of {tally.balls}</span>
               </p>
+              <div className="mt-3 w-full"><BallSlots taps={blockTaps} balls={tally.balls} need={tally.need} /></div>
               <p
                 className={cn(
                   "mt-2 inline-flex items-center gap-1 rounded-full px-3 py-1 text-[13px] font-bold uppercase tracking-[0.12em]",
@@ -308,6 +386,214 @@ export function BlockSessionView({ blocks, index, onIndexChange, taps, onTapsCha
               <button
                 type="button"
                 onClick={() => { setEndOpen(false); onFinish(safeIndex); }}
+                className="h-11 rounded-xl bg-primary px-4 text-sm font-bold text-primary-foreground active:opacity-90"
+              >
+                Save and finish
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => { setEndOpen(false); onDiscard(); }}
+              className="h-11 rounded-xl border border-border px-4 text-sm font-bold text-muted-foreground active:bg-muted"
+            >
+              Discard
+            </button>
+            <AlertDialogCancel className="mt-0 h-11 rounded-xl">Keep going</AlertDialogCancel>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </AppShell>
+  );
+}
+
+// ─── Checklist mode ───────────────────────────────────────────────────────────
+
+// The whole session on one screen. Tap a block to check it off, in any order.
+// Scored blocks take a typed score ("7 of 10"), saved the same way as taps.
+function ChecklistView({
+  blocks,
+  taps,
+  onTapsChange,
+  checked,
+  onCheckedChange,
+  onFinish,
+  onDiscard,
+  toggle,
+}: {
+  blocks: PracticeBlock[];
+  taps?: BlockTaps;
+  onTapsChange?: (blockId: string, taps: string) => void;
+  checked: string[];
+  onCheckedChange: (ids: string[]) => void;
+  onFinish: (blocksDone: number, doneIds?: string[]) => void;
+  onDiscard: () => void;
+  toggle: React.ReactNode;
+}) {
+  const [endOpen, setEndOpen] = useState(false);
+  const [tipBlock, setTipBlock] = useState<PracticeBlock | null>(null);
+  const done = new Set(checked);
+  const doneCount = blocks.filter((b) => done.has(b.id)).length;
+  const ballsHit = blocks.filter((b) => done.has(b.id) && b.unit === "balls").reduce((s, b) => s + b.balls, 0);
+  const ordered = (ids: Set<string>) => blocks.filter((b) => ids.has(b.id)).map((b) => b.id);
+
+  const setChecked = (id: string, on: boolean) => {
+    const next = new Set(done);
+    if (on) next.add(id); else next.delete(id);
+    onCheckedChange(ordered(next));
+  };
+
+  const setScore = (b: PracticeBlock, raw: string) => {
+    const balls = Math.max(1, b.balls);
+    if (raw.trim() === "") {
+      onTapsChange?.(b.id, "");
+      return;
+    }
+    const n = parseInt(raw, 10);
+    if (!Number.isFinite(n)) return;
+    onTapsChange?.(b.id, tapsForScore(n, balls));
+    if (!done.has(b.id)) setChecked(b.id, true);
+  };
+
+  const finish = () => {
+    const ids = ordered(done);
+    onFinish(ids.length, ids);
+  };
+
+  return (
+    <AppShell showBack onBack={() => setEndOpen(true)} hideTabBar>
+      <div className="flex min-h-[calc(100dvh-5.5rem-env(safe-area-inset-top))] flex-col">
+        {toggle}
+        <div className="flex items-center justify-between text-[13px] font-bold tabular-nums text-muted-foreground">
+          <span>{doneCount} of {blocks.length} done</span>
+          <span>{ballsHit} balls</span>
+        </div>
+        <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-muted">
+          <div className="h-full rounded-full bg-primary transition-all duration-500 ease-out" style={{ width: `${(doneCount / blocks.length) * 100}%` }} />
+        </div>
+
+        <ol className="mt-4 flex-1 space-y-2 pb-4">
+          {blocks.map((b, i) => {
+            const isDone = done.has(b.id);
+            const t = b.score ? taps?.[b.id] ?? "" : "";
+            const tally = tallyOf(b, t);
+            const typed = tally && t.length > 0 ? String(tally.hits) : "";
+            return (
+              <li
+                key={b.id}
+                className={cn(
+                  "flex items-center gap-3 rounded-[16px] border px-3 py-3 transition-colors",
+                  isDone ? "border-primary/30 bg-primary/5" : "border-border bg-card",
+                )}
+              >
+                <button
+                  type="button"
+                  onClick={() => setChecked(b.id, !isDone)}
+                  aria-pressed={isDone}
+                  aria-label={isDone ? `Uncheck block ${i + 1}` : `Check off block ${i + 1}`}
+                  className="flex min-w-0 flex-1 items-center gap-3 text-left"
+                >
+                  <span
+                    className={cn(
+                      "flex h-8 w-8 shrink-0 items-center justify-center rounded-full border-2 transition-colors",
+                      isDone ? "border-primary bg-primary text-primary-foreground" : "border-border",
+                    )}
+                  >
+                    {isDone ? <Check className="h-4 w-4" strokeWidth={3} /> : <span className="font-stats text-[15px] text-muted-foreground">{i + 1}</span>}
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="flex items-baseline gap-2">
+                      <span className={cn("truncate text-[16px] font-bold", isDone && "text-muted-foreground line-through decoration-2")}>{b.altClub ? `${b.club} or ${b.altClub}` : b.club}</span>
+                      <span className="shrink-0 text-[13px] font-semibold tabular-nums text-muted-foreground">
+                        {b.balls} {b.unit === "balls" ? (b.balls === 1 ? "ball" : "balls") : b.unit}
+                        {b.yards ? ` · ${b.yards} yds` : ""}
+                      </span>
+                    </span>
+                    <span className="mt-0.5 block truncate text-[13px] text-muted-foreground">
+                      {b.cue}
+                      {b.score?.radius ? ` · inside ${b.score.radius} yds` : ""}
+                    </span>
+                  </span>
+                </button>
+                {b.detail && (
+                  <button type="button" aria-label="Tip" onClick={() => setTipBlock(b)} className="shrink-0 p-1.5 text-primary">
+                    <Lightbulb className="h-4 w-4" />
+                  </button>
+                )}
+                {tally && (
+                  <label className="flex shrink-0 items-center gap-1 text-[13px] font-bold tabular-nums text-muted-foreground">
+                    <input
+                      type="number"
+                      inputMode="numeric"
+                      min={0}
+                      max={tally.balls}
+                      value={typed}
+                      onChange={(e) => setScore(b, e.target.value)}
+                      aria-label={`Hits on block ${i + 1}`}
+                      placeholder="-"
+                      className={cn(
+                        "h-10 w-12 rounded-[10px] border bg-background text-center text-[16px] font-bold text-foreground outline-none focus:border-primary",
+                        tally.status === "passed" ? "border-ok" : tally.status === "missed" ? "border-destructive/50" : "border-border",
+                      )}
+                    />
+                    of {tally.balls}
+                  </label>
+                )}
+              </li>
+            );
+          })}
+        </ol>
+
+        <div className="space-y-2 pb-[max(1rem,env(safe-area-inset-bottom))]">
+          {blocks.some((b) => b.score) && (
+            <p className="text-center text-[12.5px] text-muted-foreground">
+              <ListChecks className="mr-1 inline h-3.5 w-3.5" />
+              Type your hits on scored blocks. Switch to Guided to tap every ball.
+            </p>
+          )}
+          <button
+            type="button"
+            onClick={finish}
+            disabled={doneCount === 0}
+            className="h-16 w-full rounded-[16px] bg-primary text-[16px] font-bold uppercase tracking-[0.08em] text-primary-foreground transition-opacity active:opacity-90 disabled:opacity-40"
+          >
+            Finish
+          </button>
+          <div className="flex justify-end">
+            <button
+              type="button"
+              onClick={() => setEndOpen(true)}
+              className="inline-flex h-12 items-center px-3 text-[14px] font-bold text-muted-foreground active:text-foreground"
+            >
+              End
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <Sheet open={!!tipBlock} onOpenChange={(o) => { if (!o) setTipBlock(null); }}>
+        <SheetContent side="bottom" className="mx-auto max-w-[430px] rounded-t-[24px] pb-[calc(1.5rem+env(safe-area-inset-bottom))]">
+          <SheetHeader className="text-left">
+            <SheetTitle className="font-display text-[26px] font-normal leading-tight">{tipBlock?.cue}</SheetTitle>
+            <SheetDescription className="text-[15px] leading-relaxed text-foreground/80">{tipBlock?.detail}</SheetDescription>
+          </SheetHeader>
+        </SheetContent>
+      </Sheet>
+
+      <AlertDialog open={endOpen} onOpenChange={setEndOpen}>
+        <AlertDialogContent className="max-w-[400px] rounded-2xl">
+          <AlertDialogHeader>
+            <AlertDialogTitle>End session?</AlertDialogTitle>
+            <AlertDialogDescription>
+              {doneCount > 0
+                ? `You've checked off ${doneCount} block${doneCount === 1 ? "" : "s"}. Save what you've done, or throw it out.`
+                : "Nothing has been checked off yet."}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter className="gap-2">
+            {doneCount > 0 && (
+              <button
+                type="button"
+                onClick={() => { setEndOpen(false); finish(); }}
                 className="h-11 rounded-xl bg-primary px-4 text-sm font-bold text-primary-foreground active:opacity-90"
               >
                 Save and finish

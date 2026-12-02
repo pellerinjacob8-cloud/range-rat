@@ -1,0 +1,98 @@
+import { useState } from "react";
+import { ChevronDown, ListChecks, Play, Target } from "lucide-react";
+import { cn } from "@/lib/utils";
+import type { SessionDrill } from "@/lib/drills";
+import { loadRunMode, saveRunMode, type RunMode } from "@/lib/runMode";
+
+// Two ways to start a session: Guided (one block at a time) or Checklist
+// (the whole session on one screen). The last choice is filled in.
+export function StartButtons({
+  onStart,
+  disabled = false,
+  className,
+  size = "md",
+}: {
+  onStart: (mode: RunMode) => void;
+  disabled?: boolean;
+  className?: string;
+  size?: "md" | "lg";
+}) {
+  const [last] = useState<RunMode>(loadRunMode);
+  const start = (mode: RunMode) => {
+    saveRunMode(mode);
+    onStart(mode);
+  };
+  const btn = (mode: RunMode, label: string, Icon: typeof Play) => (
+    <button
+      type="button"
+      onClick={() => start(mode)}
+      disabled={disabled}
+      className={cn(
+        "flex items-center justify-center gap-1.5 rounded-xl font-bold disabled:opacity-60",
+        size === "lg" ? "h-14 rounded-[14px] text-[14px] uppercase tracking-[0.04em]" : "py-3 text-sm",
+        last === mode
+          ? "bg-primary text-primary-foreground active:opacity-90"
+          : "border border-primary/40 bg-background text-primary active:bg-muted",
+      )}
+    >
+      <Icon className="h-4 w-4" /> {label}
+    </button>
+  );
+  return (
+    <div className={cn("grid grid-cols-2 gap-2", className)}>
+      {btn("guided", "Guided", Play)}
+      {btn("checklist", "Checklist", ListChecks)}
+    </div>
+  );
+}
+
+// Dropdown on a saved session card: its blocks, without running it.
+export function BlockPreview({ drills }: { drills: SessionDrill[] }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="mt-3">
+      <button
+        type="button"
+        onClick={() => setOpen((o) => !o)}
+        aria-expanded={open}
+        className="flex w-full items-center justify-between py-1 text-[13px] font-bold text-primary"
+      >
+        {open ? "Hide blocks" : "Show blocks"}
+        <ChevronDown className={cn("h-4 w-4 transition-transform", open && "rotate-180")} />
+      </button>
+      {open && (
+        <ol className="mt-2 divide-y divide-border rounded-[12px] border border-border bg-background animate-in fade-in duration-200">
+          {drills.map((d, i) => {
+            const unit = d.unit ?? "balls";
+            const oneShot = d.score && d.balls === 1;
+            return (
+              <li key={d.id || i} className="flex gap-2.5 px-3 py-2.5">
+                <span className="w-4 shrink-0 pt-0.5 text-center font-stats text-[14px] text-muted-foreground">{i + 1}</span>
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-baseline justify-between gap-2">
+                    <p className="truncate text-[14px] font-bold">
+                      {d.club}
+                      {d.yards ? <span className="font-semibold text-muted-foreground"> · {d.yards} yds</span> : null}
+                    </p>
+                    <p className="shrink-0 text-[12.5px] font-semibold tabular-nums text-muted-foreground">
+                      {d.balls} {unit === "balls" ? (d.balls === 1 ? "ball" : "balls") : unit}
+                    </p>
+                  </div>
+                  {d.drillName && <p className="truncate text-[12.5px] text-muted-foreground">{d.drillName}</p>}
+                  {d.score && (
+                    <p className="mt-0.5 inline-flex items-center gap-1 text-[12px] font-bold text-gold">
+                      <Target className="h-3 w-3" />
+                      {oneShot ? "One shot" : `Pass ${d.score.need} of ${d.balls}`}
+                      {d.score.radius ? ` · inside ${d.score.radius} yds` : ""}
+                      {d.score.target ? ` · ${d.score.target}` : ""}
+                    </p>
+                  )}
+                </div>
+              </li>
+            );
+          })}
+        </ol>
+      )}
+    </div>
+  );
+}

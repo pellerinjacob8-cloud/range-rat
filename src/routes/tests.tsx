@@ -108,6 +108,13 @@ function TestsInner({ isPro }: { isPro: boolean }) {
     try { window.scrollTo({ top: 0 }); } catch {}
   };
 
+  // The saved copy is always current, so updates made back to back (a tap,
+  // then auto-advance or a check-off) never drop each other.
+  const latestCustomRun = (fallback: CustomRun): CustomRun => {
+    const saved = loadCustomRun();
+    return saved && saved.testId === fallback.testId ? saved : fallback;
+  };
+
   const updateCustomRun = (run: CustomRun) => {
     saveCustomRun(run);
     setScreen({ kind: "custom-run", run });
@@ -260,10 +267,12 @@ function TestsInner({ isPro }: { isPro: boolean }) {
       <BlockSessionView
         blocks={run.blocks}
         index={run.index}
-        onIndexChange={(i) => updateCustomRun({ ...run, index: i })}
+        onIndexChange={(i) => updateCustomRun({ ...latestCustomRun(run), index: i })}
         taps={run.taps}
-        onTapsChange={(id, t) => updateCustomRun({ ...run, taps: { ...run.taps, [id]: t } })}
-        onFinish={() => finishCustom(run)}
+        onTapsChange={(id, t) => { const cur = latestCustomRun(run); updateCustomRun({ ...cur, taps: { ...cur.taps, [id]: t } }); }}
+        checked={run.checked}
+        onCheckedChange={(ids) => updateCustomRun({ ...latestCustomRun(run), checked: ids })}
+        onFinish={() => finishCustom(latestCustomRun(run))}
         onDiscard={quitCustom}
       />
     );

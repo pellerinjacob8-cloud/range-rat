@@ -4,14 +4,30 @@
 // The three layers are cut from public/brand/icon-rr.png (white on clear,
 // used as masks so one set works in light and dark). About 0.9 seconds.
 // Reduced motion shows the finished logo.
-export function LogoSwing({ className = "" }: { className?: string }) {
+// The first open of each day plays the swing at a relaxed pace (about 1.3
+// seconds) so it reads as the brand moment; later opens keep the quick one.
+const SWING_DAY_KEY = "range-rat:swing-day";
+
+export function isFirstOpenToday(): boolean {
+  try {
+    const d = new Date();
+    const today = `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
+    if (localStorage.getItem(SWING_DAY_KEY) === today) return false;
+    localStorage.setItem(SWING_DAY_KEY, today);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function LogoSwing({ className = "", slow = false }: { className?: string; slow?: boolean }) {
   return (
     <svg
       viewBox="0 0 512 512"
       role="img"
       aria-label="Range Rat"
       overflow="visible"
-      className={`rr-swing text-[#061A32] dark:text-white ${className}`}
+      className={`rr-swing ${slow ? "rr-swing-slow" : ""} text-[#061A32] dark:text-white ${className}`}
     >
       <defs>
         <mask id="rr-swing-letters" maskUnits="userSpaceOnUse" x="0" y="0" width="512" height="512">

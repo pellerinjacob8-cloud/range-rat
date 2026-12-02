@@ -4,6 +4,7 @@ import { useAuth } from "@/context/AuthContext";
 import { ProModal } from "@/components/ProModal";
 import { useMemo, useState, useEffect, useRef } from "react";
 import { BlockSessionView } from "@/components/BlockSessionView";
+import { BlockPreview, StartButtons } from "@/components/SessionStart";
 import { Bookmark, BookmarkCheck, Check, ChevronRight, CircleDot, Flag, Flame, Lock, Plus, RotateCcw, Share, Sparkles, Star, Target, Trash2, Trophy, Zap } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { Button } from "@/components/ui/button";
@@ -113,6 +114,7 @@ interface RunState {
   shareCode?: string; // link code when started from a shared session
   sourceId?: string;  // saved session (favorite) id, so scored results can show on its card
   taps?: BlockTaps;   // scored blocks: Hit / Miss taps per block id
+  checked?: string[]; // Checklist mode: blocks checked off
 }
 
 interface DoneState {
@@ -581,10 +583,11 @@ function PracticePage() {
     track("session_started", { area: "range", goal: source, bucket: null });
   };
 
-  const finishRun = (blocksDone: number) => {
+  const finishRun = (blocksDone: number, doneIds?: string[]) => {
     if (!run) return;
     clearActiveSession();
-    const finished = run.blocks.slice(0, blocksDone);
+    // Checklist mode passes the blocks checked off, in any order.
+    const finished = doneIds ? run.blocks.filter((b) => doneIds.includes(b.id)) : run.blocks.slice(0, blocksDone);
     const balls = totalBalls(finished);
     const scores = scoredResults(finished, run.taps);
     if (finished.length > 0) {
@@ -689,6 +692,8 @@ function PracticePage() {
         onIndexChange={(i) => setRun((r) => (r ? { ...r, index: i } : r))}
         taps={run.taps}
         onTapsChange={(id, t) => setRun((r) => (r ? { ...r, taps: { ...r.taps, [id]: t } } : r))}
+        checked={run.checked}
+        onCheckedChange={(ids) => setRun((r) => (r ? { ...r, checked: ids } : r))}
         onFinish={finishRun}
         onDiscard={discardRun}
       />
@@ -1455,23 +1460,26 @@ function AreaPickerView({ onPick, sessionCount, onSessions }: {
         </div>
 
         {/* Saved and My Sessions live inside the range builder; this row makes them findable */}
+        {/* Navy card, styled like the Combine card on the Test tab, so it stands out */}
         <button
           type="button"
           onClick={onSessions}
-          className="mt-3 w-full flex items-center gap-4 rounded-[20px] border border-border bg-card px-5 py-4 text-left transition active:scale-[0.99] active:bg-muted"
+          className="mt-3 w-full rounded-[22px] bg-primary p-4 text-left shadow-[0_12px_30px_-14px_rgba(13,45,90,0.5)] transition active:scale-[0.99]"
         >
-          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-primary/10">
-            <Star className="h-6 w-6 text-primary" />
+          <div className="flex items-center gap-3.5">
+            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-white/[0.18] bg-white/10">
+              <Star className="h-5 w-5 text-white" />
+            </div>
+            <div className="min-w-0 flex-1">
+              <h2 className="font-display text-[24px] leading-none text-white">Your sessions</h2>
+              <p className="mt-1 text-[14px] leading-snug text-white/70">
+                {sessionCount > 0
+                  ? `Saved and My Sessions · ${sessionCount}`
+                  : "Build your own session or save one you like"}
+              </p>
+            </div>
+            <ChevronRight className="h-5 w-5 shrink-0 text-white/70" />
           </div>
-          <div className="min-w-0 flex-1">
-            <p className="font-bold text-[16px] uppercase tracking-[0.05em]">Your sessions</p>
-            <p className="mt-0.5 text-[13.5px] text-muted-foreground">
-              {sessionCount > 0
-                ? `Saved and My Sessions · ${sessionCount}`
-                : "Save a session or build your own"}
-            </p>
-          </div>
-          <ChevronRight className="h-5 w-5 shrink-0 text-muted-foreground" />
         </button>
 
         {/* Round Warm Up lives here (moved off Home's Quick tools) */}
@@ -1899,13 +1907,8 @@ function CustomSessionsTab({
                   )}
                 </div>
               </div>
-              <button
-                type="button"
-                onClick={() => onRun(fav)}
-                className="mt-3 w-full rounded-xl bg-primary py-3 text-sm font-bold text-primary-foreground active:opacity-90"
-              >
-                Run Session
-              </button>
+              <BlockPreview drills={fav.session} />
+              <StartButtons onStart={() => onRun(fav)} className="mt-3" />
             </div>
           );
         })
@@ -2037,13 +2040,8 @@ function SavedTab({
               )}
             </div>
           </div>
-          <button
-            type="button"
-            onClick={() => onRun(fav)}
-            className="mt-3 w-full rounded-xl bg-primary py-3 text-sm font-bold text-primary-foreground active:opacity-90"
-          >
-            Run Session
-          </button>
+          <BlockPreview drills={fav.session} />
+          <StartButtons onStart={() => onRun(fav)} className="mt-3" />
         </div>
       ))}
     </div>

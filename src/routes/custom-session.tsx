@@ -15,6 +15,7 @@ import { Switch } from "@/components/ui/switch";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
 import { DispersionPicker } from "@/components/DispersionCircle";
 import { flyBall } from "@/lib/flyBall";
+import { StartButtons } from "@/components/SessionStart";
 import { addTrainingAid, cleanAidName, fetchTrainingAids, loadCachedAids, MAX_AID_LENGTH } from "@/lib/trainingAids";
 import { FREE_TEST_LIMIT, atFreeTestLimit, newTestId, saveCustomTest, syncCustomTests } from "@/lib/customTests";
 import { track } from "@/lib/trackEvent";
@@ -217,6 +218,7 @@ export default function CustomSessionBuilderPage() {
 
   // Top counter: ticks up when the golf ball lands, not when Add is tapped.
   const counterRef = useRef<HTMLDivElement>(null);
+  const addBarRef = useRef<HTMLButtonElement>(null);
   const [inFlight, setInFlight] = useState(0);
   const [shown, setShown] = useState({ blocks: 0, balls: 0 });
   const [bump, setBump] = useState(0);
@@ -251,11 +253,23 @@ export default function CustomSessionBuilderPage() {
 
   const launch = (from: DOMRect | null, after?: () => void) => {
     setInFlight((n) => n + 1);
-    flyBall(from, counterRef.current, () => {
-      setInFlight((n) => n - 1);
-      setBump((n) => n + 1);
-      after?.();
-    });
+    const go = (start: DOMRect | null) =>
+      flyBall(start, counterRef.current, () => {
+        setInFlight((n) => n - 1);
+        setBump((n) => n + 1);
+        after?.();
+      });
+    // Typing a cue, tip or number leaves the phone keyboard up, which shifts
+    // the screen while it closes, so the ball flew off screen. Close the
+    // keyboard first, let the screen settle, then launch from the Add block bar.
+    const el = document.activeElement as HTMLElement | null;
+    const typing = !!el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.isContentEditable);
+    if (!typing) {
+      go(from);
+      return;
+    }
+    el.blur();
+    window.setTimeout(() => go(addBarRef.current?.getBoundingClientRect() ?? from), 400);
   };
 
   const addBlock = (from: DOMRect | null) => {
@@ -438,6 +452,7 @@ export default function CustomSessionBuilderPage() {
       <div className="fixed bottom-0 left-0 right-0 z-10 bg-background border-t border-border px-4 pt-3 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
         <button
           key={`pulse-${pulse}`}
+          ref={addBarRef}
           type="button"
           onClick={() => setSheetOpen(true)}
           className={cn(
@@ -451,28 +466,20 @@ export default function CustomSessionBuilderPage() {
           <Plus className="h-5 w-5" /> Add block
         </button>
         {blocks.length > 0 && (
-          <div className="mt-2 grid grid-cols-[1fr_1.7fr] gap-2">
+          <div className="mt-2 grid grid-cols-[1fr_2fr] gap-2">
             <button
               type="button"
               onClick={() => save(false)}
               disabled={saving}
               className="h-14 rounded-[14px] border border-border bg-card text-[14px] font-bold uppercase tracking-[0.06em] disabled:opacity-60 active:bg-muted"
             >
-              Save
-            </button>
-            <button
-              type="button"
-              onClick={() => save(true)}
-              disabled={saving}
-              className="h-14 rounded-[14px] bg-primary text-primary-foreground text-[14px] font-bold uppercase tracking-[0.06em] disabled:opacity-60 active:opacity-90"
-            >
               {saving ? (
-                <span className="flex items-center justify-center gap-2">
-                  <span className="h-4 w-4 rounded-full border-2 border-white border-t-transparent animate-spin" />
-                  Saving
+                <span className="flex items-center justify-center">
+                  <span className="h-4 w-4 rounded-full border-2 border-primary border-t-transparent animate-spin" />
                 </span>
-              ) : isTest ? "Start test" : "Start session"}
+              ) : "Save"}
             </button>
+            <StartButtons size="lg" disabled={saving} onStart={() => save(true)} />
           </div>
         )}
       </div>
