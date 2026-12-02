@@ -23,6 +23,7 @@ Pro is checked with `isPro` from `src/context/AuthContext.tsx` (reads `profiles.
 - Saved generated sessions: free accounts are capped at 1 (`FREE_LIMIT` in `src/lib/favorites.ts`); Pro is unlimited.
 - Custom sessions (My Sessions builder, 2026-12-02): free accounts can build and keep 1 (`FREE_CUSTOM_LIMIT` in `src/lib/favorites.ts`), checked on the New Session button and again at save in `/custom-session`; Pro is unlimited. Accounts that already have more (for example after leaving Pro) keep and run them.
 - Promo codes: entered on Stripe's hosted checkout (`allow_promotion_codes: true` in `api/create-checkout-session.ts`). No in-app code field.
+- `profiles.is_pro` can only be changed by the server: trigger `protect_is_pro` (`supabase-migration-protect-is-pro.sql`, run 2026-12-02) keeps it unchanged for app users. Pro gates in the app are otherwise UI only.
 - Only `profiles.is_pro` is stored from Stripe; the customer is found by email. Deleting an account (`api/delete-account.ts`) cancels every live Stripe subscription for that email first, and keeps the account if Stripe fails.
 
 ## Consistency tests (2026-11-28)
