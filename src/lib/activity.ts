@@ -4,6 +4,7 @@ import type { CombineAttempt } from "./combine";
 import { testDef, loadTestAttempts } from "./tests";
 import { loadCombineAttempts } from "./combine";
 import { weekKey } from "./freeTaste";
+import { passLine } from "./blockScores";
 
 // Weekly streak and golf calendar.
 // A week (Monday to Sunday, Eastern) counts toward the streak when it has at
@@ -59,7 +60,9 @@ function sessionEvent(s: SavedSession): ActivityEvent {
     const detail = s.makes != null && s.attempts ? `${s.makes} of ${s.attempts} inside` : undefined;
     return { at: s.completedAt, kind: "practice", label: "Chipping", detail };
   }
-  return { at: s.completedAt, kind: "practice", label: "Range session", detail: s.totalBalls ? `${s.totalBalls} balls` : undefined };
+  const balls = s.totalBalls ? `${s.totalBalls} balls` : "";
+  const scored = s.blockScores ? passLine(s.blockScores.blocks).toLowerCase() : "";
+  return { at: s.completedAt, kind: "practice", label: "Range session", detail: [balls, scored].filter(Boolean).join(", ") || undefined };
 }
 
 /** Every activity as one list, oldest first. */

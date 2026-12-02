@@ -61,6 +61,13 @@ Pro is checked with `isPro` from `src/context/AuthContext.tsx` (reads `profiles.
 - Total balls (2026-11-30): a Balls row on the Build tab (Plan, 30, 40, 60, 80, 100, 120, 150, or Other 20 to 200) rescales the plan so it adds up exactly (`scaleCounts` in `practicePlan.ts`). Warm-ups grow from 3 to at most 5 balls. No block goes over 12 balls: bigger blocks split into near even blocks, each with the next nearby club toward less loft (`nextClub`: unused clubs first within 3 steps, wedge work stays on wedges, woods only for tee shots). A split driver block's second block is "Tight fairway: driver or your safe club" on the longest non-driver club, with a Swap button in the runner (`altClub`). Free. Hidden for Play holes. Each new session starts on Plan; the total from the last session started is a blue "Last used" chip (builder prefs `lastBalls`). Raised by Pro user Jacob Kellogg, who hits 100 to 136 balls.
 - Next (step 3): "Is it working?" progress card on Profile and miss-based cues.
 
+## Scored blocks in custom sessions (2026-12-02)
+
+- Builder (`/custom-session`): any block can turn on "Score this block" with a pass mark (default 70% of its balls, never over the ball count) and an optional target line (60 chars). Stored on the block as `score: { need, target? }` in the favorite's session JSON (`BlockScore` in `src/lib/drills.ts`, checked by `cleanScore` in `practicePlan.ts`).
+- Runner: Hit and Miss buttons, "6 of 10" with Need 7 / Passed / Missed, Undo. Taps live on the active run (`taps` in localStorage `range-rat:active-session`), so a resumed session keeps them. Logic in `src/lib/blockScores.ts`. A scored block with no taps doesn't count.
+- Done screen: "Passed X of Y scored blocks" with each block. Saved to `sessions.block_scores` (jsonb, `supabase-migration-block-scores.sql`; saves fall back without it). My Sessions and Saved cards show Last and Best for that session; the calendar day detail adds the pass line. Not on the Test tab.
+- Shared links carry the score settings, so a receiver takes the same test. Access follows the builder (free keeps 1 custom session, Pro unlimited).
+
 ## Session library v1 (2026-12-02, admin only)
 
 - Admin accounts live in `public.admins` (Jacob's account only; no insert policy, app users only get select). `is_admin()` (security definer) is what RLS and the app check. Migration: `supabase-migration-library.sql` (with grants).

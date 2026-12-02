@@ -7,6 +7,7 @@ import type { GenerateInput, SessionDrill } from "./drills";
 import type { PracticeArea } from "./areas";
 import type { CombineAttempt } from "./combine";
 import type { TestAttempt } from "./tests";
+import { parseSavedScores, type SavedBlockScores } from "./blockScores";
 
 async function getLocalUser() {
   const { data: { session } } = await supabase.auth.getSession();
@@ -52,6 +53,7 @@ export interface SavedSession {
   makes?: number;      // putting sessions only: total putts made / holed
   attempts?: number;   // putting sessions only: total putts attempted (== totalBalls)
   practiceAreas?: string[]; // range sessions: areas covered (needs supabase-migration-practice-areas.sql)
+  blockScores?: SavedBlockScores; // custom sessions with scored blocks (needs supabase-migration-block-scores.sql)
 }
 
 export interface Club {
@@ -320,6 +322,7 @@ export async function fetchSessions(): Promise<SavedSession[]> {
     makes: r.makes ?? undefined,
     attempts: r.attempts ?? undefined,
     practiceAreas: Array.isArray(r.practice_areas) ? r.practice_areas : undefined,
+    blockScores: parseSavedScores(r.block_scores),
   }));
 }
 
@@ -348,6 +351,16 @@ export async function saveSession(session: SavedSession): Promise<void> {
     ...(session.makes !== undefined ? { makes: session.makes } : {}),
     ...(session.attempts !== undefined ? { attempts: session.attempts } : {}),
   };
+  // Scored blocks have their own migration too. Until it runs, the session
+  // still saves without its scores.
+  if (session.blockScores?.blocks.length) {
+    const { error: scoresError } = await supabase.from("sessions").upsert({
+      ...withArea,
+      ...(session.practiceAreas?.length ? { practice_areas: session.practiceAreas } : {}),
+      block_scores: session.blockScores,
+    });
+    if (!scoresError) return;
+  }
   if (session.practiceAreas?.length) {
     const { error: areasError } = await supabase.from("sessions").upsert({ ...withArea, practice_areas: session.practiceAreas });
     if (!areasError) return;

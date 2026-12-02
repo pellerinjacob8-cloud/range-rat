@@ -60,6 +60,14 @@ export interface SessionDrill {
   phase?: SessionPhase;
   section?: string; // range practice plan section label
   aid?: string;     // training aid for this block (custom sessions)
+  score?: BlockScore; // scored block (custom sessions): Hit / Miss buttons in the runner
+}
+
+// A block the golfer scores ball by ball. Pass means at least `need` hits
+// out of the block's balls. `target` is an optional short goal line.
+export interface BlockScore {
+  need: number;
+  target?: string;
 }
 
 // ─── Canonical club registry ─────────────────────────────────────────────────

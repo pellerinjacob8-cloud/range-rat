@@ -1,6 +1,6 @@
 import { fetchSharedSession, insertSharedSession } from "./db";
 import { cleanFirstName, copyLink, type ShareResult } from "./combineShare";
-import type { PracticeBlock } from "./practicePlan";
+import { cleanScore, type PracticeBlock } from "./practicePlan";
 
 // A range session sent to someone else as a /s/<code> link. The blocks are
 // stored in shared_sessions; the link only carries the code.
@@ -45,6 +45,8 @@ function cleanBlock(raw: unknown, i: number): PracticeBlock | null {
     cue,
     ...(detail ? { detail } : {}),
     ...(aid ? { aid } : {}),
+    // Scored blocks travel with the share so the receiver takes the same test.
+    ...(cleanScore(b.score, balls) ?? {}),
   };
 }
 
@@ -80,8 +82,8 @@ export async function shareSession(name: string, blocks: PracticeBlock[], sender
   const code = newShareCode();
   const sender = cleanFirstName(senderFirstName);
   const title = name.trim().slice(0, 80) || "Range session";
-  const payload = blocks.slice(0, MAX_BLOCKS).map(({ section, club, balls, unit, cue, detail, aid }) => ({
-    section, club, balls, unit, cue, ...(detail ? { detail } : {}), ...(aid ? { aid } : {}),
+  const payload = blocks.slice(0, MAX_BLOCKS).map(({ section, club, balls, unit, cue, detail, aid, score }) => ({
+    section, club, balls, unit, cue, ...(detail ? { detail } : {}), ...(aid ? { aid } : {}), ...(score ? { score } : {}),
   }));
   const saved = insertSharedSession(code, sender, title, payload).then(() => true, () => false);
   const url = sessionShareUrl(window.location.origin, code);

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { ArrowLeftRight, ChevronLeft, Lightbulb, Sparkles } from "lucide-react";
+import { ArrowLeftRight, Check, ChevronLeft, Lightbulb, Sparkles, Target, Undo2, X } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import {
@@ -13,6 +13,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { cn } from "@/lib/utils";
 import type { PracticeBlock } from "@/lib/practicePlan";
+import { tallyOf, type BlockTaps } from "@/lib/blockScores";
 
 const HINT_KEY = "range-rat:seen-block-hint";
 
@@ -20,6 +21,8 @@ interface BlockSessionViewProps {
   blocks: PracticeBlock[];
   index: number;
   onIndexChange: (i: number) => void;
+  taps?: BlockTaps;                               // scored blocks: Hit / Miss taps so far
+  onTapsChange?: (blockId: string, taps: string) => void;
   onFinish: (blocksDone: number) => void;
   onDiscard: () => void;
 }
@@ -50,7 +53,7 @@ function useWakeLock() {
   }, []);
 }
 
-export function BlockSessionView({ blocks, index, onIndexChange, onFinish, onDiscard }: BlockSessionViewProps) {
+export function BlockSessionView({ blocks, index, onIndexChange, taps, onTapsChange, onFinish, onDiscard }: BlockSessionViewProps) {
   useWakeLock();
   const [tipOpen, setTipOpen] = useState(false);
   const [endOpen, setEndOpen] = useState(false);
@@ -71,6 +74,17 @@ export function BlockSessionView({ blocks, index, onIndexChange, onFinish, onDis
     .filter((b) => b.unit === "balls")
     .reduce((s, b) => s + b.balls, 0);
   const progressPct = (safeIndex / total) * 100;
+  // Scored block: Hit / Miss counter. Taps stop once every ball is counted.
+  const blockTaps = block ? taps?.[block.id] ?? "" : "";
+  const tally = block ? tallyOf(block, blockTaps) : null;
+  const tallyFull = !!tally && tally.hits + tally.misses >= tally.balls;
+  const tap = (c: "h" | "m") => {
+    if (!block || !tally || tallyFull) return;
+    onTapsChange?.(block.id, blockTaps + c);
+  };
+  const undoTap = () => {
+    if (block && blockTaps) onTapsChange?.(block.id, blockTaps.slice(0, -1));
+  };
 
   const next = () => {
     if (showHint) {
@@ -126,14 +140,39 @@ export function BlockSessionView({ blocks, index, onIndexChange, onFinish, onDis
             <p className="mt-2 text-[13px] font-bold uppercase tracking-[0.12em] text-muted-foreground">Aid: {block.aid}</p>
           )}
 
-          <p className="mt-6 font-stats text-[104px] leading-none tabular-nums text-foreground">
-            {block.balls > 0 ? block.balls : "–"}
-          </p>
-          <p className="mt-1 text-[14px] font-bold uppercase tracking-[0.16em] text-muted-foreground">
-            {block.unit === "balls" ? (block.balls === 1 ? "ball" : "balls") : block.unit}
-          </p>
+          {tally ? (
+            <>
+              <p className="mt-5 font-stats text-[88px] leading-none tabular-nums text-foreground">
+                {tally.hits}<span className="text-[40px] text-muted-foreground"> of {tally.balls}</span>
+              </p>
+              <p
+                className={cn(
+                  "mt-2 inline-flex items-center gap-1 rounded-full px-3 py-1 text-[13px] font-bold uppercase tracking-[0.12em]",
+                  tally.status === "passed" && "bg-primary text-primary-foreground",
+                  tally.status === "missed" && "bg-destructive/10 text-destructive",
+                  tally.status === "open" && "bg-muted text-muted-foreground",
+                )}
+              >
+                {tally.status === "passed" ? <><Check className="h-3.5 w-3.5" /> Passed</> : tally.status === "missed" ? "Missed" : `Need ${tally.need}`}
+              </p>
+            </>
+          ) : (
+            <>
+              <p className="mt-6 font-stats text-[104px] leading-none tabular-nums text-foreground">
+                {block.balls > 0 ? block.balls : "–"}
+              </p>
+              <p className="mt-1 text-[14px] font-bold uppercase tracking-[0.16em] text-muted-foreground">
+                {block.unit === "balls" ? (block.balls === 1 ? "ball" : "balls") : block.unit}
+              </p>
+            </>
+          )}
 
-          <p className="mt-7 max-w-[320px] text-[19px] font-semibold leading-snug text-foreground">{block.cue}</p>
+          <p className={cn("max-w-[320px] text-[19px] font-semibold leading-snug text-foreground", tally ? "mt-5" : "mt-7")}>{block.cue}</p>
+          {block.score?.target && (
+            <p className="mt-2 inline-flex items-center gap-1.5 text-[14px] font-semibold text-gold">
+              <Target className="h-4 w-4" /> {block.score.target}
+            </p>
+          )}
 
           {block.detail && (
             <button
@@ -146,12 +185,34 @@ export function BlockSessionView({ blocks, index, onIndexChange, onFinish, onDis
           )}
 
           {showHint && safeIndex === 0 && (
-            <p className="mt-5 text-[13px] text-muted-foreground">Hit your balls, then tap Next.</p>
+            <p className="mt-5 text-[13px] text-muted-foreground">
+              {tally ? "Tap Hit or Miss after each ball, then tap Next." : "Hit your balls, then tap Next."}
+            </p>
           )}
         </div>
 
         {/* Controls, in thumb reach */}
         <div className="space-y-2 pb-[max(1rem,env(safe-area-inset-bottom))]">
+          {tally && (
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={() => tap("h")}
+                disabled={tallyFull}
+                className="flex h-16 items-center justify-center gap-2 rounded-[16px] border-2 border-primary bg-primary/5 text-[17px] font-bold uppercase tracking-[0.06em] text-primary active:bg-primary/15 disabled:opacity-40"
+              >
+                <Check className="h-5 w-5" /> Hit
+              </button>
+              <button
+                type="button"
+                onClick={() => tap("m")}
+                disabled={tallyFull}
+                className="flex h-16 items-center justify-center gap-2 rounded-[16px] border-2 border-border bg-card text-[17px] font-bold uppercase tracking-[0.06em] text-foreground active:bg-muted disabled:opacity-40"
+              >
+                <X className="h-5 w-5" /> Miss
+              </button>
+            </div>
+          )}
           <button
             type="button"
             onClick={next}
@@ -171,6 +232,19 @@ export function BlockSessionView({ blocks, index, onIndexChange, onFinish, onDis
             >
               <ChevronLeft className="h-4 w-4" /> Back
             </button>
+            {tally && (
+              <button
+                type="button"
+                onClick={undoTap}
+                disabled={!blockTaps}
+                className={cn(
+                  "inline-flex h-12 items-center gap-1 px-3 text-[14px] font-bold text-muted-foreground",
+                  !blockTaps ? "opacity-30" : "active:text-foreground",
+                )}
+              >
+                <Undo2 className="h-4 w-4" /> Undo
+              </button>
+            )}
             <button
               type="button"
               onClick={() => setEndOpen(true)}

@@ -70,6 +70,7 @@ import { cn } from "@/lib/utils";
 import { loadSharedSession, shareSession, SHARE_CODE_RE } from "@/lib/sessionShare";
 import { FOR_YOU_BUCKET, freePlanThisWeek, usedForYouThisWeek } from "@/lib/freeTaste";
 import { LibraryLink, LibrarySaveButton } from "@/components/library/LibraryButtons";
+import { passed, passLine, scoredResults, type BlockTaps, type SavedBlockScore, type SavedBlockScores } from "@/lib/blockScores";
 
 export const Route = createFileRoute("/practice")({
   validateSearch: (search: Record<string, unknown>) => ({
@@ -110,6 +111,8 @@ interface RunState {
   goal?: string;
   bucket?: string;
   shareCode?: string; // link code when started from a shared session
+  sourceId?: string;  // saved session (favorite) id, so scored results can show on its card
+  taps?: BlockTaps;   // scored blocks: Hit / Miss taps per block id
 }
 
 interface DoneState {
@@ -119,6 +122,7 @@ interface DoneState {
   label: string;
   source: RunSource;
   focus?: PlanFocus | null;
+  scores: SavedBlockScore[]; // scored blocks the golfer tapped
 }
 
 interface PlanPrefs {
@@ -215,11 +219,12 @@ interface SavedSession {
   totalBalls: number;
   drillCount: number;
   practiceAreas?: string[];
+  blockScores?: SavedBlockScores;
 }
 
 // Records balls hit and blocks done so Home's weekly count keeps working.
-// This is activity only: no scores or results are tracked in practice.
-function saveRangeSession(blocksDone: PracticeBlock[], label: string, bucket = "plan"): SavedSession {
+// Only scored blocks from custom sessions save results (block_scores).
+function saveRangeSession(blocksDone: PracticeBlock[], label: string, bucket = "plan", blockScores?: SavedBlockScores): SavedSession {
   const record: SavedSession = {
     id: `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
     completedAt: new Date().toISOString(),
@@ -227,6 +232,7 @@ function saveRangeSession(blocksDone: PracticeBlock[], label: string, bucket = "
     totalBalls: totalBalls(blocksDone),
     drillCount: blocksDone.length,
     practiceAreas: areasOf(blocksDone),
+    ...(blockScores?.blocks.length ? { blockScores } : {}),
   };
   import("@/lib/db")
     .then(({ saveSession: dbSave }) => dbSave(record).catch(() => dbSave(record)))
@@ -348,6 +354,8 @@ function PracticePage() {
   const [profileLoaded, setProfileLoaded] = useState(false);
   const [yardages, setYardages] = useState<Record<string, SwingYards>>({});
   const [history, setHistory] = useState<TrackedSession[]>([]);
+  // Finished runs with scored blocks, newest first, for the session cards.
+  const [scoreHistory, setScoreHistory] = useState<{ completedAt: string; scores: SavedBlockScores }[]>([]);
   // Free accounts: has this week's free Built for you session been used?
   // null until sessions load, so the free card doesn't flash.
   const [forYouUsed, setForYouUsed] = useState<boolean | null>(null);
@@ -376,6 +384,7 @@ function PracticePage() {
       .then((all) => {
         priorSessions.current = all.length;
         setHistory(all.filter((x) => (x.area ?? "range") === "range"));
+        setScoreHistory(all.flatMap((x) => (x.blockScores ? [{ completedAt: x.completedAt, scores: x.blockScores }] : [])));
         setForYouUsed(usedForYouThisWeek(all));
       })
       .catch(() => {});
@@ -568,7 +577,7 @@ function PracticePage() {
 
   const startFavorite = (fav: Favorite, source: RunSource) => {
     setDone(null);
-    setRun({ blocks: drillsToBlocks(fav.session), index: 0, label: fav.name, source, goal: source });
+    setRun({ blocks: drillsToBlocks(fav.session), index: 0, label: fav.name, source, goal: source, sourceId: fav.id });
     track("session_started", { area: "range", goal: source, bucket: null });
   };
 
@@ -577,9 +586,14 @@ function PracticePage() {
     clearActiveSession();
     const finished = run.blocks.slice(0, blocksDone);
     const balls = totalBalls(finished);
+    const scores = scoredResults(finished, run.taps);
     if (finished.length > 0) {
       const forYouRun = finished.some((b) => b.forYou);
-      const record = saveRangeSession(finished, run.label, forYouRun ? FOR_YOU_BUCKET : "plan");
+      const blockScores: SavedBlockScores | undefined = scores.length
+        ? { ...(run.sourceId ? { source: run.sourceId } : {}), blocks: scores }
+        : undefined;
+      const record = saveRangeSession(finished, run.label, forYouRun ? FOR_YOU_BUCKET : "plan", blockScores);
+      if (blockScores) setScoreHistory((h) => [{ completedAt: record.completedAt, scores: blockScores }, ...h]);
       if (forYouRun) setForYouUsed(true);
       setHistory((h) => [{ completedAt: record.completedAt, practiceAreas: record.practiceAreas }, ...h]);
       trackSessionCompleted({
@@ -588,10 +602,11 @@ function PracticePage() {
         bucket: run.bucket ?? null,
         total_balls: balls,
         time_minutes: record.filters.time,
+        ...(scores.length ? { scored_blocks: scores.length, passed_blocks: scores.filter(passed).length } : {}),
       });
       if (run.source === "shared") track("shared_session_completed", { blocks_done: finished.length, ...(run.shareCode ? { code: run.shareCode } : {}) });
     }
-    setDone({ blocks: run.blocks, blocksDone: finished.length, balls, label: run.label, source: run.source, focus: run.focus });
+    setDone({ blocks: run.blocks, blocksDone: finished.length, balls, label: run.label, source: run.source, focus: run.focus, scores });
     setRun(null);
   };
 
@@ -672,6 +687,8 @@ function PracticePage() {
         blocks={run.blocks}
         index={run.index}
         onIndexChange={(i) => setRun((r) => (r ? { ...r, index: i } : r))}
+        taps={run.taps}
+        onTapsChange={(id, t) => setRun((r) => (r ? { ...r, taps: { ...r.taps, [id]: t } } : r))}
         onFinish={finishRun}
         onDiscard={discardRun}
       />
@@ -805,6 +822,7 @@ function PracticePage() {
             onDelete={(id) => { deleteFavorite(id); reloadFavorites(); }}
             onRun={(fav) => startFavorite(fav, "saved")}
             onShare={(fav) => shareBlocks(fav.name, drillsToBlocks(fav.session), "saved")}
+            scoreHistory={scoreHistory}
           />
         )}
 
@@ -814,6 +832,7 @@ function PracticePage() {
             onDelete={(id) => { deleteFavorite(id); reloadFavorites(); }}
             onRun={(fav) => startFavorite(fav, "custom")}
             onShare={(fav) => shareBlocks(fav.name, drillsToBlocks(fav.session), "custom")}
+            scoreHistory={scoreHistory}
           />
         )}
 
@@ -1249,6 +1268,32 @@ function RangeCompletionView({
         <p className="mt-3 text-[14px] text-muted-foreground tabular-nums">
           {done.blocksDone} of {done.blocks.length} blocks
         </p>
+
+        {done.scores.length > 0 && (
+          <div className="mt-6 w-full rounded-2xl border border-border bg-card px-4 py-4 text-left">
+            <p className="font-display text-[24px] leading-tight">{passLine(done.scores)}</p>
+            <ul className="mt-3 divide-y divide-border">
+              {done.scores.map((b, i) => (
+                <li key={i} className="flex items-center gap-3 py-2.5">
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-[14px] font-bold">{b.club}</p>
+                    <p className="truncate text-[12.5px] text-muted-foreground">{b.target || b.cue}</p>
+                  </div>
+                  <p className="shrink-0 text-[14px] font-bold tabular-nums">{b.hits} of {b.balls}</p>
+                  <span
+                    className={cn(
+                      "w-[64px] shrink-0 rounded-full py-1 text-center text-[11px] font-bold uppercase tracking-[0.1em]",
+                      passed(b) ? "bg-primary text-primary-foreground" : "bg-destructive/10 text-destructive",
+                    )}
+                  >
+                    {passed(b) ? "Pass" : "Miss"}
+                  </span>
+                </li>
+              ))}
+            </ul>
+            <p className="mt-2 text-[12px] text-muted-foreground">Pass marks: {done.scores.map((b) => `${b.need} of ${b.balls}`).join(", ")}</p>
+          </div>
+        )}
 
         {done.focus && usedForYou && (
           <p className="mt-5 inline-flex items-center gap-1.5 rounded-full border border-gold-border bg-gold-bg px-3 py-1.5 text-[12.5px] font-semibold text-gold">
@@ -1747,11 +1792,13 @@ function CustomSessionsTab({
   onDelete,
   onRun,
   onShare,
+  scoreHistory,
 }: {
   sessions: Favorite[];
   onDelete: (id: string) => void;
   onRun: (fav: Favorite) => void;
   onShare: (fav: Favorite) => void;
+  scoreHistory: ScoreHistory;
 }) {
   const navigate = useNavigate();
   const { isPro } = useAuth();
@@ -1804,7 +1851,13 @@ function CustomSessionsTab({
                     <span className="rounded-full bg-muted px-2.5 py-0.5 text-xs font-bold uppercase tracking-wide text-muted-foreground">
                       {totalBalls} balls
                     </span>
+                    {fav.session.some((d) => d.score) && (
+                      <span className="rounded-full bg-gold-bg px-2.5 py-0.5 text-xs font-bold uppercase tracking-wide text-gold">
+                        Scored
+                      </span>
+                    )}
                   </div>
+                  <ScoreHistoryLine favId={fav.id} history={scoreHistory} />
                 </div>
                 <div className="flex items-center gap-1 shrink-0">
                   {confirmDelete === fav.id ? (
@@ -1867,6 +1920,28 @@ function CustomSessionsTab({
   );
 }
 
+// ─── Scored block history ─────────────────────────────────────────────────────
+
+type ScoreHistory = { completedAt: string; scores: SavedBlockScores }[];
+
+// Last and best result for a saved session with scored blocks. Best compares
+// blocks passed, then total hits.
+function ScoreHistoryLine({ favId, history }: { favId: string; history: ScoreHistory }) {
+  const runs = history.filter((h) => h.scores.source === favId);
+  if (runs.length === 0) return null;
+  const last = runs[0];
+  const rank = (r: SavedBlockScores) => r.blocks.filter(passed).length * 1000 + r.blocks.reduce((s, b) => s + b.hits, 0);
+  const best = runs.reduce((a, b) => (rank(b.scores) > rank(a.scores) ? b : a));
+  const short = (r: SavedBlockScores) => `${r.blocks.filter(passed).length} of ${r.blocks.length} passed`;
+  const date = new Date(last.completedAt).toLocaleDateString("en-US", { month: "short", day: "numeric" });
+  return (
+    <p className="mt-2 text-[12.5px] text-muted-foreground tabular-nums">
+      <span className="font-semibold text-foreground">Last ({date}):</span> {short(last.scores)}
+      {runs.length > 1 && <> · <span className="font-semibold text-foreground">Best:</span> {short(best.scores)}</>}
+    </p>
+  );
+}
+
 // ─── Saved Tab ────────────────────────────────────────────────────────────────
 
 function SavedTab({
@@ -1874,11 +1949,13 @@ function SavedTab({
   onDelete,
   onRun,
   onShare,
+  scoreHistory,
 }: {
   favorites: Favorite[];
   onDelete: (id: string) => void;
   onRun: (fav: Favorite) => void;
   onShare: (fav: Favorite) => void;
+  scoreHistory: ScoreHistory;
 }) {
   const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
 
@@ -1913,7 +1990,13 @@ function SavedTab({
                 <span className="rounded-full bg-muted px-2.5 py-0.5 text-xs font-bold uppercase tracking-wide text-muted-foreground">
                   {fav.session.filter((d) => (d.unit ?? "balls") === "balls").reduce((n, d) => n + d.balls, 0)} balls
                 </span>
+                {fav.session.some((d) => d.score) && (
+                  <span className="rounded-full bg-gold-bg px-2.5 py-0.5 text-xs font-bold uppercase tracking-wide text-gold">
+                    Scored
+                  </span>
+                )}
               </div>
+              <ScoreHistoryLine favId={fav.id} history={scoreHistory} />
             </div>
             <div className="flex items-center gap-1 shrink-0">
               {confirmDelete === fav.id ? (
