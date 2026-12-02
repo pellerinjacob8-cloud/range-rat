@@ -222,6 +222,23 @@ export async function fetchHandicapHistory(): Promise<HandicapSnapshot[]> {
   return [];
 }
 
+// App emails (weekly recap and practice nudge). Returns null when the
+// emails migration hasn't run, so the Profile switch can stay hidden.
+export async function fetchEmailsEnabled(): Promise<boolean | null> {
+  const user = await getLocalUser();
+  if (!user) return null;
+  const { data, error } = await supabase.from("profiles").select("emails_enabled").eq("id", user.id).maybeSingle();
+  if (error || !data) return null;
+  return data.emails_enabled !== false;
+}
+
+export async function saveEmailsEnabled(enabled: boolean): Promise<void> {
+  const user = await getLocalUser();
+  if (!user) throw new Error("No active session");
+  const { error } = await supabase.from("profiles").update({ emails_enabled: enabled }).eq("id", user.id);
+  if (error) throw new Error(error.message);
+}
+
 export async function saveTheme(theme: "light" | "dark"): Promise<void> {
   const user = await getLocalUser();
   if (!user) return;

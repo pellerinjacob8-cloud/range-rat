@@ -1,4 +1,6 @@
 import { createHmac, timingSafeEqual } from "crypto";
+import { getStripe } from "./_config.js";
+import { getFoundingOffer } from "./_founding.js";
 
 // Shared pieces for the app emails (welcome, weekly recap, practice nudge).
 // Sent through Resend from the already verified send.rangeratapp.com domain.
@@ -27,6 +29,19 @@ export const FOUNDING_PITCH_ENDS = Date.parse("2027-01-01T05:00:00Z");
 export interface PitchInfo {
   priceCents: number;
   spotsLeft: number | null;
+}
+
+// Live offer from Stripe, or null when it's closed, past the end date, or
+// Stripe isn't configured. A failed lookup just leaves the pitch out.
+export async function loadPitch(): Promise<PitchInfo | null> {
+  if (Date.now() >= FOUNDING_PITCH_ENDS || !process.env.STRIPE_SECRET_KEY) return null;
+  try {
+    const offer = await getFoundingOffer(getStripe());
+    if (!offer.open || !offer.priceCents) return null;
+    return { priceCents: offer.priceCents, spotsLeft: offer.spotsLeft ?? null };
+  } catch {
+    return null;
+  }
 }
 
 export function foundingPitch(info: PitchInfo | null): { html: string; text: string } {
