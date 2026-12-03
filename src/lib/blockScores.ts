@@ -73,6 +73,15 @@ export function scoredResults(blocks: PracticeBlock[], taps: BlockTaps | undefin
   return out;
 }
 
+// "Scored shots: 14 of 20 · 70%": hits over balls across every scored block
+// (a one shot block counts as 1 ball).
+export function scoredShotsLine(blocks: SavedBlockScore[]): string {
+  const hits = blocks.reduce((n, b) => n + b.hits, 0);
+  const balls = blocks.reduce((n, b) => n + b.balls, 0);
+  const pct = balls ? Math.round((hits / balls) * 100) : 0;
+  return `Scored shots: ${hits} of ${balls} · ${pct}%`;
+}
+
 export function passLine(blocks: SavedBlockScore[]): string {
   const n = blocks.filter(passed).length;
   return `Passed ${n} of ${blocks.length} scored block${blocks.length === 1 ? "" : "s"}`;
