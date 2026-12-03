@@ -71,7 +71,7 @@ import { cn } from "@/lib/utils";
 import { loadSharedSession, shareSession, SHARE_CODE_RE } from "@/lib/sessionShare";
 import { FOR_YOU_BUCKET, freePlanThisWeek, usedForYouThisWeek } from "@/lib/freeTaste";
 import { LibraryLink, LibrarySaveButton } from "@/components/library/LibraryButtons";
-import { passed, passLine, scoredResults, type BlockTaps, type SavedBlockScore, type SavedBlockScores } from "@/lib/blockScores";
+import { passed, passLine, scoredShotsLine, scoredResults, type BlockTaps, type SavedBlockScore, type SavedBlockScores } from "@/lib/blockScores";
 
 export const Route = createFileRoute("/practice")({
   validateSearch: (search: Record<string, unknown>) => ({
@@ -1277,6 +1277,7 @@ function RangeCompletionView({
         {done.scores.length > 0 && (
           <div className="mt-6 w-full rounded-2xl border border-border bg-card px-4 py-4 text-left">
             <p className="font-display text-[24px] leading-tight">{passLine(done.scores)}</p>
+            <p className="mt-1 text-[15px] font-bold tabular-nums text-primary">{scoredShotsLine(done.scores)}</p>
             <ul className="mt-3 divide-y divide-border">
               {done.scores.map((b, i) => (
                 <li key={i} className="flex items-center gap-3 py-2.5">

@@ -16,7 +16,6 @@ import type { PracticeBlock } from "@/lib/practicePlan";
 import { tallyOf, tapsForScore, type BlockTaps } from "@/lib/blockScores";
 import { BallSlots } from "@/components/BallSlots";
 import { loadRunMode, saveRunMode, type RunMode } from "@/lib/runMode";
-import { CircleBadge } from "@/components/DispersionCircle";
 
 const HINT_KEY = "range-rat:seen-block-hint";
 
@@ -204,7 +203,18 @@ export function BlockSessionView({ blocks, index, onIndexChange, taps, onTapsCha
             )}
           </div>
 
-          <h1 className="mt-3 font-display text-[40px] leading-[1.02] tracking-[-0.01em] text-primary">{shownClub}</h1>
+          {/* Target yardage first and biggest, so it reads at a glance in the sun.
+              Blocks with no target (Any club, putter) show the club big instead. */}
+          {block.yards ? (
+            <>
+              <h1 className="mt-2 font-stats text-[96px] leading-none tabular-nums text-foreground">
+                {block.yards}<span className="ml-1.5 text-[40px] text-muted-foreground">yds</span>
+              </h1>
+              <p className="mt-1 font-display text-[28px] leading-tight text-primary">{shownClub}</p>
+            </>
+          ) : (
+            <h1 className="mt-3 font-display text-[40px] leading-[1.02] tracking-[-0.01em] text-primary">{shownClub}</h1>
+          )}
           {block.altClub && (
             <button
               type="button"
@@ -218,9 +228,13 @@ export function BlockSessionView({ blocks, index, onIndexChange, taps, onTapsCha
             <p className="mt-2 text-[13px] font-bold uppercase tracking-[0.12em] text-muted-foreground">Aid: {block.aid}</p>
           )}
 
+          {block.score?.radius ? (
+            <p className="mt-3 text-[20px] font-extrabold text-foreground">Hit = inside {block.score.radius} yds</p>
+          ) : null}
+
           {tally && oneShot ? (
             <>
-              <p className="mt-5 text-[12px] font-bold uppercase tracking-[0.2em] text-muted-foreground">One shot</p>
+              <p className="mt-4 text-[12px] font-bold uppercase tracking-[0.2em] text-muted-foreground">One shot</p>
               <div className="mt-3"><BallSlots taps={blockTaps} balls={1} need={1} /></div>
               <p
                 className={cn(
@@ -233,8 +247,8 @@ export function BlockSessionView({ blocks, index, onIndexChange, taps, onTapsCha
             </>
           ) : tally ? (
             <>
-              <p className="mt-5 font-stats text-[72px] leading-none tabular-nums text-foreground">
-                {tally.hits}<span className="text-[34px] text-muted-foreground"> of {tally.balls}</span>
+              <p className="mt-4 font-stats text-[56px] leading-none tabular-nums text-foreground">
+                {tally.hits}<span className="text-[28px] text-muted-foreground"> of {tally.balls}</span>
               </p>
               <div className="mt-3 w-full"><BallSlots taps={blockTaps} balls={tally.balls} need={tally.need} /></div>
               <p
@@ -250,7 +264,7 @@ export function BlockSessionView({ blocks, index, onIndexChange, taps, onTapsCha
             </>
           ) : (
             <>
-              <p className="mt-6 font-stats text-[104px] leading-none tabular-nums text-foreground">
+              <p className={cn("font-stats leading-none tabular-nums text-foreground", block.yards ? "mt-5 text-[64px]" : "mt-6 text-[104px]")}>
                 {block.balls > 0 ? block.balls : "–"}
               </p>
               <p className="mt-1 text-[14px] font-bold uppercase tracking-[0.16em] text-muted-foreground">
@@ -260,18 +274,6 @@ export function BlockSessionView({ blocks, index, onIndexChange, taps, onTapsCha
           )}
 
           <p className={cn("max-w-[320px] text-[19px] font-semibold leading-snug text-foreground", tally ? "mt-5" : "mt-7")}>{block.cue}</p>
-          {block.score?.radius ? (
-            <div className="mt-3 inline-flex items-center gap-2.5 rounded-full border border-border bg-card py-1 pl-1 pr-4">
-              <CircleBadge radius={block.score.radius} className="h-9 w-9" />
-              <span className="text-[14px] font-bold">
-                {block.yards ? `Target ${block.yards} yds · Hit = inside ${block.score.radius} yds` : `Hit = inside ${block.score.radius} yds`}
-              </span>
-            </div>
-          ) : block.yards ? (
-            <p className="mt-3 inline-flex items-center gap-1.5 rounded-full border border-border bg-card px-4 py-1.5 text-[14px] font-bold tabular-nums">
-              <Target className="h-4 w-4 text-primary" /> Target {block.yards} yds
-            </p>
-          ) : null}
           {block.score?.target && (
             <p className="mt-2 inline-flex items-center gap-1.5 text-[14px] font-semibold text-gold">
               <Target className="h-4 w-4" /> {block.score.target}
