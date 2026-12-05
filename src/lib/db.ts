@@ -812,3 +812,56 @@ export async function migrateFromLocalStorage(): Promise<void> {
 
   localStorage.setItem(migrationKey, "1");
 }
+
+// ─── Dial in yardages ─────────────────────────────────────────────────────────
+
+// Each finished Dial in (one club, one swing) is kept in yardage_dial_ins
+// (supabase-migration-dial-in.sql), so Pro can see a club's number over time.
+export interface DialInRow {
+  id: string;
+  clubId: string;
+  clubName: string;
+  swing: "full" | "threeQuarter" | "half";
+  carry: number;
+  shots: number[];
+  dropped: number[]; // indexes of shots left out of the average
+  createdAt: string;
+}
+
+export async function fetchDialIns(): Promise<DialInRow[]> {
+  const user = await getLocalUser();
+  if (!user) return [];
+  const { data, error } = await supabase
+    .from("yardage_dial_ins")
+    .select("*")
+    .eq("user_id", user.id)
+    .order("created_at", { ascending: true });
+  if (error) throw new Error(error.message);
+  return (data ?? []).map((r) => ({
+    id: r.id,
+    clubId: r.club_id,
+    clubName: r.club_name,
+    swing: r.swing,
+    carry: r.carry,
+    shots: Array.isArray(r.shots) ? r.shots : [],
+    dropped: Array.isArray(r.dropped) ? r.dropped : [],
+    createdAt: r.created_at,
+  }));
+}
+
+export async function insertDialIn(d: DialInRow): Promise<void> {
+  const user = await getLocalUser();
+  if (!user) throw new Error("Not signed in");
+  const { error } = await supabase.from("yardage_dial_ins").upsert({
+    id: d.id,
+    user_id: user.id,
+    club_id: d.clubId,
+    club_name: d.clubName,
+    swing: d.swing,
+    carry: d.carry,
+    shots: d.shots,
+    dropped: d.dropped,
+    created_at: d.createdAt,
+  });
+  if (error) throw new Error(error.message);
+}

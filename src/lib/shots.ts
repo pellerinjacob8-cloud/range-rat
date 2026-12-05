@@ -1,4 +1,5 @@
 import { CANONICAL_CLUBS, type BagClub, type PracticeStyle } from "./drills";
+import { roundYards } from "./yardRounding";
 
 // Club names now come from CANONICAL_CLUBS. The ClubName type accepts any
 // canonical name so PLYP and Game mode stay consistent with sessions.
@@ -130,11 +131,27 @@ export interface GenerateShotOptions {
   bag?: BagClub[];
   style?: PracticeStyle;
   yardages?: CarryMap; // saved yardages by bag club id
+  range?: { min: number; max: number } | null; // yardage range picked on /play
 }
 
 export function generateShot(options?: GenerateShotOptions): Shot {
   const clubPool: ShotClub[] = options?.bag?.length ? options.bag : CANONICAL_CLUBS;
   const shapePool = shapesForStyle(options?.style);
+
+  if (options?.range) {
+    // Any whole yard in the range, then the club whose carry is closest.
+    const { min, max } = options.range;
+    const distance = min + Math.floor(Math.random() * (max - min + 1));
+    const club = clubPool.reduce((best, c) =>
+      Math.abs(clubCarry(c, options.yardages) - distance) < Math.abs(clubCarry(best, options.yardages) - distance) ? c : best,
+    clubPool[0]);
+    return {
+      id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+      club: club.name,
+      shape: pick(shapePool),
+      distance: roundYards(distance),
+    };
+  }
 
   const club = pick(clubPool);
   return {

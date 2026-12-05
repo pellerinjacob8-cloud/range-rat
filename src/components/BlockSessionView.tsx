@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { ArrowLeftRight, Check, ChevronLeft, Lightbulb, ListChecks, Sparkles, Target, Undo2, X } from "lucide-react";
+import { ArrowLeftRight, Check, ChevronLeft, Lightbulb, ListChecks, Shuffle, Sparkles, Target, Undo2, X } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import {
@@ -16,6 +16,8 @@ import type { PracticeBlock } from "@/lib/practicePlan";
 import { tallyOf, tapsForScore, type BlockTaps } from "@/lib/blockScores";
 import { BallSlots } from "@/components/BallSlots";
 import { loadRunMode, saveRunMode, type RunMode } from "@/lib/runMode";
+import { targetAt, targetsFor } from "@/lib/randomTargets";
+import { useYardRounding } from "@/lib/yardRounding";
 
 const HINT_KEY = "range-rat:seen-block-hint";
 
@@ -108,7 +110,15 @@ export function BlockSessionView({ blocks, index, onIndexChange, taps, onTapsCha
   const blockTaps = block ? taps?.[block.id] ?? "" : "";
   const tally = block ? tallyOf(block, blockTaps) : null;
   const tallyFull = !!tally && tally.hits + tally.misses >= tally.balls;
-  const oneShot = !!tally && tally.balls === 1;
+  const oneShot = !!tally && tally.balls === 1 && !block.random;
+  const [, roundYds] = useYardRounding();
+  // Random block: a new target every ball. Scored blocks move on with each
+  // Hit or Miss; unscored ones keep an "s" per shot on the same taps string.
+  const random = block?.random;
+  const shotsTaken = random ? (tally ? blockTaps.length : [...blockTaps].filter((c) => c === "s").length) : 0;
+  const shotIndex = random ? Math.min(shotsTaken, Math.max(0, block.balls - 1)) : 0;
+  const shownYards = random ? roundYds(targetAt(random, shotIndex)) : block?.yards ? roundYds(block.yards) : undefined;
+  const moreShots = !!random && !tally && shotIndex < block.balls - 1;
   // The last ball of a block (or a one shot) moves on by itself after a
   // short beat, so the box can be seen filling. Not on the final block.
   const advanceTimer = useRef<number | null>(null);
@@ -147,6 +157,11 @@ export function BlockSessionView({ blocks, index, onIndexChange, taps, onTapsCha
     }
   };
 
+  const nextShot = () => {
+    if (!block || !random) return;
+    onTapsChange?.(block.id, "s".repeat(shotIndex + 1));
+  };
+
   const next = () => {
     if (showHint) {
       setShowHint(false);
@@ -159,6 +174,10 @@ export function BlockSessionView({ blocks, index, onIndexChange, taps, onTapsCha
 
   const back = () => {
     setTipOpen(false);
+    if (random && !tally && shotIndex > 0) {
+      onTapsChange?.(block.id, "s".repeat(shotIndex - 1));
+      return;
+    }
     if (safeIndex > 0) onIndexChange(safeIndex - 1);
   };
 
@@ -205,10 +224,25 @@ export function BlockSessionView({ blocks, index, onIndexChange, taps, onTapsCha
 
           {/* Target yardage first and biggest, so it reads at a glance in the sun.
               Blocks with no target (Any club, putter) show the club big instead. */}
-          {block.yards ? (
+          {random && shownYards !== undefined ? (
+            <>
+              <p className="mt-2 inline-flex items-center gap-1.5 text-[13px] font-bold uppercase tracking-[0.16em] text-muted-foreground tabular-nums">
+                <Shuffle className="h-3.5 w-3.5" /> Shot {shotIndex + 1} of {block.balls}
+              </p>
+              <h1 key={shotIndex} className="mt-1 font-stats text-[104px] leading-none tabular-nums text-foreground animate-in fade-in zoom-in-95 duration-300">
+                {shownYards}<span className="ml-1.5 text-[40px] text-muted-foreground">yds</span>
+              </h1>
+              <p className="mt-1 font-display text-[28px] leading-tight text-primary">
+                {random.mode === "club" ? shownClub : "Pick your club"}
+              </p>
+              <p className="mt-1 text-[13px] font-semibold tabular-nums text-muted-foreground">
+                Random {roundYds(random.min)} to {roundYds(random.max)} yds
+              </p>
+            </>
+          ) : shownYards ? (
             <>
               <h1 className="mt-2 font-stats text-[96px] leading-none tabular-nums text-foreground">
-                {block.yards}<span className="ml-1.5 text-[40px] text-muted-foreground">yds</span>
+                {shownYards}<span className="ml-1.5 text-[40px] text-muted-foreground">yds</span>
               </h1>
               <p className="mt-1 font-display text-[28px] leading-tight text-primary">{shownClub}</p>
             </>
@@ -262,7 +296,7 @@ export function BlockSessionView({ blocks, index, onIndexChange, taps, onTapsCha
                 {tally.status === "passed" ? <><Check className="h-3.5 w-3.5" /> Passed</> : tally.status === "missed" ? "Missed" : `Need ${tally.need}`}
               </p>
             </>
-          ) : (
+          ) : random ? null : (
             <>
               <p className={cn("font-stats leading-none tabular-nums text-foreground", block.yards ? "mt-5 text-[64px]" : "mt-6 text-[104px]")}>
                 {block.balls > 0 ? block.balls : "–"}
@@ -292,7 +326,7 @@ export function BlockSessionView({ blocks, index, onIndexChange, taps, onTapsCha
 
           {showHint && safeIndex === 0 && (
             <p className="mt-5 text-[13px] text-muted-foreground">
-              {oneShot ? "Tap Make or Miss, then tap Next." : tally ? "Tap Hit or Miss after each ball, then tap Next." : "Hit your balls, then tap Next."}
+              {oneShot ? "Tap Make or Miss, then tap Next." : tally ? "Tap Hit or Miss after each ball, then tap Next." : random ? "Hit to the number, then tap Next shot." : "Hit your balls, then tap Next."}
             </p>
           )}
         </div>
@@ -321,19 +355,19 @@ export function BlockSessionView({ blocks, index, onIndexChange, taps, onTapsCha
           )}
           <button
             type="button"
-            onClick={next}
+            onClick={moreShots ? nextShot : next}
             className="h-16 w-full rounded-[16px] bg-primary text-[16px] font-bold uppercase tracking-[0.08em] text-primary-foreground transition-opacity active:opacity-90"
           >
-            {isLast ? "Finish" : "Next"}
+            {moreShots ? "Next shot" : isLast ? "Finish" : "Next"}
           </button>
           <div className="flex items-center justify-between">
             <button
               type="button"
               onClick={back}
-              disabled={safeIndex === 0}
+              disabled={safeIndex === 0 && !(random && !tally && shotIndex > 0)}
               className={cn(
                 "inline-flex h-12 items-center gap-1 px-3 text-[14px] font-bold text-muted-foreground",
-                safeIndex === 0 ? "opacity-30" : "active:text-foreground",
+                safeIndex === 0 && !(random && !tally && shotIndex > 0) ? "opacity-30" : "active:text-foreground",
               )}
             >
               <ChevronLeft className="h-4 w-4" /> Back
@@ -433,6 +467,7 @@ function ChecklistView({
 }) {
   const [endOpen, setEndOpen] = useState(false);
   const [tipBlock, setTipBlock] = useState<PracticeBlock | null>(null);
+  const [, roundYds] = useYardRounding();
   const done = new Set(checked);
   const doneCount = blocks.filter((b) => done.has(b.id)).length;
   const ballsHit = blocks.filter((b) => done.has(b.id) && b.unit === "balls").reduce((s, b) => s + b.balls, 0);
@@ -504,16 +539,23 @@ function ChecklistView({
                   </span>
                   <span className="min-w-0 flex-1">
                     <span className="flex items-baseline gap-2">
-                      <span className={cn("truncate text-[16px] font-bold", isDone && "text-muted-foreground line-through decoration-2")}>{b.altClub ? `${b.club} or ${b.altClub}` : b.club}</span>
+                      <span className={cn("truncate text-[16px] font-bold", isDone && "text-muted-foreground line-through decoration-2")}>
+                        {b.random ? (b.random.mode === "club" ? `${b.club}, random` : "Random") : b.altClub ? `${b.club} or ${b.altClub}` : b.club}
+                      </span>
                       <span className="shrink-0 text-[13px] font-semibold tabular-nums text-muted-foreground">
                         {b.balls} {b.unit === "balls" ? (b.balls === 1 ? "ball" : "balls") : b.unit}
-                        {b.yards ? ` · ${b.yards} yds` : ""}
+                        {!b.random && b.yards ? ` · ${roundYds(b.yards)} yds` : ""}
                       </span>
                     </span>
                     <span className="mt-0.5 block truncate text-[13px] text-muted-foreground">
                       {b.cue}
                       {b.score?.radius ? ` · inside ${b.score.radius} yds` : ""}
                     </span>
+                    {b.random && (
+                      <span className="mt-1 block text-[13px] font-bold leading-snug tabular-nums text-foreground">
+                        {targetsFor(b.random, b.balls).map(roundYds).join(" · ")}
+                      </span>
+                    )}
                   </span>
                 </button>
                 {b.detail && (

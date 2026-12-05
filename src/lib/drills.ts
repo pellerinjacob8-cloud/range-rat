@@ -62,6 +62,17 @@ export interface SessionDrill {
   aid?: string;     // training aid for this block (custom sessions)
   score?: BlockScore; // scored block (custom sessions): Hit / Miss buttons in the runner
   yards?: number;     // target carry in yards (custom sessions), filled from the club's saved yardage
+  random?: RandomSpec; // random block: a new target yardage every ball
+}
+
+// A random block. "yardage" shows only a number (golfer picks the club);
+// "club" locks one club and draws targets around its stock carry. `seed`
+// is set when a run starts, so a resumed run keeps the same targets.
+export interface RandomSpec {
+  min: number;
+  max: number;
+  mode: "yardage" | "club";
+  seed?: number;
 }
 
 // A block the golfer scores ball by ball. Pass means at least `need` hits

@@ -3,7 +3,7 @@ import { trackSettled } from "@/lib/trackEvent";
 import { ProModal } from "@/components/ProModal";
 import { useMemo, useState, useEffect, useRef } from "react";
 import { toast } from "sonner";
-import { BarChart2, Briefcase, Check, ChevronDown, ChevronLeft, ChevronRight, Crown, Flag, LogOut, Mail, Moon, Pencil, Plus, Ruler, Settings, Sun, Target, Trash2, X, Zap } from "lucide-react";
+import { BarChart2, Briefcase, Check, ChevronDown, ChevronLeft, ChevronRight, Crosshair, Crown, Flag, Hash, LogOut, Mail, Moon, Pencil, Plus, Ruler, Settings, Sun, Target, Trash2, X, Zap } from "lucide-react";
 import { TrainingAidsSection } from "@/components/TrainingAidsSection";
 import { GolfCalendar, WeekStrip } from "@/components/GolfCalendar";
 import { streakLine } from "@/components/StreakSheet";
@@ -20,6 +20,8 @@ import { deleteAccount } from "@/lib/account";
 import { InstallSheet } from "@/components/InstallSheet";
 import { isHomeScreenDone, markHomeScreenInstalled, queueInstallPrompt } from "@/lib/pwa";
 import { sortForBag, sortForYardages } from "@/lib/clubOrder";
+import { ROUNDING_LABEL, saveYardRounding, useYardRounding } from "@/lib/yardRounding";
+import { isDialed, loadDialIns, syncDialIns } from "@/lib/dialIn";
 import {
   fetchProfile, saveProfile as dbSaveProfile,
   fetchSessions, fetchBag, saveBag as dbSaveBag,
@@ -128,6 +130,7 @@ function ProfilePage() {
   const [subView, setSubView] = useState<SubView>(view ?? null);
   const [proOpen, setProOpen] = useState(false);
   const { theme, toggle: toggleTheme } = useTheme();
+  const [rounding] = useYardRounding();
   const [allTimeSessions, setAllTimeSessions] = useState<SavedSession[]>([]);
   const [roundHistory, setRoundHistory] = useState<HandicapSnapshot[]>([]);
   const [trendOpen, setTrendOpen] = useState(true);
@@ -939,6 +942,15 @@ function ProfilePage() {
           <div className="h-px bg-border mx-4" />
           {/* chevron=false: this row toggles in place, it doesn't navigate */}
           <SetupRow icon={theme === "dark" ? Moon : Sun} label="Appearance" subtitle="Tap to change" detail={theme === "dark" ? "Dark" : "Light"} onPress={toggleTheme} chevron={false} />
+          <div className="h-px bg-border mx-4" />
+          <SetupRow
+            icon={Hash}
+            label="Yardage display"
+            subtitle={rounding === "five" ? "Rounded for easy reading" : "Whole yards, as you hit them"}
+            detail={ROUNDING_LABEL[rounding]}
+            onPress={() => saveYardRounding(rounding === "five" ? "exact" : "five")}
+            chevron={false}
+          />
           {emailsEnabled !== null && (
             <>
               <div className="h-px bg-border mx-4" />
@@ -1824,8 +1836,10 @@ function YardageSection() {
 
   return (
     <div className="space-y-3">
+      <DialInCard clubs={clubs} />
+      <p className="pt-3 text-[11px] font-bold uppercase tracking-[0.2em] text-muted-foreground">Quick setup</p>
       <p className="text-xs text-muted-foreground">
-        Tap any cell to enter carry distance in yards. Auto-saves on blur.
+        Know your numbers? Tap any cell and type the carry in yards. Saves as you go.
       </p>
 
       <div className="overflow-x-auto rounded-2xl border border-border">
@@ -1873,6 +1887,40 @@ function YardageSection() {
         </table>
       </div>
     </div>
+  );
+}
+
+// Entry to the guided Dial in walkthrough, with progress once started.
+function DialInCard({ clubs }: { clubs: Club[] }) {
+  const navigate = useNavigate();
+  const [dialIns, setDialIns] = useState(loadDialIns);
+  useEffect(() => { syncDialIns().then(setDialIns).catch(() => {}); }, []);
+  const done = clubs.filter((c) => isDialed(dialIns, c.id)).length;
+  const all = done === clubs.length;
+  return (
+    <button
+      type="button"
+      onClick={() => navigate({ to: "/dial-in" })}
+      className="w-full rounded-[22px] bg-[#0D2D5A] p-5 text-left text-white active:opacity-95"
+    >
+      <span className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.2em] text-white/60">
+        <Crosshair className="h-3.5 w-3.5" /> Guided
+      </span>
+      <span className="mt-2 block font-display text-[28px] leading-[1.05]">Dial in yardages</span>
+      <span className="mt-1.5 block text-[13.5px] leading-snug text-white/75">
+        {done === 0
+          ? "Hit 6 shots with each club, shortest to longest. Mishits are dropped and your stock number saves club by club."
+          : all ? "Every club is dialed in. Redo any club or add your ¾ and ½ swings." : `${done} of ${clubs.length} clubs dialed in. Pick up where you left off.`}
+      </span>
+      {done > 0 && (
+        <span className="mt-3 block h-1.5 w-full overflow-hidden rounded-full bg-white/15">
+          <span className="block h-full rounded-full bg-white" style={{ width: `${(done / clubs.length) * 100}%` }} />
+        </span>
+      )}
+      <span className="mt-4 inline-flex h-10 items-center rounded-full bg-white px-4 text-[13px] font-bold uppercase tracking-[0.06em] text-[#0D2D5A]">
+        {done === 0 ? "Start" : all ? "Open" : "Resume"}
+      </span>
+    </button>
   );
 }
 

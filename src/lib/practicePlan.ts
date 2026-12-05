@@ -1,4 +1,5 @@
-import { CANONICAL_CLUBS, CIRCLE_SIZES, type BlockScore, type CanonicalClub, type SessionDrill } from "./drills";
+import { CANONICAL_CLUBS, CIRCLE_SIZES, type BlockScore, type CanonicalClub, type RandomSpec, type SessionDrill } from "./drills";
+import { cleanRandom, withoutSeed } from "./randomTargets";
 import { phaseOf } from "./phases";
 
 // Range practice plan: a short, fixed list of blocks built from how a real
@@ -33,6 +34,7 @@ export interface PracticeBlock {
   area?: PracticeAreaKey;
   score?: BlockScore; // scored block from a custom session
   yards?: number;     // target carry in yards from a custom session
+  random?: RandomSpec; // random block: a new target every ball
 }
 
 export interface PlanOptions {
@@ -695,6 +697,7 @@ export function blocksToDrills(blocks: PracticeBlock[]): SessionDrill[] {
     ...(b.aid ? { aid: b.aid } : {}),
     ...(b.score ? { score: b.score } : {}),
     ...(b.yards ? { yards: b.yards } : {}),
+    ...(b.random ? { random: withoutSeed(b.random) } : {}),
   }));
 }
 
@@ -722,6 +725,7 @@ export function drillsToBlocks(drills: SessionDrill[]): PracticeBlock[] {
       ...(d.aid ? { aid: d.aid } : {}),
       ...(cleanScore(d.score, d.balls) ?? {}),
       ...(cleanYards(d.yards) ?? {}),
+      ...(cleanRandom(d.random) ?? {}),
     };
   });
 }

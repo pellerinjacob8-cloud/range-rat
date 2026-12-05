@@ -7,6 +7,7 @@ import { QuitGameButton } from "@/components/QuitGameButton";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { generateShot, type Shot, type GenerateShotOptions } from "@/lib/shots";
+import { loadPlayRange } from "@/lib/randomTargets";
 import { deriveStyle } from "@/lib/drills";
 import { fetchProfile, fetchPlayableBag, fetchYardages } from "@/lib/db";
 import { saveActiveMarker } from "@/lib/active-session";
@@ -38,7 +39,7 @@ type Pick = "yes" | "no" | null;
 function GamePage() {
   const [config, setConfig] = useState<MatchConfig | null>(null);
   const [shotOpts, setShotOpts] = useState<GenerateShotOptions>({});
-  const [shot, setShot] = useState<Shot>(() => generateShot());
+  const [shot, setShot] = useState<Shot>(() => generateShot({ range: loadPlayRange() }));
   const [score, setScore] = useState<[number, number]>([0, 0]);
   const [picks, setPicks] = useState<[Pick, Pick]>([null, null]);
   const advanceTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -50,7 +51,7 @@ function GamePage() {
   }, []);
 
   useEffect(() => {
-    const opts: GenerateShotOptions = {};
+    const opts: GenerateShotOptions = { range: loadPlayRange() };
     Promise.all([fetchProfile(), fetchPlayableBag(), fetchYardages().catch(() => ({}))]).then(([profile, bag, yardages]) => {
       if (bag.length > 0) opts.bag = bag;
       opts.yardages = yardages;
