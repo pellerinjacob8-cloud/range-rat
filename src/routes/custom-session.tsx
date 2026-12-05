@@ -1,7 +1,7 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
-import { ChevronDown, ChevronLeft, ChevronUp, Copy, Minus, Pencil, Plus, Search, Target, Trash2, X } from "lucide-react";
+import { ChevronDown, ChevronLeft, ChevronUp, Copy, Minus, Pencil, Plus, Search, Shuffle, Target, Trash2, X } from "lucide-react";
 import { FREE_CUSTOM_LIMIT, isAtCustomFreeLimit, loadFavoritesAsync, saveCustomSessionAsync } from "@/lib/favorites";
 import { useAuth } from "@/context/AuthContext";
 import { ProModal } from "@/components/ProModal";
@@ -9,6 +9,8 @@ import { CANONICAL_CLUBS, DRILLS_BY_GOAL, GOALS, type ClubGroup, type SessionDri
 import { fetchPlayableBag, fetchYardages, type Club, type YardageMap } from "@/lib/db";
 import { standardCarry } from "@/lib/shots";
 import { MAX_TARGET_YARDS } from "@/lib/practicePlan";
+import { RANDOM_MAX_YARDS, RANDOM_MIN_YARDS, RANDOM_PRESETS, clubRange } from "@/lib/randomTargets";
+import { useYardRounding } from "@/lib/yardRounding";
 import { sortLongestFirst } from "@/lib/clubOrder";
 import { cn } from "@/lib/utils";
 import { Switch } from "@/components/ui/switch";
@@ -57,7 +59,7 @@ function shortName(name: string, id?: string): string {
 
 // Only clubs in the golfer's bag, longest first: driver, woods, hybrids,
 // irons, wedges, putter. An empty bag falls back to a few common clubs.
-function clubOptions(bag: Club[], yardages: YardageMap): ClubOption[] {
+function clubOptions(bag: Club[], yardages: YardageMap, round: (n: number) => number): ClubOption[] {
   const source: Club[] = bag.length > 0
     ? bag
     : DEFAULT_CLUBS.map((name) => {
@@ -73,7 +75,7 @@ function clubOptions(bag: Club[], yardages: YardageMap): ClubOption[] {
         name: c.name,
         short: shortName(c.name, c.id),
         group: canonicalFor(c.id, c.name)?.group,
-        ...(saved && saved > 0 && !noTarget ? { carry: saved } : {}),
+        ...(saved && saved > 0 && !noTarget ? { carry: round(saved) } : {}),
         ...(noTarget ? { noTarget } : { typical: standardCarry(c) }),
       };
     });
@@ -128,6 +130,12 @@ interface BlockValue {
   radius?: number;  // dispersion circle in yards
   oneShot: boolean; // a single Make or Miss pressure shot
   yards?: number;   // target carry; filled from the club's saved yardage
+  // Random block: a new target every ball inside rmin to rmax. "yardage"
+  // shows only the number; "club" locks one club around its stock carry.
+  random: boolean;
+  rmode: "yardage" | "club";
+  rmin: number;
+  rmax: number;
 }
 
 interface BuilderBlock extends BlockValue {
@@ -148,12 +156,16 @@ function defaultNeed(balls: number) {
 }
 
 function ballsOf(b: BlockValue) {
-  return b.oneShot ? 1 : b.balls;
+  return b.oneShot && !b.random ? 1 : b.balls;
+}
+
+function sectionOf(b: BlockValue): string {
+  return b.random ? "Random" : sectionFor(b.group);
 }
 
 // The pass mark never goes over the block's ball count.
 function needFor(b: BlockValue) {
-  return b.oneShot ? 1 : Math.min(Math.max(1, b.need), b.balls);
+  return b.oneShot && !b.random ? 1 : Math.min(Math.max(1, b.need), b.balls);
 }
 
 function ballsLabel(n: number) {
@@ -163,14 +175,17 @@ function ballsLabel(n: number) {
 function toDrills(blocks: BuilderBlock[]): SessionDrill[] {
   return blocks.map((b) => ({
     id: b.key,
-    club: b.club || ANY_CLUB,
-    drillName: b.focus.trim() || (b.oneShot && b.scored ? "One shot. Make it count." : "Hit to a target"),
+    club: b.random && b.rmode === "yardage" ? ANY_CLUB : b.club || ANY_CLUB,
+    drillName: b.focus.trim() || (b.random
+      ? "New number every ball. Commit to it."
+      : b.oneShot && b.scored ? "One shot. Make it count." : "Hit to a target"),
     description: b.tip.trim(),
     balls: ballsOf(b),
     unit: "balls",
-    section: sectionFor(b.group),
+    section: sectionOf(b),
     ...(b.aid ? { aid: b.aid } : {}),
-    ...(b.yards && b.club && b.club !== ANY_CLUB ? { yards: b.yards } : {}),
+    ...(!b.random && b.yards && b.club && b.club !== ANY_CLUB ? { yards: b.yards } : {}),
+    ...(b.random ? { random: { min: Math.min(b.rmin, b.rmax), max: Math.max(b.rmin, b.rmax), mode: b.rmode } } : {}),
     ...(b.scored
       ? { score: { need: needFor(b), ...(b.target.trim() ? { target: b.target.trim() } : {}), ...(b.radius ? { radius: b.radius } : {}) } }
       : {}),
@@ -180,8 +195,8 @@ function toDrills(blocks: BuilderBlock[]): SessionDrill[] {
 // "Wedges · 30 balls", "Wedges and Irons · 40 balls", "Full bag · 60 balls".
 function autoName(blocks: BuilderBlock[], isTest: boolean): string {
   const balls = blocks.reduce((s, b) => s + ballsOf(b), 0);
-  const sections = Array.from(new Set(blocks.map((b) => sectionFor(b.group))));
-  const one: Record<string, string> = { Wedges: "Wedge", Irons: "Iron", Woods: "Wood", "Tee shots": "Driver", Practice: "Range" };
+  const sections = Array.from(new Set(blocks.map(sectionOf)));
+  const one: Record<string, string> = { Wedges: "Wedge", Irons: "Iron", Woods: "Wood", "Tee shots": "Driver", Practice: "Range", Random: "Random" };
   let label: string;
   if (blocks.length === 0) label = isTest ? "My test" : "My session";
   else if (sections.length === 1) label = isTest ? `${one[sections[0]]} test` : sections[0];
@@ -200,13 +215,16 @@ export default function CustomSessionBuilderPage() {
   const [blocks, setBlocks] = useState<BuilderBlock[]>([]);
   const [bag, setBag] = useState<Club[]>([]);
   const [yardages, setYardages] = useState<YardageMap>({});
-  const clubs = useMemo(() => clubOptions(bag, yardages), [bag, yardages]);
+  const [rounding, roundYds] = useYardRounding();
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const clubs = useMemo(() => clubOptions(bag, yardages, roundYds), [bag, yardages, rounding]);
   const [aids, setAids] = useState<string[]>(loadCachedAids);
   // The block being set up in the Add block sheet. Club, balls and circle size
   // stay for the next block; the rest clears after each Add.
   const blankDraft = (): BlockValue => ({
     club: "", balls: 10, focus: "", tip: "", aid: "",
     scored: isTest, need: defaultNeed(10), target: "", radius: DEFAULT_RADIUS, oneShot: false,
+    random: false, rmode: "yardage", rmin: 100, rmax: 150,
   });
   const [draft, setDraft] = useState<BlockValue>(blankDraft);
   const [sheetOpen, setSheetOpen] = useState(false);
@@ -582,7 +600,9 @@ function AddBlockSheet({
 }) {
   const addRef = useRef<HTMLButtonElement>(null);
   const balls = ballsOf(value);
-  const ready = value.club !== "";
+  const ready = value.random
+    ? value.rmode === "yardage" || (value.club !== "" && value.club !== ANY_CLUB)
+    : value.club !== "";
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent side="bottom" className="mx-auto flex max-h-[92dvh] max-w-[430px] flex-col gap-0 rounded-t-[24px] p-0">
@@ -651,6 +671,7 @@ function BlockCard({
   const touch = useRef<{ x: number; y: number; horizontal: boolean | null } | null>(null);
   const moved = useRef(false);
   const scored = block.scored || forceScored;
+  const [, roundYds] = useYardRounding();
 
   useEffect(() => {
     if (isNew) ref.current?.scrollIntoView({ behavior: "smooth", block: "center" });
@@ -710,13 +731,23 @@ function BlockCard({
         <div className="flex items-center gap-2 px-3 py-2.5">
           <button type="button" onClick={toggle} aria-expanded={open} className="flex min-w-0 flex-1 items-center gap-2.5 py-1 text-left">
             <span className="w-5 shrink-0 text-center font-stats text-[17px] text-muted-foreground">{index + 1}</span>
-            <span className="truncate text-[16px] font-bold">{block.club || ANY_CLUB}</span>
-            {block.yards && block.club !== ANY_CLUB && (
-              <span className="shrink-0 text-[13px] font-semibold tabular-nums text-muted-foreground">{block.yards} yds</span>
+            {block.random ? (
+              <>
+                <Shuffle className="h-4 w-4 shrink-0 text-primary" aria-label="Random" />
+                <span className="truncate text-[16px] font-bold">{block.rmode === "club" && block.club ? block.club : "Random"}</span>
+                <span className="shrink-0 text-[13px] font-semibold tabular-nums text-muted-foreground">
+                  {Math.min(block.rmin, block.rmax)} to {Math.max(block.rmin, block.rmax)}
+                </span>
+              </>
+            ) : (
+              <span className="truncate text-[16px] font-bold">{block.club || ANY_CLUB}</span>
+            )}
+            {!block.random && block.yards && block.club !== ANY_CLUB && (
+              <span className="shrink-0 text-[13px] font-semibold tabular-nums text-muted-foreground">{roundYds(block.yards)} yds</span>
             )}
             {scored && <Target className="h-4 w-4 shrink-0 text-gold" aria-label="Scored" />}
           </button>
-          {block.oneShot && scored ? (
+          {block.oneShot && scored && !block.random ? (
             <span className="shrink-0 rounded-full bg-gold-bg px-2.5 py-1 text-[12px] font-bold text-gold">1 shot</span>
           ) : (
             <MiniStepper value={block.balls} onChange={(n) => onChange(ballsPatch(block, n))} />
@@ -857,13 +888,77 @@ function BlockEditor({
     onChange({ club, group: opt?.group, yards: opt?.carry });
   };
   const clubOpt = clubs.find((c) => c.name === value.club);
-  const showTarget = !!value.club && value.club !== ANY_CLUB && !clubOpt?.noTarget;
+  const showTarget = !value.random && !!value.club && value.club !== ANY_CLUB && !clubOpt?.noTarget;
   const options = clubs.some((c) => c.name === value.club) || !value.club || value.club === ANY_CLUB
     ? clubs
     : [{ name: value.club, short: value.club }, ...clubs];
+  // Club control: every club with a carry (no putter), no Any club.
+  const randomClubs = options.filter((c) => !("noTarget" in c && c.noTarget));
+  const pickRandomClub = (club: string) => {
+    const opt = clubs.find((c) => c.name === club);
+    const carry = opt?.carry ?? opt?.typical ?? 150;
+    const r = clubRange(carry);
+    onChange({ club, group: opt?.group, rmin: r.min, rmax: r.max });
+  };
+  const setRandom = (on: boolean) => {
+    if (!on) { onChange({ random: false }); return; }
+    if (value.rmode === "club" && value.club && value.club !== ANY_CLUB) {
+      const opt = clubs.find((c) => c.name === value.club);
+      const r = clubRange(opt?.carry ?? opt?.typical ?? 150);
+      onChange({ random: true, oneShot: false, rmin: r.min, rmax: r.max });
+    } else {
+      onChange({ random: true, oneShot: false, rmode: "yardage" });
+    }
+  };
+  const setMode = (rmode: "yardage" | "club") => {
+    if (rmode === value.rmode) return;
+    if (rmode === "club" && value.club && value.club !== ANY_CLUB && randomClubs.some((c) => c.name === value.club)) {
+      onChange({ rmode });
+      pickRandomClub(value.club);
+    } else if (rmode === "club") {
+      onChange({ rmode, club: "" });
+    } else {
+      onChange({ rmode, rmin: 100, rmax: 150 });
+    }
+  };
 
   return (
     <div>
+      {/* Block type */}
+      <div className="mt-2 grid grid-cols-2 gap-1 rounded-full bg-muted p-1" role="tablist" aria-label="Block type">
+        {([false, true] as const).map((r) => (
+          <button
+            key={String(r)}
+            type="button"
+            role="tab"
+            aria-selected={value.random === r}
+            onClick={() => setRandom(r)}
+            className={cn(
+              "inline-flex h-9 items-center justify-center gap-1.5 rounded-full text-[13.5px] font-bold transition-colors",
+              value.random === r ? "bg-background text-foreground shadow-sm" : "text-muted-foreground",
+            )}
+          >
+            {r ? <><Shuffle className="h-3.5 w-3.5" /> Random</> : "Standard"}
+          </button>
+        ))}
+      </div>
+
+      {value.random ? (
+        <RandomFields
+          value={value}
+          onMode={setMode}
+          onRange={(rmin, rmax) => onChange({ rmin, rmax })}
+          clubs={randomClubs}
+          onClub={pickRandomClub}
+          compact={compact}
+          carryNote={value.rmode === "club" && value.club
+            ? clubOpt?.carry
+              ? `From your ${clubOpt.carry} yd carry with the ${value.club}.`
+              : `From a typical ${value.club} carry. Save yours in Yardages for your own range.`
+            : undefined}
+        />
+      ) : (
+      <>
       {/* Club */}
       <Label>Club</Label>
       {compact ? (
@@ -903,11 +998,13 @@ function BlockEditor({
           onChange={(yards) => onChange({ yards })}
         />
       )}
+      </>
+      )}
 
       {/* Balls */}
-      {!(scored && value.oneShot) && (
+      {!(scored && value.oneShot && !value.random) && (
         <>
-          <Label>Balls</Label>
+          <Label>{value.random ? "Balls (one target each)" : "Balls"}</Label>
           <div className="flex flex-wrap items-center justify-between gap-2">
             <BigStepper value={value.balls} onChange={(n) => onChange(ballsPatch(value, n))} label="balls" />
             <div className="flex gap-1.5">
@@ -943,6 +1040,146 @@ function BlockEditor({
 
       <MoreFields value={value} onChange={onChange} aids={aids} onAddAid={onAddAid} scored={scored} />
     </div>
+  );
+}
+
+// ─── Random block: mode, range, club ─────────────────────────────────────────
+
+function RandomFields({
+  value,
+  onMode,
+  onRange,
+  clubs,
+  onClub,
+  compact,
+  carryNote,
+}: {
+  value: BlockValue;
+  onMode: (m: "yardage" | "club") => void;
+  onRange: (min: number, max: number) => void;
+  clubs: ClubOption[];
+  onClub: (club: string) => void;
+  compact: boolean;
+  carryNote?: string;
+}) {
+  const min = Math.min(value.rmin, value.rmax);
+  const max = Math.max(value.rmin, value.rmax);
+  const preset = RANDOM_PRESETS.find((p) => p.min === min && p.max === max);
+  const [custom, setCustom] = useState(!preset);
+  const showInputs = value.rmode === "club" ? !!value.club : custom || !preset;
+  return (
+    <div className="animate-in fade-in duration-200">
+      <Label>Mode</Label>
+      <div className="grid grid-cols-2 gap-1.5">
+        {([
+          { m: "yardage", title: "Yardage only", sub: "A number. You pick the club." },
+          { m: "club", title: "Club control", sub: "One club, different distances." },
+        ] as const).map(({ m, title, sub }) => (
+          <button
+            key={m}
+            type="button"
+            onClick={() => onMode(m)}
+            aria-pressed={value.rmode === m}
+            className={cn(
+              "rounded-[12px] border px-3 py-2.5 text-left transition-colors",
+              value.rmode === m ? "border-primary bg-primary/5" : "border-border bg-background active:bg-muted",
+            )}
+          >
+            <span className={cn("block text-[14px] font-bold", value.rmode === m && "text-primary")}>{title}</span>
+            <span className="block text-[12px] leading-snug text-muted-foreground">{sub}</span>
+          </button>
+        ))}
+      </div>
+
+      {value.rmode === "club" ? (
+        <>
+          <Label>Club</Label>
+          {compact ? (
+            <div className="-mx-3.5 flex gap-1.5 overflow-x-auto px-3.5 pb-1">
+              {clubs.map((c) => (
+                <Chip key={c.name} active={value.club === c.name} onClick={() => onClub(c.name)} label={c.name}>{c.short}</Chip>
+              ))}
+            </div>
+          ) : (
+            <div className="grid grid-cols-4 gap-1.5">
+              {clubs.map((c) => (
+                <button
+                  key={c.name}
+                  type="button"
+                  onClick={() => onClub(c.name)}
+                  aria-pressed={value.club === c.name}
+                  aria-label={c.name}
+                  className={cn(
+                    "h-12 truncate rounded-[12px] border px-1 text-[14px] font-bold transition-colors",
+                    value.club === c.name ? "border-primary bg-primary text-primary-foreground" : "border-border bg-background active:bg-muted",
+                  )}
+                >
+                  {c.short}
+                </button>
+              ))}
+            </div>
+          )}
+          {value.club && <Label>Range</Label>}
+        </>
+      ) : (
+        <>
+          <Label>Range</Label>
+          <div className="grid grid-cols-3 gap-1.5">
+            {RANDOM_PRESETS.map((p) => (
+              <Chip
+                key={`${p.min}-${p.max}`}
+                active={!custom && preset === p}
+                onClick={() => { setCustom(false); onRange(p.min, p.max); }}
+                className="w-full px-1"
+              >
+                {p.min} to {p.max}
+              </Chip>
+            ))}
+            <Chip active={custom || !preset} onClick={() => setCustom(true)} className="w-full px-1">Custom</Chip>
+          </div>
+        </>
+      )}
+
+      {showInputs && (
+        <div className="mt-2.5 flex items-center justify-center gap-2">
+          <YardsInput label="Shortest target" value={min} onCommit={(n) => onRange(n, max)} />
+          <span className="text-[15px] font-bold text-muted-foreground">to</span>
+          <YardsInput label="Longest target" value={max} onCommit={(n) => onRange(min, n)} />
+          <span className="text-[15px] font-bold text-muted-foreground">yds</span>
+        </div>
+      )}
+      {value.rmode === "club" && value.club && carryNote && (
+        <p className="mt-2 text-center text-[12.5px] leading-snug text-muted-foreground">{carryNote}</p>
+      )}
+      {(value.rmode === "yardage" || value.club) && (
+        <p className="mt-2 text-center text-[13px] font-semibold text-muted-foreground">
+          Every ball gets a new target between <span className="text-foreground">{min}</span> and <span className="text-foreground">{max}</span> yds.
+        </p>
+      )}
+    </div>
+  );
+}
+
+// Typed yards, kept as text while typing and checked on blur.
+function YardsInput({ value, onCommit, label }: { value: number; onCommit: (n: number) => void; label: string }) {
+  const [text, setText] = useState(String(value));
+  useEffect(() => setText(String(value)), [value]);
+  const commit = () => {
+    const n = parseInt(text, 10);
+    if (Number.isFinite(n)) onCommit(Math.max(RANDOM_MIN_YARDS, Math.min(RANDOM_MAX_YARDS, n)));
+    else setText(String(value));
+  };
+  return (
+    <input
+      type="number"
+      inputMode="numeric"
+      aria-label={label}
+      value={text}
+      onChange={(e) => setText(e.target.value)}
+      onBlur={commit}
+      onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); }}
+      className="h-12 w-[5rem] rounded-[12px] border border-border bg-background text-center font-stats text-[26px] tabular-nums outline-none focus:border-primary"
+    />
   );
 }
 
@@ -1022,17 +1259,20 @@ function TargetField({
 // ─── Scoring: pass mark, one shot, dispersion circle ─────────────────────────
 
 function ScoreFields({ value, onChange, yards }: { value: BlockValue; onChange: (patch: Partial<BlockValue>) => void; yards?: number }) {
+  const oneShot = value.oneShot && !value.random;
   return (
     <div className="animate-in fade-in duration-200">
-      <label className="mt-3 flex items-center justify-between gap-3 border-t border-border pt-3">
-        <span>
-          <span className="block text-[14px] font-bold">One shot</span>
-          <span className="block text-[12.5px] text-muted-foreground">One ball, Make or Miss. A pressure shot.</span>
-        </span>
-        <Switch checked={value.oneShot} onCheckedChange={(on) => onChange({ oneShot: on })} aria-label="One shot" />
-      </label>
+      {!value.random && (
+        <label className="mt-3 flex items-center justify-between gap-3 border-t border-border pt-3">
+          <span>
+            <span className="block text-[14px] font-bold">One shot</span>
+            <span className="block text-[12.5px] text-muted-foreground">One ball, Make or Miss. A pressure shot.</span>
+          </span>
+          <Switch checked={value.oneShot} onCheckedChange={(on) => onChange({ oneShot: on })} aria-label="One shot" />
+        </label>
+      )}
 
-      {!value.oneShot && (
+      {!oneShot && (
         <div className="mt-3 flex items-center justify-between gap-2 border-t border-border pt-3">
           <span className="text-[14px] font-bold">Pass</span>
           <div className="flex items-center gap-1.5">

@@ -6,6 +6,7 @@ import { rememberSessionShareVisit, rememberTestShareVisit } from "@/lib/combine
 import { loadSharedSession, type SharedSession } from "@/lib/sessionShare";
 import { totalBalls } from "@/lib/practicePlan";
 import { parseChallengeScore } from "@/lib/customTests";
+import { useYardRounding } from "@/lib/yardRounding";
 
 // Public page opened from a shared session link. No sign-in needed (listed
 // with the auth routes in __root.tsx). "Run this session" opens it in
@@ -28,6 +29,7 @@ function SharedSessionPage() {
   const isTest = test === "1";
   const score = parseChallengeScore(scoreParam);
   const [state, setState] = useState<"loading" | "missing" | "ready">("loading");
+  const [, roundYds] = useYardRounding();
   const [shared, setShared] = useState<SharedSession | null>(null);
 
   useEffect(() => {
@@ -107,7 +109,9 @@ function SharedSessionPage() {
                     <div className="flex items-baseline justify-between gap-3">
                       <p className="text-[14px] font-bold truncate">
                         {b.club}
-                        {b.yards && <span className="ml-1.5 font-semibold text-muted-foreground tabular-nums">to {b.yards} yds</span>}
+                        {b.random
+                          ? <span className="ml-1.5 font-semibold text-muted-foreground tabular-nums">random {roundYds(b.random.min)} to {roundYds(b.random.max)} yds</span>
+                          : b.yards && <span className="ml-1.5 font-semibold text-muted-foreground tabular-nums">to {roundYds(b.yards)} yds</span>}
                       </p>
                       <p className="shrink-0 text-[13px] font-semibold text-muted-foreground tabular-nums">
                         {b.balls} {b.unit === "min" ? "min" : b.balls === 1 ? "ball" : "balls"}

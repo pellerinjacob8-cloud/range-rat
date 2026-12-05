@@ -3,6 +3,7 @@ import { ChevronDown, ListChecks, Play, Target } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { SessionDrill } from "@/lib/drills";
 import { loadRunMode, saveRunMode, type RunMode } from "@/lib/runMode";
+import { useYardRounding } from "@/lib/yardRounding";
 
 // Two ways to start a session: Guided (one block at a time) or Checklist
 // (the whole session on one screen). The last choice is filled in.
@@ -61,6 +62,15 @@ export function BlockPreview({ drills }: { drills: SessionDrill[] }) {
         <ChevronDown className={cn("h-4 w-4 transition-transform", open && "rotate-180")} />
       </button>
       {open && (
+        <BlockList drills={drills} />
+      )}
+    </div>
+  );
+}
+
+function BlockList({ drills }: { drills: SessionDrill[] }) {
+  const [, roundYds] = useYardRounding();
+  return (
         <ol className="mt-2 divide-y divide-border rounded-[12px] border border-border bg-background animate-in fade-in duration-200">
           {drills.map((d, i) => {
             const unit = d.unit ?? "balls";
@@ -72,7 +82,9 @@ export function BlockPreview({ drills }: { drills: SessionDrill[] }) {
                   <div className="flex items-baseline justify-between gap-2">
                     <p className="truncate text-[14px] font-bold">
                       {d.club}
-                      {d.yards ? <span className="font-semibold text-muted-foreground"> · {d.yards} yds</span> : null}
+                      {d.random
+                        ? <span className="font-semibold text-muted-foreground"> · random {roundYds(d.random.min)} to {roundYds(d.random.max)} yds</span>
+                        : d.yards ? <span className="font-semibold text-muted-foreground"> · {roundYds(d.yards)} yds</span> : null}
                     </p>
                     <p className="shrink-0 text-[12.5px] font-semibold tabular-nums text-muted-foreground">
                       {d.balls} {unit === "balls" ? (d.balls === 1 ? "ball" : "balls") : unit}
@@ -92,7 +104,5 @@ export function BlockPreview({ drills }: { drills: SessionDrill[] }) {
             );
           })}
         </ol>
-      )}
-    </div>
   );
 }

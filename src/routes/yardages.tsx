@@ -1,11 +1,12 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { Briefcase, Pencil, Printer, Ruler } from "lucide-react";
+import { Briefcase, Crosshair, Pencil, Printer, Ruler } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { fetchBag, fetchYardages, type Club, type YardageMap } from "@/lib/db";
 import { sortForYardages } from "@/lib/clubOrder";
 import { loadProfileFullName } from "@/lib/profile";
 import { track } from "@/lib/trackEvent";
+import { useYardRounding } from "@/lib/yardRounding";
 
 // Yardage card: a big-text view to check on the course (free), and a
 // print layout sized for a yardage book (Pro).
@@ -49,7 +50,12 @@ function YardagesPage() {
     fetchYardages().then((y) => { if (Object.keys(y).length > 0) setYardages(y); }).catch(() => {});
   }, []);
 
-  const value = (id: string, col: Col) => yardages[id]?.[col] ?? null;
+  // Shown with the Exact or Nearest 5 setting; the saved numbers stay exact.
+  const [, roundYds] = useYardRounding();
+  const value = (id: string, col: Col) => {
+    const v = yardages[id]?.[col];
+    return v ? roundYds(v) : null;
+  };
   const filled = clubs.filter((c) => COLS.some((col) => value(c.id, col.key) !== null));
   // Only show the half and three-quarter columns when any club has one
   const cols = COLS.filter((col) => col.key === "fullSwing" || filled.some((c) => value(c.id, col.key) !== null));
@@ -81,11 +87,16 @@ function YardagesPage() {
                 </p>
                 <button
                   type="button"
-                  onClick={noClubs ? editBag : editYardages}
+                  onClick={noClubs ? editBag : () => navigate({ to: "/dial-in" })}
                   className="mt-5 h-12 w-full rounded-[14px] bg-primary text-primary-foreground font-bold text-[14px] uppercase tracking-[0.06em] active:opacity-90"
                 >
-                  {noClubs ? "Set up your bag" : "Add yardages"}
+                  {noClubs ? "Set up your bag" : "Dial in yardages"}
                 </button>
+                {!noClubs && (
+                  <button type="button" onClick={editYardages} className="mt-3 block w-full text-[14px] font-semibold text-primary p-2 -m-2">
+                    Quick setup: type the numbers you know
+                  </button>
+                )}
                 {!noClubs && (
                   <button type="button" onClick={editBag} className="mt-3 text-[14px] font-semibold text-primary p-2 -m-2">
                     Edit your bag
@@ -136,6 +147,13 @@ function YardagesPage() {
                     className="h-12 rounded-[14px] border border-border bg-card text-[14px] font-bold uppercase tracking-[0.06em] inline-flex items-center justify-center gap-2 active:bg-muted"
                   >
                     <Briefcase className="h-4 w-4" /> Bag
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => navigate({ to: "/dial-in" })}
+                    className="col-span-2 h-12 rounded-[14px] border border-border bg-card text-[14px] font-bold uppercase tracking-[0.06em] inline-flex items-center justify-center gap-2 active:bg-muted"
+                  >
+                    <Crosshair className="h-4 w-4" /> Dial in yardages
                   </button>
                   <button
                     type="button"

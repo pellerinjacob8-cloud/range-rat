@@ -11,6 +11,7 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as CombineRouteImport } from './routes/combine'
 import { Route as YardagesRouteImport } from './routes/yardages'
+import { Route as DialInRouteImport } from './routes/dial-in'
 import { Route as LibraryRouteImport } from './routes/library'
 import { Route as TestsRouteImport } from './routes/tests'
 import { Route as ChippingRouteImport } from './routes/chipping'
@@ -49,6 +50,11 @@ const CombineRoute = CombineRouteImport.update({
 const YardagesRoute = YardagesRouteImport.update({
   id: '/yardages',
   path: '/yardages',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DialInRoute = DialInRouteImport.update({
+  id: '/dial-in',
+  path: '/dial-in',
   getParentRoute: () => rootRouteImport,
 } as any)
 const LibraryRoute = LibraryRouteImport.update({
@@ -201,6 +207,7 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/combine': typeof CombineRoute
   '/yardages': typeof YardagesRoute
+  '/dial-in': typeof DialInRoute
   '/library': typeof LibraryRoute
   '/tests': typeof TestsRoute
   '/chipping': typeof ChippingRoute
@@ -233,6 +240,7 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/combine': typeof CombineRoute
   '/yardages': typeof YardagesRoute
+  '/dial-in': typeof DialInRoute
   '/library': typeof LibraryRoute
   '/tests': typeof TestsRoute
   '/chipping': typeof ChippingRoute
@@ -266,6 +274,7 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/combine': typeof CombineRoute
   '/yardages': typeof YardagesRoute
+  '/dial-in': typeof DialInRoute
   '/library': typeof LibraryRoute
   '/tests': typeof TestsRoute
   '/chipping': typeof ChippingRoute
@@ -300,6 +309,7 @@ export interface FileRouteTypes {
     | '/'
     | '/combine'
     | '/yardages'
+    | '/dial-in'
     | '/library'
     | '/tests'
     | '/chipping'
@@ -332,6 +342,7 @@ export interface FileRouteTypes {
     | '/'
     | '/combine'
     | '/yardages'
+    | '/dial-in'
     | '/library'
     | '/tests'
     | '/chipping'
@@ -364,6 +375,7 @@ export interface FileRouteTypes {
     | '/'
     | '/combine'
     | '/yardages'
+    | '/dial-in'
     | '/library'
     | '/tests'
     | '/chipping'
@@ -397,6 +409,7 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   CombineRoute: typeof CombineRoute
   YardagesRoute: typeof YardagesRoute
+  DialInRoute: typeof DialInRoute
   LibraryRoute: typeof LibraryRoute
   TestsRoute: typeof TestsRoute
   ChippingRoute: typeof ChippingRoute
@@ -435,6 +448,13 @@ declare module '@tanstack/react-router' {
       path: '/yardages'
       fullPath: '/yardages'
       preLoaderRoute: typeof YardagesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/dial-in': {
+      id: '/dial-in'
+      path: '/dial-in'
+      fullPath: '/dial-in'
+      preLoaderRoute: typeof DialInRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/library': {
@@ -673,6 +693,7 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   CombineRoute: CombineRoute,
   YardagesRoute: YardagesRoute,
+  DialInRoute: DialInRoute,
   LibraryRoute: LibraryRoute,
   TestsRoute: TestsRoute,
   ChippingRoute: ChippingRoute,

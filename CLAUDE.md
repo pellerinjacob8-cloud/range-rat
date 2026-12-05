@@ -80,6 +80,24 @@ Pro is checked with `isPro` from `src/context/AuthContext.tsx` (reads `profiles.
 - The golf ball waits for the phone keyboard to close (cue, tip or number field focused), then flies from the Add block bar.
 - Target yardage (2026-12-02): every block with a club (not Any club, not putter) gets a target carry, filled from the club's saved yardage (`yardages.full_swing`, carry) when the club is picked, changed with - / + by 5 or typed (`TargetField`). No saved carry: empty with a nudge to Yardages. Stored as `yards` on the block (`SessionDrill.yards`, `PracticeBlock.yards`, checked by `cleanYards` in `practicePlan.ts`), shown on block cards, in the runner ("Target 150 yds", or "Target 150 yds · Hit = inside 5 yds" on scored blocks), on the dispersion circle, and on `/s/<code>`. Shared links carry it. No wedge partial yardages yet.
 
+## Random blocks (2026-12-05)
+
+- Builder Add block sheet has a Standard / Random toggle. Random blocks: "Yardage only" (presets 50 to 100, 50 to 150, 100 to 150, 100 to 200, 150 to 250, or Custom min/max; club saved as Any club) or "Club control" (one club, range 80% to 103% of its carry via `clubRange`, editable). One block, N balls, one random target per ball (any whole yard). Can be scored with Hit/Miss and the dispersion circle; no One shot.
+- Stored as `random: { min, max, mode }` on the block (`RandomSpec` in `drills.ts`, checked by `cleanRandom` in `src/lib/randomTargets.ts`). `drillsToBlocks` and shared links add a fresh `seed`, so every run gets new numbers and a resumed run keeps them (`targetAt`). Saved sessions and shares never store the seed.
+- Runner: "Shot 3 of 10", big target, club or "Pick your club". Unscored random blocks step with Next shot (progress kept as "s" taps on the run); scored ones move on with each tap. Checklist mode lists every target.
+- Random Practice (`/play`) has a Yardage range picker (Every club, the same presets, Custom), localStorage `range-rat:random-range`; with a range each shot is a random yardage and the bag club with the closest carry.
+
+## Dial in yardages (2026-12-05, free)
+
+- `/dial-in` (`src/routes/dial-in.tsx`, logic `src/lib/dialIn.ts`): clubs shortest to longest with a progress bar. Per club: a text box per carry, minimum 6 shots (up to 15), stock = average after dropping clear mishits (`computeStock`: off the median by more than 3 MADs, 8% or 8 yds, at most a third dropped, shown faded as Dropped). Saving writes the number to `yardages` (same as Quick setup) right away, so the golfer can stop any time; typed shots are kept per club and swing (localStorage `range-rat:dial-in-draft:<uid>`).
+- Full swing first; the ¾ and ½ swings unlock after it ("Add swings"). Redo any club any time.
+- Every dial in is kept in `yardage_dial_ins` (`supabase-migration-dial-in.sql`, with grants; in `api/delete-account.ts`) plus a per-account local copy that uploads later if the table is missing. Free sees the latest number; the "over time" list per club is Pro.
+- Entry points: navy Dial in card at the top of Profile's Club yardages (the old table is now labeled Quick setup) and buttons on `/yardages`. Events: `dial_in_started`, `dial_in_club_saved`.
+
+## Yardage display setting (2026-12-05)
+
+- Profile, Your setup, "Yardage display": Exact (default) or Nearest 5 (`src/lib/yardRounding.ts`, localStorage `range-rat:yard-rounding`, device only). Display only: saved numbers stay exact. Used by `/yardages` and the print card, block targets and random targets in the runner, builder cards and carry fill, Show blocks, `/s/<code>`, Dial in, and Random Practice range shots. The Quick setup editor always shows exact numbers. Tests keep their own 5 yard steppers.
+
 ## Build a test (2026-12-02)
 
 - Test tab "Your tests" section: "Build a test" opens `/custom-session?mode=test` (every block scored, no switch). Saves to `custom_tests` (`supabase-migration-custom-tests.sql`, with grants; in `api/delete-account.ts`), never My Sessions. Logic and local copies in `src/lib/customTests.ts`.

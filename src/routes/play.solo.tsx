@@ -6,6 +6,7 @@ import { Check, Flag, RotateCcw, Trophy, X } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { Button } from "@/components/ui/button";
 import { generateShot, type Shot, type GenerateShotOptions } from "@/lib/shots";
+import { loadPlayRange } from "@/lib/randomTargets";
 import { deriveStyle } from "@/lib/drills";
 import { fetchProfile, fetchPlayableBag, fetchYardages } from "@/lib/db";
 import { loadProfileName } from "@/lib/profile";
@@ -32,7 +33,7 @@ interface Attempt {
 function SoloPage() {
   const navigate = useNavigate();
   const [shotOpts, setShotOpts] = useState<GenerateShotOptions>({});
-  const [shot, setShot] = useState<Shot>(() => generateShot());
+  const [shot, setShot] = useState<Shot>(() => generateShot({ range: loadPlayRange() }));
   const [attempts, setAttempts] = useState<Attempt[]>([]);
   const [resolved, setResolved] = useState(false);
   const [summary, setSummary] = useState(false);
@@ -49,7 +50,7 @@ function SoloPage() {
   }, []);
 
   useEffect(() => {
-    const opts: GenerateShotOptions = {};
+    const opts: GenerateShotOptions = { range: loadPlayRange() };
     Promise.all([fetchProfile(), fetchPlayableBag(), fetchYardages().catch(() => ({}))]).then(([profile, bag, yardages]) => {
       if (bag.length > 0) opts.bag = bag;
       opts.yardages = yardages;
@@ -187,7 +188,9 @@ function SoloPage() {
 
       <main className="flex-1 px-4 pb-24 pt-4 max-w-[430px] w-full mx-auto">
         {/* Header area */}
-        <p className="text-[11px] font-bold uppercase tracking-[0.22em] text-white/50">Shot {total + 1}</p>
+        <p className="text-[11px] font-bold uppercase tracking-[0.22em] text-white/50">
+          Shot {total + 1}{shotOpts.range ? ` · ${shotOpts.range.min} to ${shotOpts.range.max} yds` : ""}
+        </p>
         <h1 className="mt-1.5 font-display text-[32px] leading-[1.0] tracking-[-0.01em] text-white italic">Commit to it.</h1>
 
         {/* Shot card */}
