@@ -52,6 +52,14 @@ function OnboardingName() {
         handicap: effectiveHandicap,
       });
       if (effectiveHandicap !== undefined) await saveHandicapSnapshot(effectiveHandicap);
+      // Tells the founder about the new signup, now that the name is saved.
+      // Fire and forget: the server sends it once, and a 30 minute sweep
+      // covers this call failing.
+      fetch("/api/notify-signup", {
+        method: "POST",
+        headers: { Authorization: `Bearer ${session.access_token}` },
+        keepalive: true,
+      }).catch(() => {});
       // Signed up from a shared Combine score: logged once, as a usage event
       const ref = takeReferralSource();
       if (ref) track("signup_referred", ref.code ? { source: ref.source, code: ref.code } : { source: ref.source });
