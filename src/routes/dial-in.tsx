@@ -143,7 +143,7 @@ function DialInPage() {
             {dialedCount === 0 && !draftClub && (
               <ul className="mt-4 space-y-2.5 px-1">
                 {[
-                  ["Club by club", "Shortest to longest, the way you warm up."],
+                  ["Any club, any swing", "Tap one below, or go shortest to longest."],
                   [`${MIN_SHOTS} shots each`, "Type each carry. Mishits are dropped for you."],
                   ["Stop any time", "Every club saves the moment you finish it."],
                 ].map(([title, sub]) => (
@@ -202,13 +202,9 @@ function ClubRow({ club, first, yardages, dialIns, isNext, onOpen }: {
   const [, roundYds] = useYardRounding();
   const dialed = isDialed(dialIns, club.id);
   const y = yardages[club.id];
-  const partials = [
-    y?.threeQuarterSwing ? `¾ ${roundYds(y.threeQuarterSwing)}` : null,
-    y?.halfSwing ? `½ ${roundYds(y.halfSwing)}` : null,
-  ].filter(Boolean);
   return (
-    <div className={cn("flex items-center gap-3 px-4 py-3", !first && "border-t border-border")}>
-      <button type="button" onClick={() => onOpen("full")} className="flex min-w-0 flex-1 items-center gap-3 text-left">
+    <div className={cn("px-4 py-3", !first && "border-t border-border")}>
+      <button type="button" onClick={() => onOpen("full")} className="flex w-full min-w-0 items-center gap-3 text-left">
         <span
           className={cn(
             "flex h-7 w-7 shrink-0 items-center justify-center rounded-full border-2",
@@ -220,26 +216,34 @@ function ClubRow({ club, first, yardages, dialIns, isNext, onOpen }: {
         <span className="min-w-0 flex-1">
           <span className="block truncate text-[16px] font-semibold">{club.name}</span>
           <span className="block text-[12.5px] text-muted-foreground tabular-nums">
-            {dialed
-              ? partials.length ? partials.join(" · ") : "Full swing dialed in"
-              : y?.fullSwing ? "Typed in, not dialed yet" : isNext ? "Up next" : "Not yet"}
+            {dialed ? "Full swing dialed in" : y?.fullSwing ? "Typed in, not dialed yet" : isNext ? "Up next" : "Not yet"}
           </span>
         </span>
-        {y?.fullSwing ? (
-          <span className={cn("font-stats text-[28px] leading-none tabular-nums", dialed ? "text-primary" : "text-muted-foreground")}>
-            {roundYds(y.fullSwing)}
-          </span>
-        ) : null}
       </button>
-      {dialed && partials.length < 2 && (
-        <button
-          type="button"
-          onClick={() => onOpen(y?.threeQuarterSwing ? "half" : "threeQuarter")}
-          className="shrink-0 rounded-full border border-border px-2.5 py-1 text-[12px] font-bold text-primary active:bg-muted"
-        >
-          Add swings
-        </button>
-      )}
+      {/* Any swing, straight in: no full swing needed first */}
+      <div className="mt-2 grid grid-cols-3 gap-1.5 pl-10">
+        {SWINGS.map((s) => {
+          const v = y?.[s.col];
+          const done = historyFor(dialIns, club.id, s.key).length > 0;
+          return (
+            <button
+              key={s.key}
+              type="button"
+              onClick={() => onOpen(s.key)}
+              aria-label={`Dial in ${club.name} ${s.long}`}
+              className={cn(
+                "flex h-10 items-center justify-between rounded-[10px] border px-2.5 active:bg-muted",
+                done ? "border-primary/40 bg-primary/[0.05]" : "border-border",
+              )}
+            >
+              <span className="text-[12px] font-bold text-muted-foreground">{s.label}</span>
+              <span className={cn("font-stats text-[20px] leading-none tabular-nums", done ? "text-primary" : v ? "text-foreground" : "text-muted-foreground/40")}>
+                {v ? roundYds(v) : "--"}
+              </span>
+            </button>
+          );
+        })}
+      </div>
     </div>
   );
 }
@@ -375,14 +379,12 @@ function ClubView({ club, index, total, swing, yardages, dialIns, nextClub, onSw
         {/* Swing */}
         <div className="mt-4 grid grid-cols-3 gap-1 rounded-full bg-muted p-1" role="tablist" aria-label="Swing">
           {SWINGS.map((s) => {
-            const locked = s.key !== "full" && !fullDone;
             return (
               <button
                 key={s.key}
                 type="button"
                 role="tab"
                 aria-selected={swing === s.key}
-                disabled={locked}
                 onClick={() => onSwing(s.key)}
                 className={cn(
                   "h-9 rounded-full text-[14px] font-bold transition-colors disabled:opacity-40",
@@ -396,8 +398,8 @@ function ClubView({ club, index, total, swing, yardages, dialIns, nextClub, onSw
         </div>
         <p className="mt-2 text-[13px] text-muted-foreground">
           {swing === "full"
-            ? fullDone ? "Redo your full swing any time. The new number replaces the old one." : "Full swing first. ¾ and ½ swings are optional, add them now or later."
-            : `Optional. Same club, a ${info.long}.`}
+            ? fullDone ? "Redo your full swing any time. The new number replaces the old one." : "Your stock number. Switch to ¾ or ½ any time."
+            : `Same club, a ${info.long}. The new number replaces the old one.`}
         </p>
 
         {/* Shots */}

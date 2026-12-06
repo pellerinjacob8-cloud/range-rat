@@ -39,7 +39,7 @@ Pro is checked with `isPro` from `src/context/AuthContext.tsx` (reads `profiles.
 ## Home layout (2026-11-28)
 
 - Home is a dashboard, not a menu: greeting, Resume or first session card, this week stats, Finish your setup, one Up next card (`pickUpNext` in `src/lib/upNext.ts`: first test, retest after 7 days, otherwise today's practice), Quick tools (Yardages, and Log a round, which opens Profile's Log Round form via `/profile?log=1`), upgrade nudge.
-- Discoverability pass (2026-12-02): the Practice area picker has a "Your sessions" row (a navy card like the Combine card since the runner batch) that opens Saved or My Sessions; Home's stats row and Streak tile show after any activity (rounds count), and "this week" uses the Monday Eastern week (`weekKey`). Profile order: Get started (one line, tap to open), On-Course Stats (Round history row), Your setup, All-time, Golf calendar (slim this-week row `WeekStrip`, tap for the month), Pro card. Update index has a + toggle for plus handicaps.
+- Discoverability pass (2026-12-02): the Practice area picker has a "Your sessions" row (a navy card like the Combine card since the runner batch) that opens Saved or My Sessions; Home's stats row and Streak tile show after any activity (rounds count), and "this week" uses the Monday Eastern week (`weekKey`). Profile order (2026-12-06): header (name, HCP chip that opens the handicap trend sheet, Pro badge), Get started (one line, tap to open), All-time strip (sessions, balls hit, tests, rounds), streak card with the golf calendar collapsed (`WeekStrip`, tap for the month), Trends row (Handicap trend sheet, Dial in, Test progress), Bag and yardages, Rounds (Log a round, Update index, Pro stat tiles, Round history), Settings (Appearance, Practice emails), Pro card, sign out. Update index has a + toggle for plus handicaps.
 - Round Warm Up is linked from the Practice tab's area picker ("Heading to the course?"). Random Practice lives on the Games tab; the Combine lives on the Test tab. Tabs highlight for their sub-screens (`also` in `AppShell.tsx`).
 
 ## Chipping (2026-11-28)
@@ -90,13 +90,13 @@ Pro is checked with `isPro` from `src/context/AuthContext.tsx` (reads `profiles.
 ## Dial in yardages (2026-12-05, free)
 
 - `/dial-in` (`src/routes/dial-in.tsx`, logic `src/lib/dialIn.ts`): clubs shortest to longest with a progress bar. Per club: a text box per carry, minimum 6 shots (up to 15), stock = average after dropping clear mishits (`computeStock`: off the median by more than 3 MADs, 8% or 8 yds, at most a third dropped, shown faded as Dropped). Saving writes the number to `yardages` (same as Quick setup) right away, so the golfer can stop any time; typed shots are kept per club and swing (localStorage `range-rat:dial-in-draft:<uid>`).
-- Full swing first; the ¾ and ½ swings unlock after it ("Add swings"). Redo any club any time.
+- Any club and any swing (Full, ¾, ½) can be dialed in directly from the club list, in any order (2026-12-06). Redo any club any time.
 - Every dial in is kept in `yardage_dial_ins` (`supabase-migration-dial-in.sql`, with grants; in `api/delete-account.ts`) plus a per-account local copy that uploads later if the table is missing. Free sees the latest number; the "over time" list per club is Pro.
-- Entry points: navy Dial in card at the top of Profile's Club yardages (the old table is now labeled Quick setup) and buttons on `/yardages`. Events: `dial_in_started`, `dial_in_club_saved`.
+- Entry points: slim Dial in button (`DialInButton` in `src/components/YardageTools.tsx`, shows "3 of 12") at the top of Profile's Club yardages (the table below is labeled Quick setup) and at the top of the `/yardages` buttons (Home's Yardages tile). Yardages use the Ruler icon everywhere. Events: `dial_in_started`, `dial_in_club_saved`.
 
 ## Yardage display setting (2026-12-05)
 
-- Profile, Your setup, "Yardage display": Exact (default) or Nearest 5 (`src/lib/yardRounding.ts`, localStorage `range-rat:yard-rounding`, device only). Display only: saved numbers stay exact. Used by `/yardages` and the print card, block targets and random targets in the runner, builder cards and carry fill, Show blocks, `/s/<code>`, Dial in, and Random Practice range shots. The Quick setup editor always shows exact numbers. Tests keep their own 5 yard steppers.
+- "Yardage display" switch (`RoundingToggle` in `src/components/YardageTools.tsx`) lives only on `/yardages` and Profile's Club yardages, not in settings (2026-12-06): Exact (default) or Nearest 5 (`src/lib/yardRounding.ts`, localStorage `range-rat:yard-rounding`, device only). Display only: saved numbers stay exact. Used by `/yardages` and the print card, block targets and random targets in the runner, builder cards and carry fill, Show blocks, `/s/<code>`, Dial in, and Random Practice range shots. The Quick setup editor always shows exact numbers. Tests keep their own 5 yard steppers.
 
 ## Build a test (2026-12-02)
 
@@ -117,6 +117,8 @@ Pro is checked with `isPro` from `src/context/AuthContext.tsx` (reads `profiles.
 - Weekly streak (Monday to Sunday, Eastern): a week counts with any session, test, Combine or round played (course or sim). No grace weeks. Logic in `src/lib/activity.ts`; calendar in `src/components/GolfCalendar.tsx`; Home's Streak tile opens `StreakSheet`, Profile has a Golf calendar card.
 - Calendar colors: green practice, navy played, gold both, white dot = sim round. Free: current month. Pro: past months, year view, tap a day, insights.
 - Share my month: button under the calendar (sheet and Profile) draws a 1080x1920 story image (`drawMonthCard` in `src/lib/monthShare.ts`): logo, month calendar on a white panel, streak (current month) or active weeks, practice days, rounds, rangeratapp.com. Share sheet, else download. Free; Pro can share any month they can view. Logs `calendar_shared`.
+- Log a round has a Date played field (defaults to today in phone time; `localToday` in `profile.tsx`, never `toISOString`, which is UTC and reads tomorrow on US evenings). Backlogged rounds show on the calendar but count for the streak only when logged in the same Monday Eastern week they were played: `handicap_history.logged_at` (`supabase-migration-round-logged-at.sql`, null on older rows = on time) and `noStreak` on the event in `activity.ts`.
+- Handicap trend on Profile has range tabs 1M, 3M (default), 6M, YTD, 1Y, All (`HandicapTrend` in `profile.tsx`); the line starts at the index held on the range's first day and the top line reads "Down 1.4 since Sep 6".
 - Rounds vs index (`supabase-migration-rounds.sql`): `handicap_history.kind` is `round` (course or sim, 9 or 18, optional stats, no handicap) or `index` (Update index button, onboarding). Range Rat is not a handicap tracker. Sim rounds never store putts and stay out of round stat tiles, stat detail and Built for you; only course rounds feed those. The handicap trend reads index rows only.
 
 ## Loading screen (2026-12-02)

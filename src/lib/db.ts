@@ -41,7 +41,8 @@ export interface HandicapSnapshot {
   fairways?: number;
   putts?: number;
   upAndDowns?: number;
-  recordedAt: string;
+  recordedAt: string;   // the day played (noon, phone time)
+  loggedAt?: string;    // when it was saved (supabase-migration-round-logged-at.sql); missing on older rows
 }
 
 export interface SavedSession {
@@ -190,6 +191,7 @@ type HistoryRow = {
   id: string; handicap: number | null; recorded_at: string;
   gir?: number | null; fairways?: number | null; putts?: number | null; up_and_downs?: number | null;
   kind?: string | null; round_type?: string | null; holes?: number | null;
+  logged_at?: string | null;
 };
 
 function mapHistoryRow(r: HistoryRow): HandicapSnapshot {
@@ -206,6 +208,7 @@ function mapHistoryRow(r: HistoryRow): HandicapSnapshot {
     putts: r.putts ?? undefined,
     upAndDowns: r.up_and_downs ?? undefined,
     recordedAt: r.recorded_at,
+    loggedAt: r.logged_at ?? undefined,
   };
 }
 
@@ -242,6 +245,14 @@ export async function saveRound(round: {
 export async function fetchHandicapHistory(): Promise<HandicapSnapshot[]> {
   const user = await getLocalUser();
   if (!user) return [];
+
+  // With when each row was saved (supabase-migration-round-logged-at.sql)
+  const { data: withLogged } = await supabase
+    .from("handicap_history")
+    .select("id, handicap, gir, fairways, putts, up_and_downs, recorded_at, kind, round_type, holes, logged_at")
+    .eq("user_id", user.id)
+    .order("recorded_at", { ascending: true });
+  if (withLogged) return (withLogged as HistoryRow[]).map(mapHistoryRow);
 
   // With the rounds columns (supabase-migration-rounds.sql)
   const { data: full } = await supabase

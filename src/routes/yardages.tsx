@@ -1,7 +1,8 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { Briefcase, Crosshair, Pencil, Printer, Ruler } from "lucide-react";
+import { Briefcase, Pencil, Printer, Ruler } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
+import { DialInButton, RoundingToggle } from "@/components/YardageTools";
 import { fetchBag, fetchYardages, type Club, type YardageMap } from "@/lib/db";
 import { sortForYardages } from "@/lib/clubOrder";
 import { loadProfileFullName } from "@/lib/profile";
@@ -105,7 +106,10 @@ function YardagesPage() {
               </div>
             ) : (
               <>
-                <p className="mt-3 text-[14px] text-muted-foreground">Carry distance in yards.</p>
+                <div className="mt-3 flex items-center justify-between gap-3">
+                  <p className="text-[14px] text-muted-foreground">Carry distance in yards.</p>
+                  <RoundingToggle />
+                </div>
                 <div className="mt-4 rounded-2xl border border-border bg-card overflow-hidden">
                   <div className="grid items-center px-4 py-2.5 border-b border-border bg-muted/40" style={{ gridTemplateColumns: `1fr repeat(${cols.length}, 4.25rem)` }}>
                     <span className="text-[12px] font-bold uppercase tracking-widest text-muted-foreground">Club</span>
@@ -134,6 +138,7 @@ function YardagesPage() {
                 </div>
 
                 <div className="mt-4 grid grid-cols-2 gap-2">
+                  <DialInButton clubs={clubs} className="col-span-2" />
                   <button
                     type="button"
                     onClick={editYardages}
@@ -147,13 +152,6 @@ function YardagesPage() {
                     className="h-12 rounded-[14px] border border-border bg-card text-[14px] font-bold uppercase tracking-[0.06em] inline-flex items-center justify-center gap-2 active:bg-muted"
                   >
                     <Briefcase className="h-4 w-4" /> Bag
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => navigate({ to: "/dial-in" })}
-                    className="col-span-2 h-12 rounded-[14px] border border-border bg-card text-[14px] font-bold uppercase tracking-[0.06em] inline-flex items-center justify-center gap-2 active:bg-muted"
-                  >
-                    <Crosshair className="h-4 w-4" /> Dial in yardages
                   </button>
                   <button
                     type="button"

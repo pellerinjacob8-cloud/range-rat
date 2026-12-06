@@ -3,11 +3,12 @@ import { trackSettled } from "@/lib/trackEvent";
 import { ProModal } from "@/components/ProModal";
 import { useMemo, useState, useEffect, useRef } from "react";
 import { toast } from "sonner";
-import { BarChart2, Briefcase, Check, ChevronDown, ChevronLeft, ChevronRight, Crosshair, Crown, Flag, Hash, LogOut, Mail, Moon, Pencil, Plus, Ruler, Settings, Sun, Target, Trash2, X, Zap } from "lucide-react";
+import { BarChart2, Briefcase, Check, ChevronDown, ChevronLeft, ChevronRight, Crosshair, Crown, Flag, LogOut, Mail, Moon, Pencil, Plus, Ruler, Settings, Sun, Target, Trash2, TrendingDown, X, Zap } from "lucide-react";
 import { TrainingAidsSection } from "@/components/TrainingAidsSection";
 import { GolfCalendar, WeekStrip } from "@/components/GolfCalendar";
 import { streakLine } from "@/components/StreakSheet";
 import { buildEvents, fetchTestsAndCombine, weeklyStreak } from "@/lib/activity";
+import { weekKey } from "@/lib/freeTaste";
 import type { TestAttempt } from "@/lib/tests";
 import type { CombineAttempt } from "@/lib/combine";
 import type { CustomTestAttempt } from "@/lib/customTests";
@@ -20,8 +21,7 @@ import { deleteAccount } from "@/lib/account";
 import { InstallSheet } from "@/components/InstallSheet";
 import { isHomeScreenDone, markHomeScreenInstalled, queueInstallPrompt } from "@/lib/pwa";
 import { sortForBag, sortForYardages } from "@/lib/clubOrder";
-import { ROUNDING_LABEL, saveYardRounding, useYardRounding } from "@/lib/yardRounding";
-import { isDialed, loadDialIns, syncDialIns } from "@/lib/dialIn";
+import { DialInButton, RoundingToggle } from "@/components/YardageTools";
 import {
   fetchProfile, saveProfile as dbSaveProfile,
   fetchSessions, fetchBag, saveBag as dbSaveBag,
@@ -119,6 +119,18 @@ function loadLocalProfile(): Profile {
   return { firstName: "", lastName: "", createdDate: Date.now() };
 }
 
+// Today's date on the phone, as YYYY-MM-DD. toISOString() is UTC, so in the
+// evening in the US it already reads tomorrow.
+function localToday(): string {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+
+// "Thu, Dec 4" for a YYYY-MM-DD picked in the date field.
+function fmtPickedDate(date: string): string {
+  return new Date(date + "T12:00:00").toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" });
+}
+
 function ProfilePage() {
   const { user, signOut, isPro } = useAuth();
   const navigate = useNavigate();
@@ -130,19 +142,18 @@ function ProfilePage() {
   const [subView, setSubView] = useState<SubView>(view ?? null);
   const [proOpen, setProOpen] = useState(false);
   const { theme, toggle: toggleTheme } = useTheme();
-  const [rounding] = useYardRounding();
   const [allTimeSessions, setAllTimeSessions] = useState<SavedSession[]>([]);
   const [roundHistory, setRoundHistory] = useState<HandicapSnapshot[]>([]);
-  const [trendOpen, setTrendOpen] = useState(true);
+  const [trendOpen, setTrendOpen] = useState(false);
   const [statDetail, setStatDetail] = useState<StatKey | null>(null);
   const [logOpen, setLogOpen] = useState(false);
   const [historyLoaded, setHistoryLoaded] = useState(false);
   const [removingRound, setRemovingRound] = useState<string | null>(null);
-  const [roundInputs, setRoundInputs] = useState({ roundType: "course" as RoundType, holes: 18 as 9 | 18, gir: "", fairways: "", putts: "", upAndDowns: "", date: new Date().toISOString().slice(0, 10) });
+  const [roundInputs, setRoundInputs] = useState({ roundType: "course" as RoundType, holes: 18 as 9 | 18, gir: "", fairways: "", putts: "", upAndDowns: "", date: localToday() });
   // Update index: its own small form, separate from logging a round
   const [indexOpen, setIndexOpen] = useState(false);
   // plus: the "+" toggle inside the box (the iPhone decimal pad has no plus key)
-  const [indexInputs, setIndexInputs] = useState({ handicap: "", plus: false, date: new Date().toISOString().slice(0, 10) });
+  const [indexInputs, setIndexInputs] = useState({ handicap: "", plus: false, date: localToday() });
   const [portalLoading, setPortalLoading] = useState(false);
   const [portalError, setPortalError] = useState<string | null>(null);
   const [hasBag, setHasBag] = useState(false);
@@ -260,7 +271,7 @@ function ProfilePage() {
       fairways: latest?.fairways !== undefined ? String(latest.fairways) : "",
       putts: latest?.putts !== undefined ? String(latest.putts) : "",
       upAndDowns: latest?.upAndDowns !== undefined ? String(latest.upAndDowns) : "",
-      date: new Date().toISOString().slice(0, 10),
+      date: localToday(),
     });
     setLogOpen(true);
   };
@@ -269,7 +280,7 @@ function ProfilePage() {
     setIndexInputs({
       handicap: profile.handicap !== undefined ? String(Math.abs(profile.handicap)) : "",
       plus: profile.handicap !== undefined && profile.handicap < 0,
-      date: new Date().toISOString().slice(0, 10),
+      date: localToday(),
     });
     setIndexOpen(true);
   };
@@ -316,11 +327,12 @@ function ProfilePage() {
     };
     // Optimistic update, UI reflects the save immediately
     const tempId = `temp-${Date.now()}`;
-    setRoundHistory(prev => sortByDate([...prev, { id: tempId, kind: "round", ...round }]));
+    const loggedAt = new Date().toISOString();
+    setRoundHistory(prev => sortByDate([...prev, { id: tempId, kind: "round", ...round, loggedAt }]));
     setLogOpen(false);
     queueInstallPrompt();
     const saved = await dbSaveRound(round);
-    if (saved) setRoundHistory(prev => prev.map(h => h.id === tempId ? saved : h));
+    if (saved) setRoundHistory(prev => prev.map(h => h.id === tempId ? { ...saved, loggedAt } : h));
     else {
       setRoundHistory(prev => prev.filter(h => h.id !== tempId));
       toast.error("Couldn't save this round. Check your connection and try again.");
@@ -366,6 +378,7 @@ function ProfilePage() {
   };
 
   const totalBalls = allTimeSessions.reduce((s, x) => s + x.totalBalls, 0);
+  const testsTaken = testsAndCombine.tests.length + testsAndCombine.combine.length + (testsAndCombine.customTests?.length ?? 0);
 
   // Weekly streak and golf calendar: sessions, tests, Combines and rounds
   const activity = useMemo(
@@ -522,6 +535,11 @@ function ProfilePage() {
                   {[profile.firstName, profile.lastName].filter(Boolean).join(" ") || <span className="text-muted-foreground">Add name</span>}
                 </p>
                 <div className="mt-1.5 flex items-center gap-2 flex-wrap">
+                  {/* Handicap index: tap for the trend */}
+                  <button type="button" onClick={() => indexHistory.length > 0 ? setTrendOpen(true) : openIndex()}
+                    className="inline-flex items-center gap-1 rounded-full border border-border bg-card px-2 py-0.5 text-[11px] font-bold text-primary active:bg-muted">
+                    {profile.handicap !== undefined ? <>HCP <span className="tabular-nums">{fmtHdx(profile.handicap)}</span></> : "Add handicap"}
+                  </button>
                   {isPro && (
                     <span className="inline-flex items-center gap-1 bg-gold-bg border border-gold-border text-gold rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-[0.12em]">
                       <Crown className="h-2.5 w-2.5" /> Pro
@@ -620,46 +638,80 @@ function ProfilePage() {
           );
         })()}
 
-        {/* ── On-Course Stats ── */}
-        <p className="mt-6 mb-3 text-[11px] font-bold uppercase tracking-[0.2em] text-muted-foreground">On-Course Stats</p>
-        <div className="rounded-[22px] border border-border bg-card p-[18px]">
-          {/* Top row: handicap index */}
-          <div className="flex items-start justify-between mb-[14px]">
-            <div>
-              <p className="text-[9.5px] font-bold uppercase tracking-[0.18em] text-muted-foreground">Handicap Index</p>
-              <p className="mt-[3px] font-stats text-[44px] font-bold leading-none text-primary">
-                {profile.handicap !== undefined
-                  ? fmtHdx(profile.handicap)
-                  : <span className="text-[18px] text-muted-foreground font-sans font-medium">Not set</span>}
-              </p>
-              {indexHistory.length > 0 && (() => {
-                const latest = indexHistory[indexHistory.length - 1];
-                const fmt = (d: string) => new Date(d).toLocaleDateString("en-US", { month: "short", day: "numeric" });
-                const now = new Date();
-                const thisMonthRounds = indexHistory.filter((r) => {
-                  const d = new Date(r.recordedAt);
-                  return d.getMonth() === now.getMonth() && d.getFullYear() === now.getFullYear();
-                });
-                const monthFirst = thisMonthRounds.length > 1 ? thisMonthRounds[0] : null;
-                const monthLatest = thisMonthRounds.length > 1 ? thisMonthRounds[thisMonthRounds.length - 1] : null;
-                const delta = monthFirst && monthLatest ? +((monthFirst.handicap ?? 0) - (monthLatest.handicap ?? 0)).toFixed(1) : null;
-                return (
-                  <p className="text-[11px] text-muted-foreground mt-1">
-                    {fmt(latest.recordedAt)}
-                    {delta !== null && delta !== 0 && (
-                      <>
-                        {" · "}
-                        <span className={delta > 0 ? "text-[var(--ok)]" : "text-destructive"}>
-                          {delta > 0 ? `▼ ${delta}` : `▲ ${Math.abs(delta)}`} this month
-                        </span>
-                      </>
-                    )}
-                  </p>
-                );
-              })()}
+        {/* ── All-time stats: one compact strip ── */}
+        <div className="mt-5 grid grid-cols-4 rounded-[18px] border border-border bg-card py-3">
+          {[
+            { label: "Sessions", value: allTimeSessions.length },
+            { label: "Balls hit", value: totalBalls },
+            { label: "Tests", value: testsTaken },
+            { label: "Rounds", value: playedRounds.length },
+          ].map(({ label, value }, i) => (
+            <div key={label} className={cn("text-center", i > 0 && "border-l border-border")}>
+              <p className="font-stats text-[26px] leading-none text-primary tabular-nums">{value.toLocaleString()}</p>
+              <p className="mt-1 text-[10px] font-bold uppercase tracking-[0.12em] text-muted-foreground">{label}</p>
             </div>
-          </div>
+          ))}
+        </div>
 
+        {/* ── Streak, with the golf calendar collapsed under it ── */}
+        <div className="mt-3 rounded-[22px] border border-border bg-card p-[18px]">
+          <button type="button" onClick={() => setCalendarOpen(o => !o)} aria-expanded={calendarOpen}
+            className="w-full flex items-start justify-between gap-3 text-left">
+            <span className="min-w-0">
+              <span className="block font-display text-[24px] leading-tight">{streak.current} week streak</span>
+              <span className="mt-1 block text-[13px] text-muted-foreground leading-snug">
+                {streakLine(streak)}{streak.best > streak.current ? ` Best run: ${streak.best} weeks.` : ""}
+              </span>
+            </span>
+            <ChevronDown className={cn("mt-1.5 h-5 w-5 shrink-0 text-muted-foreground transition-transform duration-200", calendarOpen && "rotate-180")} />
+          </button>
+          <div className="mt-4">
+            {calendarOpen ? (
+              <GolfCalendar events={activity} isPro={isPro} onLocked={() => setCalendarProOpen(true)} streak={streak.current} />
+            ) : (
+              <button type="button" onClick={() => setCalendarOpen(true)} className="w-full text-left" aria-label="Open this month's calendar">
+                <WeekStrip events={activity} />
+                <span className="mt-3 flex items-center justify-center gap-1 text-[12.5px] font-semibold text-primary">
+                  See the month <ChevronDown className="h-3.5 w-3.5" />
+                </span>
+              </button>
+            )}
+          </div>
+        </div>
+
+        {/* ── Trends row ── */}
+        <p className="mt-6 mb-3 text-[11px] font-bold uppercase tracking-[0.2em] text-muted-foreground">Trends</p>
+        <div className="grid grid-cols-3 gap-2">
+          {[
+            { label: "Handicap trend", sub: indexHistory.length > 1 ? "1M to All" : "Add your index", Icon: TrendingDown, go: () => indexHistory.length > 0 ? setTrendOpen(true) : openIndex() },
+            { label: "Dial in", sub: "Stock yardages", Icon: Crosshair, go: () => navigate({ to: "/dial-in" }) },
+            { label: "Test progress", sub: "Tests and Combine", Icon: Target, go: () => navigate({ to: "/tests" }) },
+          ].map(({ label, sub, Icon, go }) => (
+            <button key={label} type="button" onClick={go}
+              className="rounded-[14px] border border-border bg-card px-3 py-2.5 text-left active:bg-muted transition-colors">
+              <Icon className="h-4 w-4 text-primary" />
+              <span className="mt-1.5 block text-[13px] font-bold leading-tight">{label}</span>
+              <span className="block text-[11px] text-muted-foreground leading-tight">{sub}</span>
+            </button>
+          ))}
+        </div>
+
+        {/* ── Bag and yardages ── */}
+        <p className="mt-6 text-[11px] font-bold uppercase tracking-[0.2em] text-muted-foreground">Bag and yardages</p>
+        <div className="mt-3 rounded-[22px] border border-border bg-card overflow-hidden">
+          <SetupRow icon={Flag} label="Bag & training aids" detail={undefined} onPress={() => setSubView("bag")} />
+          <div className="h-px bg-border mx-4" />
+          <SetupRow
+            icon={Ruler}
+            label="Club yardages"
+            subtitle="Dial in, quick setup, display"
+            onPress={() => setSubView("yardage")}
+          />
+        </div>
+
+        {/* ── Rounds ── */}
+        <p className="mt-6 mb-3 text-[11px] font-bold uppercase tracking-[0.2em] text-muted-foreground">Rounds</p>
+        <div className="rounded-[22px] border border-border bg-card p-[18px]">
           {/* Two equal actions: the index is what golfers share, rounds feed the calendar and stats */}
           <div className="mb-[14px] grid grid-cols-2 gap-2">
             <button type="button" onClick={openLogRound}
@@ -670,24 +722,6 @@ function ProfilePage() {
               className="h-10 flex items-center justify-center gap-1.5 border border-border rounded-[10px] bg-muted text-[13px] font-bold text-primary active:bg-border/60">
               <Pencil className="h-3.5 w-3.5" /> Update index
             </button>
-          </div>
-
-          {/* Handicap trend chart (free for all users) */}
-          <div className="mb-4">
-            <button type="button" onClick={() => setTrendOpen(o => !o)}
-              className="w-full flex items-center justify-between mb-2">
-              <span className="text-[9.5px] font-bold uppercase tracking-[0.16em] text-muted-foreground">Trend</span>
-              <ChevronDown className={cn("h-4 w-4 text-muted-foreground transition-transform duration-200", trendOpen ? "rotate-0" : "-rotate-90")} />
-            </button>
-            {trendOpen && (
-              <div>
-                {indexHistory.length > 1 ? (
-                  <HandicapChart history={indexHistory} />
-                ) : (
-                  <p className="text-[12px] text-muted-foreground">Update your index when it changes to see your trend.</p>
-                )}
-              </div>
-            )}
           </div>
 
           {/* 2×2 stat grid (Pro only) */}
@@ -769,17 +803,34 @@ function ProfilePage() {
               <div className="flex items-start justify-between mb-[18px]">
                 <div>
                   <h2 className="font-display text-[26px] leading-none">Log a round</h2>
-                  <input
-                    type="date"
-                    value={roundInputs.date}
-                    max={new Date().toISOString().slice(0, 10)}
-                    onChange={e => setRoundInputs(p => ({ ...p, date: e.target.value }))}
-                    className="mt-1 text-[12px] text-muted-foreground bg-transparent outline-none"
-                  />
                 </div>
                 <button type="button" onClick={() => setLogOpen(false)} aria-label="Close" className="text-muted-foreground mt-0.5">
                   <X className="h-5 w-5" />
                 </button>
+              </div>
+
+              {/* Date played: today by default, any past day to backlog a round */}
+              <div className="mb-[18px]">
+                <p className="text-[9.5px] font-bold uppercase tracking-[0.18em] text-muted-foreground mb-[6px]">Date played</p>
+                <label className="relative flex h-[44px] items-center justify-between rounded-[13px] border-[1.5px] border-border bg-card px-3">
+                  <span className="text-[14px] font-bold">
+                    {roundInputs.date === localToday() ? "Today" : roundInputs.date ? fmtPickedDate(roundInputs.date) : "Pick a day"}
+                  </span>
+                  <span className="text-[12px] font-semibold text-primary">Change</span>
+                  <input
+                    type="date"
+                    value={roundInputs.date}
+                    max={localToday()}
+                    onChange={e => setRoundInputs(p => ({ ...p, date: e.target.value || localToday() }))}
+                    aria-label="Date played"
+                    className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
+                  />
+                </label>
+                {roundInputs.date && roundInputs.date !== localToday() && weekKey(noonOf(roundInputs.date)) !== weekKey(new Date()) && (
+                  <p className="mt-1.5 text-[12px] text-muted-foreground leading-snug">
+                    Shows on your golf calendar. Only rounds from this week count toward your streak.
+                  </p>
+                )}
               </div>
 
               {/* Where and how many holes */}
@@ -874,7 +925,7 @@ function ProfilePage() {
                   <input
                     type="date"
                     value={indexInputs.date}
-                    max={new Date().toISOString().slice(0, 10)}
+                    max={localToday()}
                     onChange={e => setIndexInputs(p => ({ ...p, date: e.target.value }))}
                     className="mt-1 text-[12px] text-muted-foreground bg-transparent outline-none"
                   />
@@ -929,75 +980,46 @@ function ProfilePage() {
           </div>
         )}
 
-        {/* ── Your setup ── */}
-        <p className="mt-6 text-[11px] font-bold uppercase tracking-[0.2em] text-muted-foreground">Your setup</p>
+        {/* ── Handicap trend sheet ── */}
+        {trendOpen && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center px-4" onClick={() => setTrendOpen(false)}>
+            <div className="absolute inset-0 bg-black/[0.44]" />
+            <div className="relative w-full max-w-[430px] rounded-[28px] bg-background p-6 shadow-2xl" onClick={e => e.stopPropagation()}>
+              <div className="flex items-start justify-between mb-[14px]">
+                <div>
+                  <p className="text-[9.5px] font-bold uppercase tracking-[0.18em] text-muted-foreground">Handicap trend</p>
+                  <p className="mt-[3px] font-stats text-[44px] font-bold leading-none text-primary">
+                    {profile.handicap !== undefined ? fmtHdx(profile.handicap) : "--"}
+                  </p>
+                </div>
+                <button type="button" onClick={() => setTrendOpen(false)} aria-label="Close" className="text-muted-foreground mt-0.5">
+                  <X className="h-5 w-5" />
+                </button>
+              </div>
+              {indexHistory.length > 1 ? (
+                <HandicapTrend history={indexHistory} />
+              ) : (
+                <p className="text-[13px] text-muted-foreground">Update your index when it changes to see your trend.</p>
+              )}
+              <button type="button" onClick={() => { setTrendOpen(false); openIndex(); }}
+                className="mt-4 h-11 w-full flex items-center justify-center gap-1.5 border border-border rounded-[12px] bg-muted text-[13px] font-bold text-primary active:bg-border/60">
+                <Pencil className="h-3.5 w-3.5" /> Update index
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* ── Settings and account ── */}
+        <p className="mt-6 text-[11px] font-bold uppercase tracking-[0.2em] text-muted-foreground">Settings</p>
         <div className="mt-3 rounded-[22px] border border-border bg-card overflow-hidden">
-          <SetupRow icon={Flag} label="Bag & training aids" detail={undefined} onPress={() => setSubView("bag")} />
-          <div className="h-px bg-border mx-4" />
-          <SetupRow
-            icon={Target}
-            label="Club yardages"
-            onPress={() => setSubView("yardage")}
-          />
-          <div className="h-px bg-border mx-4" />
           {/* chevron=false: this row toggles in place, it doesn't navigate */}
           <SetupRow icon={theme === "dark" ? Moon : Sun} label="Appearance" subtitle="Tap to change" detail={theme === "dark" ? "Dark" : "Light"} onPress={toggleTheme} chevron={false} />
-          <div className="h-px bg-border mx-4" />
-          <SetupRow
-            icon={Hash}
-            label="Yardage display"
-            subtitle={rounding === "five" ? "Rounded for easy reading" : "Whole yards, as you hit them"}
-            detail={ROUNDING_LABEL[rounding]}
-            onPress={() => saveYardRounding(rounding === "five" ? "exact" : "five")}
-            chevron={false}
-          />
           {emailsEnabled !== null && (
             <>
               <div className="h-px bg-border mx-4" />
               <SetupRow icon={Mail} label="Practice emails" subtitle="Weekly recap and reminders" detail={emailsEnabled ? "On" : "Off"} onPress={toggleEmails} chevron={false} />
             </>
           )}
-        </div>
-
-        {/* ── All-time stats ── */}
-        <p className="mt-6 text-[11px] font-bold uppercase tracking-[0.2em] text-muted-foreground">All-time</p>
-        <div className="mt-3 grid grid-cols-3 gap-2.5">
-          {[
-            { eyebrow: "Sessions", value: String(allTimeSessions.length), sub: "logged" },
-            { eyebrow: "Balls", value: totalBalls.toLocaleString(), sub: "hit" },
-            { eyebrow: "Best", value: String(streak.best), sub: "week run" },
-          ].map(({ eyebrow, value, sub }) => (
-            <div key={eyebrow} className="rounded-[18px] border border-border bg-card p-3 text-center">
-              <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-muted-foreground">{eyebrow}</p>
-              <p className="mt-1 font-stats text-[32px] leading-none text-primary">{value}</p>
-              <p className="mt-0.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">{sub}</p>
-            </div>
-          ))}
-        </div>
-
-        {/* ── Golf calendar ── */}
-        <p className="mt-6 mb-3 text-[11px] font-bold uppercase tracking-[0.2em] text-muted-foreground">Golf calendar</p>
-        <div className="rounded-[22px] border border-border bg-card p-[18px]">
-          <button type="button" onClick={() => setCalendarOpen(o => !o)} aria-expanded={calendarOpen}
-            className="w-full flex items-start justify-between gap-3 text-left">
-            <span className="min-w-0">
-              <span className="block font-display text-[24px] leading-tight">{streak.current} week streak</span>
-              <span className="mt-1 block text-[13px] text-muted-foreground leading-snug">{streakLine(streak)}</span>
-            </span>
-            <ChevronDown className={cn("mt-1.5 h-5 w-5 shrink-0 text-muted-foreground transition-transform duration-200", calendarOpen && "rotate-180")} />
-          </button>
-          <div className="mt-4">
-            {calendarOpen ? (
-              <GolfCalendar events={activity} isPro={isPro} onLocked={() => setCalendarProOpen(true)} streak={streak.current} />
-            ) : (
-              <button type="button" onClick={() => setCalendarOpen(true)} className="w-full text-left" aria-label="Open this month's calendar">
-                <WeekStrip events={activity} />
-                <span className="mt-3 flex items-center justify-center gap-1 text-[12.5px] font-semibold text-primary">
-                  See the month <ChevronDown className="h-3.5 w-3.5" />
-                </span>
-              </button>
-            )}
-          </div>
         </div>
 
         {/* ── Pro card / upgrade nudge ── */}
@@ -1836,7 +1858,12 @@ function YardageSection() {
 
   return (
     <div className="space-y-3">
-      <DialInCard clubs={clubs} />
+      {/* Slim Dial in button and the display switch, in place of the old big card */}
+      <DialInButton clubs={clubs} className="w-full" />
+      <div className="flex items-center justify-between gap-3 rounded-[14px] border border-border bg-card px-4 py-2">
+        <span className="text-[14px] font-bold">Yardage display</span>
+        <RoundingToggle />
+      </div>
       <p className="pt-3 text-[11px] font-bold uppercase tracking-[0.2em] text-muted-foreground">Quick setup</p>
       <p className="text-xs text-muted-foreground">
         Know your numbers? Tap any cell and type the carry in yards. Saves as you go.
@@ -1887,40 +1914,6 @@ function YardageSection() {
         </table>
       </div>
     </div>
-  );
-}
-
-// Entry to the guided Dial in walkthrough, with progress once started.
-function DialInCard({ clubs }: { clubs: Club[] }) {
-  const navigate = useNavigate();
-  const [dialIns, setDialIns] = useState(loadDialIns);
-  useEffect(() => { syncDialIns().then(setDialIns).catch(() => {}); }, []);
-  const done = clubs.filter((c) => isDialed(dialIns, c.id)).length;
-  const all = done === clubs.length;
-  return (
-    <button
-      type="button"
-      onClick={() => navigate({ to: "/dial-in" })}
-      className="w-full rounded-[22px] bg-[#0D2D5A] p-5 text-left text-white active:opacity-95"
-    >
-      <span className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.2em] text-white/60">
-        <Crosshair className="h-3.5 w-3.5" /> Guided
-      </span>
-      <span className="mt-2 block font-display text-[28px] leading-[1.05]">Dial in yardages</span>
-      <span className="mt-1.5 block text-[13.5px] leading-snug text-white/75">
-        {done === 0
-          ? "Hit 6 shots with each club, shortest to longest. Mishits are dropped and your stock number saves club by club."
-          : all ? "Every club is dialed in. Redo any club or add your ¾ and ½ swings." : `${done} of ${clubs.length} clubs dialed in. Pick up where you left off.`}
-      </span>
-      {done > 0 && (
-        <span className="mt-3 block h-1.5 w-full overflow-hidden rounded-full bg-white/15">
-          <span className="block h-full rounded-full bg-white" style={{ width: `${(done / clubs.length) * 100}%` }} />
-        </span>
-      )}
-      <span className="mt-4 inline-flex h-10 items-center rounded-full bg-white px-4 text-[13px] font-bold uppercase tracking-[0.06em] text-[#0D2D5A]">
-        {done === 0 ? "Start" : all ? "Open" : "Resume"}
-      </span>
-    </button>
   );
 }
 
@@ -2155,6 +2148,78 @@ function EmptyState({
 
 // ─── Handicap history chart (free) ────────────────────────────────────────────
 
+type TrendRange = "1M" | "3M" | "6M" | "YTD" | "1Y" | "All";
+const TREND_RANGES: TrendRange[] = ["1M", "3M", "6M", "YTD", "1Y", "All"];
+
+// Start of a range, or null for All.
+function rangeStart(r: TrendRange, now = new Date()): Date | null {
+  const d = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  if (r === "All") return null;
+  if (r === "YTD") return new Date(now.getFullYear(), 0, 1);
+  if (r === "1Y") { d.setFullYear(d.getFullYear() - 1); return d; }
+  d.setMonth(d.getMonth() - (r === "1M" ? 1 : r === "3M" ? 3 : 6));
+  return d;
+}
+
+// Like a stock chart: pick a range, the line starts at the index you had on
+// the range's first day, and the change for that range sits on top.
+function HandicapTrend({ history }: { history: HandicapSnapshot[] }) {
+  const [range, setRange] = useState<TrendRange>("3M");
+  const start = rangeStart(range);
+  const inRange = start ? history.filter(h => new Date(h.recordedAt) >= start) : history;
+  const before = start ? history.filter(h => new Date(h.recordedAt) < start) : [];
+  const carried = before[before.length - 1];
+  // The index carried in from before the range, placed on the range's first day
+  const points: HandicapSnapshot[] = carried && start
+    ? [{ ...carried, id: "range-start", recordedAt: start.toISOString() }, ...inRange]
+    : inRange;
+  const fromDate = start && carried ? start : points[0] ? new Date(points[0].recordedAt) : null;
+  const sameYear = fromDate && fromDate.getFullYear() === new Date().getFullYear();
+  const fromLabel = fromDate?.toLocaleDateString("en-US", sameYear ? { month: "short", day: "numeric" } : { month: "short", day: "numeric", year: "numeric" });
+  const first = points[0]?.handicap;
+  const last = points[points.length - 1]?.handicap;
+  const delta = first !== undefined && last !== undefined ? +(last - first).toFixed(1) : null;
+
+  return (
+    <div>
+      {points.length > 1 && delta !== null ? (
+        <p className="mb-2 text-[13px] font-bold">
+          {delta === 0 ? (
+            <span className="text-muted-foreground">No change since {fromLabel}</span>
+          ) : (
+            // Lower is better: going down is the good direction
+            <span className={delta < 0 ? "text-[var(--ok)]" : "text-destructive"}>
+              {delta < 0 ? "Down" : "Up"} {Math.abs(delta).toFixed(1)} since {fromLabel}
+            </span>
+          )}
+        </p>
+      ) : (
+        <p className="mb-2 text-[13px] text-muted-foreground">
+          {points.length === 1 ? `No index updates since ${fromLabel}.` : "No index updates in this range."}
+        </p>
+      )}
+      {points.length > 1 && <HandicapChart history={points} />}
+      <div className="mt-3 grid grid-cols-6 gap-1 rounded-full bg-muted p-1" role="tablist" aria-label="Trend range">
+        {TREND_RANGES.map(r => (
+          <button
+            key={r}
+            type="button"
+            role="tab"
+            aria-selected={range === r}
+            onClick={() => setRange(r)}
+            className={cn(
+              "h-8 rounded-full text-[12px] font-bold transition-colors",
+              range === r ? "bg-background text-foreground shadow-sm" : "text-muted-foreground",
+            )}
+          >
+            {r}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 function HandicapChart({ history }: { history: HandicapSnapshot[] }) {
   const W = 300, H = 68, P = 8;
   const values = history.map(h => h.handicap ?? 0);
@@ -2190,7 +2255,8 @@ function HandicapChart({ history }: { history: HandicapSnapshot[] }) {
         ))}
       </svg>
       <div className="flex justify-between mt-1.5">
-        {labels.map((l, i) => (
+        {/* Long ranges show only the first and last dates so they don't crowd */}
+        {(labels.length > 5 ? [labels[0], labels[labels.length - 1]] : labels).map((l, i) => (
           <span key={i} className="text-[9.5px] font-semibold text-muted-foreground" style={{ letterSpacing: ".04em" }}>{l}</span>
         ))}
       </div>

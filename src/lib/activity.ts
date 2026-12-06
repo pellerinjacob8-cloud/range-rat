@@ -10,7 +10,8 @@ import { loadCustomTestAttempts, type CustomTestAttempt } from "./customTests";
 // Weekly streak and golf calendar.
 // A week (Monday to Sunday, Eastern) counts toward the streak when it has at
 // least one activity: a range, putting or chipping session, a test, a
-// Combine, or a logged round. No grace weeks. The current week only breaks
+// Combine, or a logged round (a round logged after its week ended shows on
+// the calendar but doesn't count). No grace weeks. The current week only breaks
 // the streak once it ends without an activity.
 // Calendar days are practice (sessions, tests, Combine), played (a logged
 // round), or both.
@@ -24,6 +25,7 @@ export interface ActivityEvent {
   label: string;
   detail?: string;
   sim?: boolean; // a simulator round
+  noStreak?: boolean; // a round backlogged into an earlier week: on the calendar, not the streak
 }
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -92,6 +94,9 @@ export function buildEvents(input: {
         label: r.roundType === "sim" ? "Sim round" : "Course round",
         detail: r.holes ? `${r.holes} holes` : undefined,
         sim: r.roundType === "sim",
+        // Backlogged rounds fill in the calendar but only count for the
+        // streak when logged in the same week they were played.
+        noStreak: !!r.loggedAt && weekKey(r.loggedAt) !== weekKey(r.recordedAt),
       })),
   ];
   return events.filter((e) => !Number.isNaN(Date.parse(e.at))).sort((a, b) => a.at.localeCompare(b.at));
@@ -153,7 +158,7 @@ export interface StreakInfo {
 }
 
 export function weeklyStreak(events: ActivityEvent[], now: Date | number = Date.now()): StreakInfo {
-  const weeks = new Set(events.map((e) => weekKey(e.at)));
+  const weeks = new Set(events.filter((e) => !e.noStreak).map((e) => weekKey(e.at)));
   const thisWeek = weekKey(now);
   const thisWeekDone = weeks.has(thisWeek);
 
