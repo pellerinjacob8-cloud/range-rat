@@ -3,7 +3,7 @@ import { trackSettled } from "@/lib/trackEvent";
 import { ProModal } from "@/components/ProModal";
 import { useMemo, useState, useEffect, useRef } from "react";
 import { toast } from "sonner";
-import { BarChart2, Briefcase, Check, ChevronDown, ChevronLeft, ChevronRight, Crown, Flag, LogOut, Mail, Moon, Pencil, Plus, Ruler, Settings, Sun, Trash2, X, Zap } from "lucide-react";
+import { BarChart2, Briefcase, Check, ChevronDown, ChevronLeft, ChevronRight, Crosshair, Crown, Flag, LogOut, Mail, Moon, Pencil, Plus, Ruler, Settings, Sun, Target, Trash2, TrendingDown, X, Zap } from "lucide-react";
 import { TrainingAidsSection } from "@/components/TrainingAidsSection";
 import { GolfCalendar, WeekStrip } from "@/components/GolfCalendar";
 import { streakLine } from "@/components/StreakSheet";
@@ -144,7 +144,7 @@ function ProfilePage() {
   const { theme, toggle: toggleTheme } = useTheme();
   const [allTimeSessions, setAllTimeSessions] = useState<SavedSession[]>([]);
   const [roundHistory, setRoundHistory] = useState<HandicapSnapshot[]>([]);
-  const [trendOpen, setTrendOpen] = useState(true);
+  const [trendOpen, setTrendOpen] = useState(false);
   const [statDetail, setStatDetail] = useState<StatKey | null>(null);
   const [logOpen, setLogOpen] = useState(false);
   const [historyLoaded, setHistoryLoaded] = useState(false);
@@ -378,6 +378,7 @@ function ProfilePage() {
   };
 
   const totalBalls = allTimeSessions.reduce((s, x) => s + x.totalBalls, 0);
+  const testsTaken = testsAndCombine.tests.length + testsAndCombine.combine.length + (testsAndCombine.customTests?.length ?? 0);
 
   // Weekly streak and golf calendar: sessions, tests, Combines and rounds
   const activity = useMemo(
@@ -534,6 +535,11 @@ function ProfilePage() {
                   {[profile.firstName, profile.lastName].filter(Boolean).join(" ") || <span className="text-muted-foreground">Add name</span>}
                 </p>
                 <div className="mt-1.5 flex items-center gap-2 flex-wrap">
+                  {/* Handicap index: tap for the trend */}
+                  <button type="button" onClick={() => indexHistory.length > 0 ? setTrendOpen(true) : openIndex()}
+                    className="inline-flex items-center gap-1 rounded-full border border-border bg-card px-2 py-0.5 text-[11px] font-bold text-primary active:bg-muted">
+                    {profile.handicap !== undefined ? <>HCP <span className="tabular-nums">{fmtHdx(profile.handicap)}</span></> : "Add handicap"}
+                  </button>
                   {isPro && (
                     <span className="inline-flex items-center gap-1 bg-gold-bg border border-gold-border text-gold rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-[0.12em]">
                       <Crown className="h-2.5 w-2.5" /> Pro
@@ -632,46 +638,80 @@ function ProfilePage() {
           );
         })()}
 
-        {/* ── On-Course Stats ── */}
-        <p className="mt-6 mb-3 text-[11px] font-bold uppercase tracking-[0.2em] text-muted-foreground">On-Course Stats</p>
-        <div className="rounded-[22px] border border-border bg-card p-[18px]">
-          {/* Top row: handicap index */}
-          <div className="flex items-start justify-between mb-[14px]">
-            <div>
-              <p className="text-[9.5px] font-bold uppercase tracking-[0.18em] text-muted-foreground">Handicap Index</p>
-              <p className="mt-[3px] font-stats text-[44px] font-bold leading-none text-primary">
-                {profile.handicap !== undefined
-                  ? fmtHdx(profile.handicap)
-                  : <span className="text-[18px] text-muted-foreground font-sans font-medium">Not set</span>}
-              </p>
-              {indexHistory.length > 0 && (() => {
-                const latest = indexHistory[indexHistory.length - 1];
-                const fmt = (d: string) => new Date(d).toLocaleDateString("en-US", { month: "short", day: "numeric" });
-                const now = new Date();
-                const thisMonthRounds = indexHistory.filter((r) => {
-                  const d = new Date(r.recordedAt);
-                  return d.getMonth() === now.getMonth() && d.getFullYear() === now.getFullYear();
-                });
-                const monthFirst = thisMonthRounds.length > 1 ? thisMonthRounds[0] : null;
-                const monthLatest = thisMonthRounds.length > 1 ? thisMonthRounds[thisMonthRounds.length - 1] : null;
-                const delta = monthFirst && monthLatest ? +((monthFirst.handicap ?? 0) - (monthLatest.handicap ?? 0)).toFixed(1) : null;
-                return (
-                  <p className="text-[11px] text-muted-foreground mt-1">
-                    {fmt(latest.recordedAt)}
-                    {delta !== null && delta !== 0 && (
-                      <>
-                        {" · "}
-                        <span className={delta > 0 ? "text-[var(--ok)]" : "text-destructive"}>
-                          {delta > 0 ? `▼ ${delta}` : `▲ ${Math.abs(delta)}`} this month
-                        </span>
-                      </>
-                    )}
-                  </p>
-                );
-              })()}
+        {/* ── All-time stats: one compact strip ── */}
+        <div className="mt-5 grid grid-cols-4 rounded-[18px] border border-border bg-card py-3">
+          {[
+            { label: "Sessions", value: allTimeSessions.length },
+            { label: "Balls hit", value: totalBalls },
+            { label: "Tests", value: testsTaken },
+            { label: "Rounds", value: playedRounds.length },
+          ].map(({ label, value }, i) => (
+            <div key={label} className={cn("text-center", i > 0 && "border-l border-border")}>
+              <p className="font-stats text-[26px] leading-none text-primary tabular-nums">{value.toLocaleString()}</p>
+              <p className="mt-1 text-[10px] font-bold uppercase tracking-[0.12em] text-muted-foreground">{label}</p>
             </div>
-          </div>
+          ))}
+        </div>
 
+        {/* ── Streak, with the golf calendar collapsed under it ── */}
+        <div className="mt-3 rounded-[22px] border border-border bg-card p-[18px]">
+          <button type="button" onClick={() => setCalendarOpen(o => !o)} aria-expanded={calendarOpen}
+            className="w-full flex items-start justify-between gap-3 text-left">
+            <span className="min-w-0">
+              <span className="block font-display text-[24px] leading-tight">{streak.current} week streak</span>
+              <span className="mt-1 block text-[13px] text-muted-foreground leading-snug">
+                {streakLine(streak)}{streak.best > streak.current ? ` Best run: ${streak.best} weeks.` : ""}
+              </span>
+            </span>
+            <ChevronDown className={cn("mt-1.5 h-5 w-5 shrink-0 text-muted-foreground transition-transform duration-200", calendarOpen && "rotate-180")} />
+          </button>
+          <div className="mt-4">
+            {calendarOpen ? (
+              <GolfCalendar events={activity} isPro={isPro} onLocked={() => setCalendarProOpen(true)} streak={streak.current} />
+            ) : (
+              <button type="button" onClick={() => setCalendarOpen(true)} className="w-full text-left" aria-label="Open this month's calendar">
+                <WeekStrip events={activity} />
+                <span className="mt-3 flex items-center justify-center gap-1 text-[12.5px] font-semibold text-primary">
+                  See the month <ChevronDown className="h-3.5 w-3.5" />
+                </span>
+              </button>
+            )}
+          </div>
+        </div>
+
+        {/* ── Trends row ── */}
+        <p className="mt-6 mb-3 text-[11px] font-bold uppercase tracking-[0.2em] text-muted-foreground">Trends</p>
+        <div className="grid grid-cols-3 gap-2">
+          {[
+            { label: "Handicap trend", sub: indexHistory.length > 1 ? "1M to All" : "Add your index", Icon: TrendingDown, go: () => indexHistory.length > 0 ? setTrendOpen(true) : openIndex() },
+            { label: "Dial in", sub: "Stock yardages", Icon: Crosshair, go: () => navigate({ to: "/dial-in" }) },
+            { label: "Test progress", sub: "Tests and Combine", Icon: Target, go: () => navigate({ to: "/tests" }) },
+          ].map(({ label, sub, Icon, go }) => (
+            <button key={label} type="button" onClick={go}
+              className="rounded-[14px] border border-border bg-card px-3 py-2.5 text-left active:bg-muted transition-colors">
+              <Icon className="h-4 w-4 text-primary" />
+              <span className="mt-1.5 block text-[13px] font-bold leading-tight">{label}</span>
+              <span className="block text-[11px] text-muted-foreground leading-tight">{sub}</span>
+            </button>
+          ))}
+        </div>
+
+        {/* ── Bag and yardages ── */}
+        <p className="mt-6 text-[11px] font-bold uppercase tracking-[0.2em] text-muted-foreground">Bag and yardages</p>
+        <div className="mt-3 rounded-[22px] border border-border bg-card overflow-hidden">
+          <SetupRow icon={Flag} label="Bag & training aids" detail={undefined} onPress={() => setSubView("bag")} />
+          <div className="h-px bg-border mx-4" />
+          <SetupRow
+            icon={Ruler}
+            label="Club yardages"
+            subtitle="Dial in, quick setup, display"
+            onPress={() => setSubView("yardage")}
+          />
+        </div>
+
+        {/* ── Rounds ── */}
+        <p className="mt-6 mb-3 text-[11px] font-bold uppercase tracking-[0.2em] text-muted-foreground">Rounds</p>
+        <div className="rounded-[22px] border border-border bg-card p-[18px]">
           {/* Two equal actions: the index is what golfers share, rounds feed the calendar and stats */}
           <div className="mb-[14px] grid grid-cols-2 gap-2">
             <button type="button" onClick={openLogRound}
@@ -682,24 +722,6 @@ function ProfilePage() {
               className="h-10 flex items-center justify-center gap-1.5 border border-border rounded-[10px] bg-muted text-[13px] font-bold text-primary active:bg-border/60">
               <Pencil className="h-3.5 w-3.5" /> Update index
             </button>
-          </div>
-
-          {/* Handicap trend chart (free for all users) */}
-          <div className="mb-4">
-            <button type="button" onClick={() => setTrendOpen(o => !o)}
-              className="w-full flex items-center justify-between mb-2">
-              <span className="text-[9.5px] font-bold uppercase tracking-[0.16em] text-muted-foreground">Trend</span>
-              <ChevronDown className={cn("h-4 w-4 text-muted-foreground transition-transform duration-200", trendOpen ? "rotate-0" : "-rotate-90")} />
-            </button>
-            {trendOpen && (
-              <div>
-                {indexHistory.length > 1 ? (
-                  <HandicapTrend history={indexHistory} />
-                ) : (
-                  <p className="text-[12px] text-muted-foreground">Update your index when it changes to see your trend.</p>
-                )}
-              </div>
-            )}
           </div>
 
           {/* 2×2 stat grid (Pro only) */}
@@ -958,17 +980,38 @@ function ProfilePage() {
           </div>
         )}
 
-        {/* ── Your setup ── */}
-        <p className="mt-6 text-[11px] font-bold uppercase tracking-[0.2em] text-muted-foreground">Your setup</p>
+        {/* ── Handicap trend sheet ── */}
+        {trendOpen && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center px-4" onClick={() => setTrendOpen(false)}>
+            <div className="absolute inset-0 bg-black/[0.44]" />
+            <div className="relative w-full max-w-[430px] rounded-[28px] bg-background p-6 shadow-2xl" onClick={e => e.stopPropagation()}>
+              <div className="flex items-start justify-between mb-[14px]">
+                <div>
+                  <p className="text-[9.5px] font-bold uppercase tracking-[0.18em] text-muted-foreground">Handicap trend</p>
+                  <p className="mt-[3px] font-stats text-[44px] font-bold leading-none text-primary">
+                    {profile.handicap !== undefined ? fmtHdx(profile.handicap) : "--"}
+                  </p>
+                </div>
+                <button type="button" onClick={() => setTrendOpen(false)} aria-label="Close" className="text-muted-foreground mt-0.5">
+                  <X className="h-5 w-5" />
+                </button>
+              </div>
+              {indexHistory.length > 1 ? (
+                <HandicapTrend history={indexHistory} />
+              ) : (
+                <p className="text-[13px] text-muted-foreground">Update your index when it changes to see your trend.</p>
+              )}
+              <button type="button" onClick={() => { setTrendOpen(false); openIndex(); }}
+                className="mt-4 h-11 w-full flex items-center justify-center gap-1.5 border border-border rounded-[12px] bg-muted text-[13px] font-bold text-primary active:bg-border/60">
+                <Pencil className="h-3.5 w-3.5" /> Update index
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* ── Settings and account ── */}
+        <p className="mt-6 text-[11px] font-bold uppercase tracking-[0.2em] text-muted-foreground">Settings</p>
         <div className="mt-3 rounded-[22px] border border-border bg-card overflow-hidden">
-          <SetupRow icon={Flag} label="Bag & training aids" detail={undefined} onPress={() => setSubView("bag")} />
-          <div className="h-px bg-border mx-4" />
-          <SetupRow
-            icon={Ruler}
-            label="Club yardages"
-            onPress={() => setSubView("yardage")}
-          />
-          <div className="h-px bg-border mx-4" />
           {/* chevron=false: this row toggles in place, it doesn't navigate */}
           <SetupRow icon={theme === "dark" ? Moon : Sun} label="Appearance" subtitle="Tap to change" detail={theme === "dark" ? "Dark" : "Light"} onPress={toggleTheme} chevron={false} />
           {emailsEnabled !== null && (
@@ -977,47 +1020,6 @@ function ProfilePage() {
               <SetupRow icon={Mail} label="Practice emails" subtitle="Weekly recap and reminders" detail={emailsEnabled ? "On" : "Off"} onPress={toggleEmails} chevron={false} />
             </>
           )}
-        </div>
-
-        {/* ── All-time stats ── */}
-        <p className="mt-6 text-[11px] font-bold uppercase tracking-[0.2em] text-muted-foreground">All-time</p>
-        <div className="mt-3 grid grid-cols-3 gap-2.5">
-          {[
-            { eyebrow: "Sessions", value: String(allTimeSessions.length), sub: "logged" },
-            { eyebrow: "Balls", value: totalBalls.toLocaleString(), sub: "hit" },
-            { eyebrow: "Best", value: String(streak.best), sub: "week run" },
-          ].map(({ eyebrow, value, sub }) => (
-            <div key={eyebrow} className="rounded-[18px] border border-border bg-card p-3 text-center">
-              <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-muted-foreground">{eyebrow}</p>
-              <p className="mt-1 font-stats text-[32px] leading-none text-primary">{value}</p>
-              <p className="mt-0.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">{sub}</p>
-            </div>
-          ))}
-        </div>
-
-        {/* ── Golf calendar ── */}
-        <p className="mt-6 mb-3 text-[11px] font-bold uppercase tracking-[0.2em] text-muted-foreground">Golf calendar</p>
-        <div className="rounded-[22px] border border-border bg-card p-[18px]">
-          <button type="button" onClick={() => setCalendarOpen(o => !o)} aria-expanded={calendarOpen}
-            className="w-full flex items-start justify-between gap-3 text-left">
-            <span className="min-w-0">
-              <span className="block font-display text-[24px] leading-tight">{streak.current} week streak</span>
-              <span className="mt-1 block text-[13px] text-muted-foreground leading-snug">{streakLine(streak)}</span>
-            </span>
-            <ChevronDown className={cn("mt-1.5 h-5 w-5 shrink-0 text-muted-foreground transition-transform duration-200", calendarOpen && "rotate-180")} />
-          </button>
-          <div className="mt-4">
-            {calendarOpen ? (
-              <GolfCalendar events={activity} isPro={isPro} onLocked={() => setCalendarProOpen(true)} streak={streak.current} />
-            ) : (
-              <button type="button" onClick={() => setCalendarOpen(true)} className="w-full text-left" aria-label="Open this month's calendar">
-                <WeekStrip events={activity} />
-                <span className="mt-3 flex items-center justify-center gap-1 text-[12.5px] font-semibold text-primary">
-                  See the month <ChevronDown className="h-3.5 w-3.5" />
-                </span>
-              </button>
-            )}
-          </div>
         </div>
 
         {/* ── Pro card / upgrade nudge ── */}
