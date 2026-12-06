@@ -64,8 +64,11 @@ export const PLANS: { value: PlanKind; label: string; blurb: string; pro: boolea
 
 // Which templates each Pro plan uses, in session order, with ball overrides.
 const PLAN_BLOCKS: Record<Exclude<PlanKind, "standard">, { ids: string[]; balls?: Record<string, number> }> = {
+  // Scoring day: two warm-ups, then one block per club from 50 to 150 yds,
+  // moving out a club at a time. No chips under 50 and no club three blocks
+  // in a row.
   "scoring": {
-    ids: ["warm-1", "warm-2", "warm-3", "chip-30", "dist-1", "dist-2", "wedge-ladder", "iron-1", "iron-approach"],
+    ids: ["warm-1", "warm-3", "sc-50", "sc-75", "sc-100", "sc-9", "sc-8", "sc-7"],
   },
   "striking": {
     ids: ["warm-1", "warm-2", "warm-3", "iron-1", "control-1", "control-2", "iron-2", "tee-1", "tee-2"],
@@ -92,7 +95,9 @@ export interface SwingYards {
 
 // ─── Club resolution ─────────────────────────────────────────────────────────
 
-type Slot = "wedge" | "short-wedge" | "full-wedge" | "short-iron" | "long-iron" | "driving-iron" | "driver";
+type Slot =
+  | "wedge" | "short-wedge" | "full-wedge" | "short-iron" | "long-iron" | "driving-iron" | "driver"
+  | "gap-wedge" | "nine-iron" | "eight-iron" | "seven-iron";
 
 // Canonical club ids, best match first. Learning golfers get hybrids before
 // long irons for tee shots since they are easier to hit.
@@ -104,6 +109,11 @@ const SLOT_PREFS: Record<Slot, { learning: string[]; experienced: string[] }> = 
   "long-iron":    { learning: ["6i", "7i", "5h", "5i", "4h"], experienced: ["6i", "5i", "7i", "5h", "4i", "4h"] },
   "driving-iron": { learning: ["3h", "4h", "5h", "5w", "4i", "3i"], experienced: ["2i", "3i", "4i", "3h", "4h", "5w"] },
   "driver":       { learning: ["driver", "3w", "5w"],  experienced: ["driver", "3w", "5w"] },
+  // Scoring day: one club per block, moving out from the wedges.
+  "gap-wedge":    { learning: ["gw", "sw", "pw"], experienced: ["gw", "sw", "pw"] },
+  "nine-iron":    { learning: ["9i", "8i", "pw"], experienced: ["9i", "8i", "pw"] },
+  "eight-iron":   { learning: ["8i", "9i", "7i"], experienced: ["8i", "9i", "7i"] },
+  "seven-iron":   { learning: ["7i", "6i", "5h", "8i"], experienced: ["7i", "6i", "8i"] },
 };
 
 // Used when the user has no saved bag yet.
@@ -115,6 +125,10 @@ const DEFAULT_CLUB: Record<Slot, string> = {
   "long-iron": "6 Iron",
   "driving-iron": "3 Hybrid",
   "driver": "Driver",
+  "gap-wedge": "Gap Wedge",
+  "nine-iron": "9 Iron",
+  "eight-iron": "8 Iron",
+  "seven-iron": "7 Iron",
 };
 
 function canonicalFor(club: BagClubLike): CanonicalClub | undefined {
@@ -152,6 +166,9 @@ interface Template {
   include: Include;
   cue: Record<PlanLevel, string>;
   detail: Record<PlanLevel, string>;
+  // Scoring day: a carry target from the club's saved yardage for this swing
+  // (or the fallback), kept between 50 and 150 yds. Fills {target}.
+  target?: { swing: "half" | "three" | "full"; fallback: number };
 }
 
 // Play holes tips: how many shots reach the green in regulation on each hole.
@@ -282,6 +299,61 @@ const TEMPLATES: Template[] = [
       experienced: "Every ball is a first tee shot. Full routine, pick the fairway, commit.",
     },
   },
+  // ── Scoring day: 50 to 150 yds, one club per block ──
+  {
+    id: "sc-50", section: "Scoring", area: "wedges", slot: "short-wedge", balls: 8, include: "plan",
+    target: { swing: "half", fallback: 50 },
+    cue: { learning: "Land it near a flag about {target} yards out", experienced: "Carry it {target} yards" },
+    detail: {
+      learning: "Pick the flag closest to {target} yards. A smaller swing, same easy rhythm. Count how many land near it.",
+      experienced: "Pick a flag at {target}. Same swing length every ball and watch where the misses land: short, long, or on line.",
+    },
+  },
+  {
+    id: "sc-75", section: "Scoring", area: "wedges", slot: "gap-wedge", avoidSameAs: ["sc-50"], balls: 8, include: "plan",
+    target: { swing: "three", fallback: 75 },
+    cue: { learning: "Land it near a flag about {target} yards out", experienced: "Carry it {target} yards" },
+    detail: {
+      learning: "A new club and a farther flag. Hands about shoulder height, smooth finish.",
+      experienced: "Three-quarter swing to {target}. Same tempo as the last block, just a longer swing.",
+    },
+  },
+  {
+    id: "sc-100", section: "Scoring", area: "wedges", slot: "full-wedge", avoidSameAs: ["sc-50", "sc-75"], balls: 8, include: "plan",
+    target: { swing: "full", fallback: 100 },
+    cue: { learning: "Pick a flag about {target} yards out", experienced: "Carry it {target} yards, full routine" },
+    detail: {
+      learning: "A smooth full swing. Pick the flag before every ball and aim the clubface first.",
+      experienced: "Full swing to {target}. Play each ball like an approach: pick the flag, picture it, go.",
+    },
+  },
+  {
+    id: "sc-9", section: "Scoring", area: "irons", slot: "nine-iron", avoidSameAs: ["sc-100"], balls: 8, include: "plan",
+    target: { swing: "full", fallback: 120 },
+    cue: { learning: "Pick a flag about {target} yards out", experienced: "Hit the green at {target} yards" },
+    detail: {
+      learning: "Stand behind the ball and pick your flag. Aim the clubface first, then your feet.",
+      experienced: "Pick a flag at {target}. Aim for the fat part of the green, not just the pin.",
+    },
+  },
+  {
+    id: "sc-8", section: "Scoring", area: "irons", slot: "eight-iron", avoidSameAs: ["sc-100", "sc-9"], balls: 8, include: "plan",
+    target: { swing: "full", fallback: 135 },
+    cue: { learning: "Pick a flag about {target} yards out", experienced: "Hit the green at {target} yards" },
+    detail: {
+      learning: "Same routine with a longer club. A smooth swing is enough to get there.",
+      experienced: "Pick a flag at {target}. Commit to the target before you step in.",
+    },
+  },
+  {
+    id: "sc-7", section: "Scoring", area: "irons", slot: "seven-iron", avoidSameAs: ["sc-9", "sc-8"], balls: 8, include: "plan",
+    target: { swing: "full", fallback: 150 },
+    cue: { learning: "Pick a flag about {target} yards out", experienced: "Hit the green at {target} yards" },
+    detail: {
+      learning: "The longest shot today. Hold your finish until the ball lands.",
+      experienced: "Pick a flag at {target}. If this club carries farther, swing it smooth and take some off.",
+    },
+  },
   // ── Play holes: par 5, par 4, par 3, one ball per shot ──
   {
     id: "p5-tee", section: "Play holes", area: "holes", slot: { same: "tee-2" }, balls: 1, include: "plan",
@@ -322,14 +394,27 @@ const FOCUS_BOOST: Record<Exclude<PlanFocus, "putting">, { ids: string[]; extra:
   "short-game": { ids: ["dist-1", "dist-2"], extra: 3 },
 };
 
-function fill(text: string, yards: { half: number; three: number; full: number }): string {
+function fill(text: string, yards: { half: number; three: number; full: number }, target?: number): string {
   return text
+    .replace(/\{target\}/g, String(target ?? yards.full))
     .replace(/\{half\}/g, String(yards.half))
     .replace(/\{three\}/g, String(yards.three))
     .replace(/\{full\}/g, String(yards.full));
 }
 
 const roundTo5 = (n: number) => Math.round(n / 5) * 5;
+
+// Scoring day targets stay between 50 and 150 yds.
+const SCORING_MIN = 50;
+const SCORING_MAX = 150;
+
+function scoringTarget(t: Template, club: ResolvedClub, yardages: Record<string, SwingYards>): number | undefined {
+  if (!t.target) return undefined;
+  const y = club.id ? yardages[club.id] : undefined;
+  const saved = t.target.swing === "half" ? y?.halfSwing : t.target.swing === "three" ? y?.threeQuarterSwing : y?.fullSwing;
+  const yds = saved ? roundTo5(saved) : t.target.fallback;
+  return Math.max(SCORING_MIN, Math.min(SCORING_MAX, yds));
+}
 
 export function buildPlan(
   opts: PlanOptions,
@@ -370,6 +455,7 @@ export function buildPlan(
     if (!included || !club) continue;
 
     const yds = yardsFor(club, yardages);
+    const target = scoringTarget(t, club, yardages);
     templateOf.set(t.id, { t, club });
 
     byId.set(t.id, {
@@ -379,9 +465,10 @@ export function buildPlan(
       club: club.name,
       balls: proPlan?.balls?.[t.id] ?? t.balls + (boosted ? boost!.extra : 0),
       unit: "balls",
-      cue: fill(t.cue[opts.level], yds),
-      detail: fill(t.detail[opts.level], yds),
+      cue: fill(t.cue[opts.level], yds, target),
+      detail: fill(t.detail[opts.level], yds, target),
       forYou: boosted || balanced || undefined,
+      ...(target ? { yards: target } : {}),
     });
   }
   // Pro plans list their blocks in session order; Standard follows template order.
@@ -395,6 +482,7 @@ export function buildPlan(
   // MAX_BLOCK_BALLS into smaller blocks that move through nearby clubs so
   // nobody hits 30 balls with one club.
   const counts = scaleCounts(blocks, opts.targetBalls);
+  if (planKind === "scoring") return scoringLaps(blocks, counts);
   const ladder = clubLadder(bag);
   const used = new Set(blocks.map((b) => b.club));
   const out: PracticeBlock[] = [];
@@ -433,6 +521,26 @@ export function buildPlan(
       });
     });
   });
+  return out;
+}
+
+// Scoring day with a big bucket: instead of splitting a block onto another
+// club, the target blocks run again as laps, out to 150 then back in to 50,
+// so every block keeps its club and number and no club shows up three times
+// in a row. Warm-ups stay as they are.
+function scoringLaps(blocks: PracticeBlock[], counts: number[]): PracticeBlock[] {
+  const warm = blocks.map((b, i) => ({ b, n: counts[i] })).filter((x) => x.b.section === "Warm-up");
+  const work = blocks.map((b, i) => ({ b, n: counts[i] })).filter((x) => x.b.section !== "Warm-up");
+  const laps = Math.max(1, ...work.map((x) => Math.ceil(x.n / MAX_BLOCK_BALLS)));
+  const out: PracticeBlock[] = warm.map(({ b, n }) => ({ ...b, balls: n }));
+  for (let lap = 0; lap < laps; lap++) {
+    const order = lap % 2 === 0 ? work : [...work].reverse();
+    for (const { b, n } of order) {
+      const balls = Math.floor(n / laps) + (lap < n % laps ? 1 : 0);
+      if (balls <= 0) continue;
+      out.push({ ...b, id: lap === 0 ? b.id : `${b.id}-${lap + 1}`, balls });
+    }
+  }
   return out;
 }
 

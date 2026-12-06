@@ -2,10 +2,12 @@ import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import {
-  ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Check, ChevronRight, CircleDot, ClipboardCheck, Crosshair,
-  Lock, Minus, Play, Plus, RotateCcw, Share, Target, Trash2, Trophy, Undo2, Zap,
+  ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Check, ChevronDown, ChevronRight, CircleDot, ClipboardCheck, Crosshair,
+  Lock, Minus, Play, Plus, RotateCcw, Share, Target, Trash2, TrendingUp, Trophy, Undo2, Zap,
 } from "lucide-react";
 import { BlockSessionView } from "@/components/BlockSessionView";
+import { DispersionTarget } from "@/components/DispersionCircle";
+import { takeTestTake, testShareUrl } from "@/lib/testShare";
 import { loadProfileName } from "@/lib/profile";
 import { loadSharedSession, shareSession, SHARE_CODE_RE } from "@/lib/sessionShare";
 import { blocksToDrills, type PracticeBlock } from "@/lib/practicePlan";
@@ -45,6 +47,8 @@ export const Route = createFileRoute("/tests")({
     run: typeof search.run === "string" && /^test-[\w-]{1,40}$/.test(search.run) ? search.run : undefined,
     shared: typeof search.shared === "string" && SHARE_CODE_RE.test(search.shared) ? search.shared : undefined,
     s: typeof search.s === "string" && parseChallengeScore(search.s) ? search.s : undefined,
+    // take=1: a built in test from a score link (/take); the setup waits in localStorage
+    take: search.take === "1" || search.take === 1 ? ("1" as const) : undefined,
   }),
   head: () => ({ meta: [{ title: "Consistency Tests | Range Rat" }] }),
   component: TestsPage,
@@ -164,17 +168,33 @@ function TestsInner({ isPro }: { isPro: boolean }) {
     }
   };
 
-  // ?run=<id> from the builder's Save & Run, ?shared=<code> from a test link.
+  // ?run=<id> from the builder's Save & Run, ?shared=<code> from a test link,
+  // ?take=1 from a built in test's score link.
   // Handled once; a test already in progress is kept. Params are cleared so
   // a refresh doesn't start it again.
   const linkHandled = useRef(false);
   useEffect(() => {
-    if ((!search.run && !search.shared) || linkHandled.current) return;
+    if ((!search.run && !search.shared && !search.take) || linkHandled.current) return;
     if (search.run && !testsLoaded) return;
     linkHandled.current = true;
     const clear = () => navigate({ to: "/tests", search: {}, replace: true });
     if (screen.kind === "run" || screen.kind === "custom-run") {
+      if (search.take) takeTestTake();
       toast("Finish or end the test you're in first.");
+      clear();
+      return;
+    }
+    if (search.take) {
+      // Exact same setup as the sender; range or monitor follows this device.
+      const config = takeTestTake();
+      if (config) {
+        let monitor = false;
+        try { monitor = localStorage.getItem(MONITOR_KEY) === "true"; } catch {}
+        start({ ...config, monitor });
+        track("shared_test_started", { test: config.testId, with_score: true });
+      } else {
+        toast.error("Couldn't open that test. Pick it from the list.");
+      }
       clear();
       return;
     }
@@ -212,7 +232,7 @@ function TestsInner({ isPro }: { isPro: boolean }) {
       .catch(() => toast.error("Couldn't load the test. Check your connection and try again."))
       .finally(clear);
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [search.run, search.shared, testsLoaded]);
+  }, [search.run, search.shared, search.take, testsLoaded]);
 
   const start = (config: TestConfig) => {
     const run: ActiveRun = { config, shots: [] };
@@ -330,6 +350,21 @@ function LobbyView({ attempts, isPro, onPick, onRunAgain, custom }: {
 }) {
   const [combine, setCombine] = useState<CombineAttempt[]>(loadCombineAttempts);
   useEffect(() => { syncCombineAttempts().then(setCombine); }, []);
+  const [open, setOpen] = useState<string[]>(loadOpenRows);
+  const toggle = (id: string) => {
+    setOpen((prev) => {
+      const next = prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id];
+      try { localStorage.setItem(ROWS_KEY, JSON.stringify(next)); } catch {}
+      return next;
+    });
+  };
+  const ownCount = custom.tests.length;
+  const puttingCombine = custom.attempts.filter((a) => a.testId === PUTTING_COMBINE_ID);
+  const lastCombine = combine[combine.length - 1];
+  const lastPutting = puttingCombine[puttingCombine.length - 1];
+  const combineSub = lastCombine || lastPutting
+    ? [lastCombine && `Combine ${lastCombine.overallScore}`, lastPutting && `Putting ${combineScore(lastPutting)}`].filter(Boolean).join(" · ")
+    : "Full swing and putting, scored out of 100";
 
   return (
     <AppShell>
@@ -342,46 +377,81 @@ function LobbyView({ attempts, isPro, onPick, onRunAgain, custom }: {
           Same test, same targets, every time. See if the work is paying off.
         </p>
 
-        <SectionLabel>Benchmark</SectionLabel>
-        <CombineCard attempts={combine} isPro={isPro} />
-        <div className="mt-3">
-          <PuttingCombineCard
-            attempts={custom.attempts.filter((a) => a.testId === PUTTING_COMBINE_ID)}
-            onStart={() => custom.onStart(PUTTING_COMBINE)}
-          />
+        {/* Three rows, each one line until tapped open. */}
+        <div className="mt-7 space-y-3">
+          <LobbyRow
+            id="yours"
+            open={open}
+            onToggle={toggle}
+            Icon={ClipboardCheck}
+            title="Your tests"
+            sub={ownCount === 0 ? "Build your own test and challenge friends" : `${ownCount} test${ownCount !== 1 ? "s" : ""} · Build a test`}
+          >
+            <YourTests custom={custom} isPro={isPro} />
+          </LobbyRow>
+
+          <LobbyRow
+            id="stock"
+            open={open}
+            onToggle={toggle}
+            Icon={Crosshair}
+            title="Stock tests"
+            sub="Stock club, ladder, fairways and putting"
+          >
+            <p className="mb-2 text-[12px] font-bold uppercase tracking-[0.16em] text-muted-foreground">Full swing</p>
+            <div className="space-y-3">
+              {TESTS.map((def) => (
+                <TestCard
+                  key={def.id}
+                  def={def}
+                  attempts={attempts.filter((a) => a.testId === def.id)}
+                  onPick={() => onPick(def.id)}
+                  onRunAgain={onRunAgain}
+                />
+              ))}
+            </div>
+            <p className="mt-5 mb-2 text-[12px] font-bold uppercase tracking-[0.16em] text-muted-foreground">Putting</p>
+            <div className="space-y-3">
+              {PUTTING_TESTS.map((t) => (
+                <BuiltInTestCard
+                  key={t.id}
+                  test={t}
+                  attempts={custom.attempts.filter((a) => a.testId === t.id)}
+                  onStart={() => custom.onStart(t)}
+                />
+              ))}
+            </div>
+          </LobbyRow>
+
+          <LobbyRow
+            id="combines"
+            open={open}
+            onToggle={toggle}
+            Icon={Trophy}
+            title="Combines"
+            sub={combineSub}
+          >
+            <CombineCard attempts={combine} isPro={isPro} />
+            <div className="mt-3">
+              <PuttingCombineCard
+                attempts={puttingCombine}
+                onStart={() => custom.onStart(PUTTING_COMBINE)}
+              />
+            </div>
+          </LobbyRow>
+
+          <LobbyRow
+            id="progress"
+            open={open}
+            onToggle={toggle}
+            Icon={TrendingUp}
+            title="Your progress"
+            sub={isPro ? "Trends for every test and Combine" : "Trends over time with Pro"}
+          >
+            <ProgressSection attempts={attempts} combine={combine} isPro={isPro} />
+            {isPro && custom.attempts.length > 0 && <CustomTestProgress attempts={custom.attempts} />}
+          </LobbyRow>
         </div>
-
-        <SectionLabel>Consistency tests</SectionLabel>
-        <div className="space-y-3">
-          {TESTS.map((def) => (
-            <TestCard
-              key={def.id}
-              def={def}
-              attempts={attempts.filter((a) => a.testId === def.id)}
-              onPick={() => onPick(def.id)}
-              onRunAgain={onRunAgain}
-            />
-          ))}
-        </div>
-
-        <SectionLabel>Putting tests</SectionLabel>
-        <div className="space-y-3">
-          {PUTTING_TESTS.map((t) => (
-            <BuiltInTestCard
-              key={t.id}
-              test={t}
-              attempts={custom.attempts.filter((a) => a.testId === t.id)}
-              onStart={() => custom.onStart(t)}
-            />
-          ))}
-        </div>
-
-        <SectionLabel>Your tests</SectionLabel>
-        <YourTests custom={custom} isPro={isPro} />
-
-        <SectionLabel>Your progress</SectionLabel>
-        <ProgressSection attempts={attempts} combine={combine} isPro={isPro} />
-        {isPro && custom.attempts.length > 0 && <CustomTestProgress attempts={custom.attempts} />}
       </div>
     </AppShell>
   );
@@ -471,8 +541,42 @@ function BuiltInTestCard({ test, attempts, onStart }: { test: BuiltInTest; attem
   );
 }
 
-function SectionLabel({ children }: { children: React.ReactNode }) {
-  return <p className="mt-7 mb-3 text-[13px] font-bold uppercase tracking-[0.2em] text-muted-foreground">{children}</p>;
+// Which lobby rows are open, kept on this device so a row stays open after
+// a test.
+const ROWS_KEY = "range-rat:test-rows";
+
+function loadOpenRows(): string[] {
+  try {
+    const v = JSON.parse(localStorage.getItem(ROWS_KEY) ?? "[]");
+    return Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : [];
+  } catch { return []; }
+}
+
+function LobbyRow({ id, open, onToggle, Icon, title, sub, children }: {
+  id: string; open: string[]; onToggle: (id: string) => void;
+  Icon: React.ComponentType<{ className?: string }>; title: string; sub: string; children: React.ReactNode;
+}) {
+  const isOpen = open.includes(id);
+  return (
+    <div className={cn("rounded-[22px] border bg-card", isOpen ? "border-primary/40" : "border-border")}>
+      <button
+        type="button"
+        onClick={() => onToggle(id)}
+        aria-expanded={isOpen}
+        className="flex w-full items-center gap-3.5 p-4 text-left active:bg-muted/60 rounded-[22px]"
+      >
+        <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[14px] bg-primary text-primary-foreground">
+          <Icon className="h-5 w-5" />
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block font-display text-[24px] leading-none">{title}</span>
+          <span className="mt-1 block truncate text-[13.5px] text-muted-foreground">{sub}</span>
+        </span>
+        <ChevronDown className={cn("h-5 w-5 shrink-0 text-muted-foreground transition-transform", isOpen && "rotate-180")} />
+      </button>
+      {isOpen && <div className="px-3 pb-3">{children}</div>}
+    </div>
+  );
 }
 
 // The Combine opens its own screen; its lobby asks for Pro before a retake.
@@ -1038,6 +1142,11 @@ function SetupView({ testId, onBack, onStart }: { testId: TestId; onBack: () => 
             max={testId === "fairway" ? 60 : 30}
             onChange={setWin}
           />
+          {testId === "stock" && (
+            <div className="mt-3">
+              <DispersionTarget radius={effectiveWindow} yards={effectiveTarget} />
+            </div>
+          )}
           <p className="mt-2 text-[13px] text-muted-foreground">
             {testId === "fairway"
               ? "Pick two markers on the range about this far apart. A typical fairway is 30 to 35 yards."
@@ -1591,7 +1700,8 @@ function ShareButton({ attempt }: { attempt: TestAttempt }) {
         ? `${attempt.hits}/${attempt.total} on the wedge ladder, all within ${attempt.window} yds`
         : `${attempt.hits}/${attempt.total} within ${attempt.window} yds with my ${attempt.club}`;
     const text = `I hit ${what} on the Range Rat ${def.name}. Can you beat it?`;
-    const url = `${window.location.origin}/tests`;
+    // Opens a score card with a button into the exact same test
+    const url = testShareUrl(window.location.origin, attempt, loadProfileName());
     track("test_shared", { test: attempt.testId });
     try {
       if (navigator.share) { await navigator.share({ text, url }); return; }
