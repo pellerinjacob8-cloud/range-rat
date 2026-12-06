@@ -7,6 +7,7 @@ import { loadSharedSession, type SharedSession } from "@/lib/sessionShare";
 import { totalBalls } from "@/lib/practicePlan";
 import { parseChallengeScore } from "@/lib/customTests";
 import { useYardRounding } from "@/lib/yardRounding";
+import { ruleTag, shortTag } from "@/lib/shortGame";
 
 // Public page opened from a shared session link. No sign-in needed (listed
 // with the auth routes in __root.tsx). "Run this session" opens it in
@@ -108,8 +109,10 @@ function SharedSessionPage() {
                   <div className="min-w-0 flex-1">
                     <div className="flex items-baseline justify-between gap-3">
                       <p className="text-[14px] font-bold truncate">
-                        {b.club}
-                        {b.random
+                        {b.short ? (b.short.kind === "putt" ? "Putt" : b.club) : b.club}
+                        {b.short
+                          ? <span className="ml-1.5 font-semibold text-muted-foreground tabular-nums">{shortTag(b.short)}</span>
+                          : b.random
                           ? <span className="ml-1.5 font-semibold text-muted-foreground tabular-nums">random {roundYds(b.random.min)} to {roundYds(b.random.max)} yds</span>
                           : b.yards && <span className="ml-1.5 font-semibold text-muted-foreground tabular-nums">to {roundYds(b.yards)} yds</span>}
                       </p>
@@ -121,7 +124,7 @@ function SharedSessionPage() {
                     {b.aid && <p className="mt-0.5 text-[12.5px] font-semibold text-primary">Aid: {b.aid}</p>}
                     {b.score && (
                       <p className="mt-0.5 text-[12.5px] font-bold text-gold">
-                        {b.balls === 1 ? "Scored: one shot" : `Scored: pass ${b.score.need} of ${b.balls}`}{b.score.radius ? `, inside ${b.score.radius} yds` : ""}{b.score.target ? `, ${b.score.target}` : ""}
+                        {b.balls === 1 ? "Scored: one shot" : `Scored: pass ${b.score.need} of ${b.balls}`}{ruleTag(b.score, b.short) ? `, ${ruleTag(b.score, b.short)}` : ""}{b.score.target ? `, ${b.score.target}` : ""}
                       </p>
                     )}
                   </div>

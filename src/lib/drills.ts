@@ -63,6 +63,18 @@ export interface SessionDrill {
   score?: BlockScore; // scored block (custom sessions): Hit / Miss buttons in the runner
   yards?: number;     // target carry in yards (custom sessions), filled from the club's saved yardage
   random?: RandomSpec; // random block: a new target yardage every ball
+  short?: ShortSpec;   // putting or chipping block (custom sessions)
+}
+
+// A putting or chipping block. `dist` is feet for a putt and yards for a
+// chip. Putts can carry a break. Scoring for these blocks reads the score's
+// radius in feet (no radius on a putt means it has to drop).
+export type ShortKind = "putt" | "chip";
+export type PuttBreak = "straight" | "lr" | "rl";
+export interface ShortSpec {
+  kind: ShortKind;
+  dist: number;
+  brk?: PuttBreak;
 }
 
 // A random block. "yardage" shows only a number (golfer picks the club);
@@ -81,7 +93,9 @@ export interface RandomSpec {
 export interface BlockScore {
   need: number;
   target?: string;
-  radius?: number;
+  radius?: number;   // yards on full swing blocks, feet on putting and chipping blocks
+  updown?: boolean;  // chipping: Hit = chip and one putt
+  streak?: boolean;  // pressure test: `need` in a row, a miss starts the count over
 }
 
 export const CIRCLE_SIZES = [3, 5, 10, 15] as const;

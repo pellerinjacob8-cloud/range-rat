@@ -18,6 +18,7 @@ import { BallSlots } from "@/components/BallSlots";
 import { loadRunMode, saveRunMode, type RunMode } from "@/lib/runMode";
 import { targetAt, targetsFor } from "@/lib/randomTargets";
 import { useYardRounding } from "@/lib/yardRounding";
+import { breakLabel, distUnit, hitRule, hitWord, ruleTag, shortGuide, shortTag } from "@/lib/shortGame";
 
 const HINT_KEY = "range-rat:seen-block-hint";
 
@@ -109,8 +110,11 @@ export function BlockSessionView({ blocks, index, onIndexChange, taps, onTapsCha
   // Scored block: Hit / Miss counter. Taps stop once every ball is counted.
   const blockTaps = block ? taps?.[block.id] ?? "" : "";
   const tally = block ? tallyOf(block, blockTaps) : null;
-  const tallyFull = !!tally && tally.hits + tally.misses >= tally.balls;
-  const oneShot = !!tally && tally.balls === 1 && !block.random;
+  const tallyFull = !!tally && tally.done;
+  const oneShot = !!tally && tally.balls === 1 && !block.random && !block.score?.streak;
+  const short = block?.short;
+  const rule = block ? hitRule(block.score, short) : null;
+  const guide = short ? shortGuide(short, block.score) : null;
   const [, roundYds] = useYardRounding();
   // Random block: a new target every ball. Scored blocks move on with each
   // Hit or Miss; unscored ones keep an "s" per shot on the same taps string.
@@ -131,7 +135,7 @@ export function BlockSessionView({ blocks, index, onIndexChange, taps, onTapsCha
     if (!block || !tally || tallyFull) return;
     const nextTaps = blockTaps + c;
     onTapsChange?.(block.id, nextTaps);
-    if (nextTaps.length >= tally.balls && !isLast) {
+    if (tallyOf(block, nextTaps)?.done && !isLast) {
       cancelAdvance();
       advanceTimer.current = window.setTimeout(() => { advanceTimer.current = null; next(); }, 650);
     }
@@ -224,7 +228,16 @@ export function BlockSessionView({ blocks, index, onIndexChange, taps, onTapsCha
 
           {/* Target yardage first and biggest, so it reads at a glance in the sun.
               Blocks with no target (Any club, putter) show the club big instead. */}
-          {random && shownYards !== undefined ? (
+          {short ? (
+            <>
+              <h1 className="mt-2 font-stats text-[96px] leading-none tabular-nums text-foreground">
+                {short.dist}<span className="ml-1.5 text-[40px] text-muted-foreground">{distUnit(short.kind)}</span>
+              </h1>
+              <p className="mt-1 font-display text-[28px] leading-tight text-primary">
+                {short.kind === "putt" ? breakLabel(short.brk) : shownClub}
+              </p>
+            </>
+          ) : random && shownYards !== undefined ? (
             <>
               <p className="mt-2 inline-flex items-center gap-1.5 text-[13px] font-bold uppercase tracking-[0.16em] text-muted-foreground tabular-nums">
                 <Shuffle className="h-3.5 w-3.5" /> Shot {shotIndex + 1} of {block.balls}
@@ -262,8 +275,8 @@ export function BlockSessionView({ blocks, index, onIndexChange, taps, onTapsCha
             <p className="mt-2 text-[13px] font-bold uppercase tracking-[0.12em] text-muted-foreground">Aid: {block.aid}</p>
           )}
 
-          {block.score?.radius ? (
-            <p className="mt-3 text-[20px] font-extrabold text-foreground">Hit = inside {block.score.radius} yds</p>
+          {rule ? (
+            <p className="mt-3 text-[20px] font-extrabold text-foreground">{rule}</p>
           ) : null}
 
           {tally && oneShot ? (
@@ -282,9 +295,16 @@ export function BlockSessionView({ blocks, index, onIndexChange, taps, onTapsCha
           ) : tally ? (
             <>
               <p className="mt-4 font-stats text-[56px] leading-none tabular-nums text-foreground">
-                {tally.hits}<span className="text-[28px] text-muted-foreground"> of {tally.balls}</span>
+                {tally.hits}<span className="text-[28px] text-muted-foreground"> {block.score?.streak ? "in a row" : `of ${tally.balls}`}</span>
               </p>
-              <div className="mt-3 w-full"><BallSlots taps={blockTaps} balls={tally.balls} need={tally.need} /></div>
+              <div className="mt-3 w-full">
+                <BallSlots taps={block.score?.streak ? "h".repeat(tally.hits) : blockTaps} balls={tally.balls} need={tally.need} />
+              </div>
+              {block.score?.streak && (tally.putts ?? 0) > 0 && (
+                <p className="mt-2 text-[13px] font-semibold tabular-nums text-muted-foreground">
+                  {tally.putts} putts · best run {tally.best}
+                </p>
+              )}
               <p
                 className={cn(
                   "mt-2 inline-flex items-center gap-1 rounded-full px-3 py-1 text-[13px] font-bold uppercase tracking-[0.12em]",
@@ -293,7 +313,7 @@ export function BlockSessionView({ blocks, index, onIndexChange, taps, onTapsCha
                   tally.status === "open" && "bg-muted text-muted-foreground",
                 )}
               >
-                {tally.status === "passed" ? <><Check className="h-3.5 w-3.5" /> Passed</> : tally.status === "missed" ? "Missed" : `Need ${tally.need}`}
+                {tally.status === "passed" ? <><Check className="h-3.5 w-3.5" /> Passed</> : tally.status === "missed" ? "Missed" : block.score?.streak ? `${tally.need - tally.hits} to go` : `Need ${tally.need}`}
               </p>
             </>
           ) : random ? null : (
@@ -312,6 +332,13 @@ export function BlockSessionView({ blocks, index, onIndexChange, taps, onTapsCha
             <p className="mt-2 inline-flex items-center gap-1.5 text-[14px] font-semibold text-gold">
               <Target className="h-4 w-4" /> {block.score.target}
             </p>
+          )}
+
+          {guide && (
+            <div className="mt-4 w-full max-w-[340px] rounded-[14px] border border-border bg-card px-4 py-3 text-left">
+              <p className="text-[13.5px] leading-snug text-muted-foreground"><span className="font-bold text-foreground">Why: </span>{guide.why}</p>
+              <p className="mt-1.5 text-[13.5px] leading-snug text-muted-foreground"><span className="font-bold text-foreground">Good: </span>{guide.good}</p>
+            </div>
           )}
 
           {block.detail && (
@@ -341,7 +368,7 @@ export function BlockSessionView({ blocks, index, onIndexChange, taps, onTapsCha
                 disabled={tallyFull}
                 className="flex h-16 items-center justify-center gap-2 rounded-[16px] border-2 border-primary bg-primary/5 text-[17px] font-bold uppercase tracking-[0.06em] text-primary active:bg-primary/15 disabled:opacity-40"
               >
-                <Check className="h-5 w-5" /> {oneShot ? "Make" : "Hit"}
+                <Check className="h-5 w-5" /> {oneShot && !short ? "Make" : hitWord(block.score, short)}
               </button>
               <button
                 type="button"
@@ -540,16 +567,16 @@ function ChecklistView({
                   <span className="min-w-0 flex-1">
                     <span className="flex items-baseline gap-2">
                       <span className={cn("truncate text-[16px] font-bold", isDone && "text-muted-foreground line-through decoration-2")}>
-                        {b.random ? (b.random.mode === "club" ? `${b.club}, random` : "Random") : b.altClub ? `${b.club} or ${b.altClub}` : b.club}
+                        {b.short ? shortTag(b.short) : b.random ? (b.random.mode === "club" ? `${b.club}, random` : "Random") : b.altClub ? `${b.club} or ${b.altClub}` : b.club}
                       </span>
                       <span className="shrink-0 text-[13px] font-semibold tabular-nums text-muted-foreground">
                         {b.balls} {b.unit === "balls" ? (b.balls === 1 ? "ball" : "balls") : b.unit}
-                        {!b.random && b.yards ? ` · ${roundYds(b.yards)} yds` : ""}
+                        {!b.random && !b.short && b.yards ? ` · ${roundYds(b.yards)} yds` : ""}
                       </span>
                     </span>
                     <span className="mt-0.5 block truncate text-[13px] text-muted-foreground">
                       {b.cue}
-                      {b.score?.radius ? ` · inside ${b.score.radius} yds` : ""}
+                      {ruleTag(b.score, b.short) ? ` · ${ruleTag(b.score, b.short)}` : ""}
                     </span>
                     {b.random && (
                       <span className="mt-1 block text-[13px] font-bold leading-snug tabular-nums text-foreground">

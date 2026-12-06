@@ -11,7 +11,7 @@ export const LIBRARY_SKILLS = [
   { value: "irons", label: "Irons" },
   { value: "driver", label: "Driver" },
   { value: "putting", label: "Putting" },
-  { value: "short-game", label: "Short game" },
+  { value: "short-game", label: "Chipping" },
   { value: "indoor", label: "Indoor / sim" },
 ] as const;
 export type LibrarySkill = (typeof LIBRARY_SKILLS)[number]["value"];
@@ -43,6 +43,14 @@ export interface LibraryFields {
   description: string;
   skills: LibrarySkill[];
   level: LibraryLevel;
+}
+
+// Tags a session's putting and chipping blocks point to, filled in when it's saved.
+export function suggestedSkills(blocks: SessionDrill[]): LibrarySkill[] {
+  const out: LibrarySkill[] = [];
+  if (blocks.some((b) => b.short?.kind === "putt")) out.push("putting");
+  if (blocks.some((b) => b.short?.kind === "chip")) out.push("short-game");
+  return out;
 }
 
 export function ballsIn(blocks: SessionDrill[]): number {

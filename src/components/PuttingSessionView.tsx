@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { Check, Flag, MapPin, X } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { Button } from "@/components/ui/button";
@@ -7,6 +7,8 @@ import {
   buildLadder,
   categoryLabel,
   setPrompt,
+  stationBreakLabel,
+  stationGuide,
   stationLabel,
   stationTip,
   summarizeSession,
@@ -76,13 +78,6 @@ export function PuttingSessionView({
   const setNumber = currentSets.length + 1;
   const isUnlimited = config.time === "unlimited";
   const isFinalPlannedStation = !isUnlimited && stationIdx === stations.length - 1;
-
-  // Position of this station within its own category, for the tip ramp
-  // (first short station is easier than the third, etc).
-  const indexInCategory = useMemo(() => {
-    if (!station) return 0;
-    return stations.slice(0, stationIdx).filter((s) => s.category === station.category).length;
-  }, [stations, stationIdx, station]);
 
   // New station: reset back to the intro screen.
   useEffect(() => {
@@ -214,6 +209,7 @@ export function PuttingSessionView({
             <h1 className="mt-3 font-display leading-none tracking-[-0.01em] text-[clamp(56px,19vw,80px)]">
               {stationLabel(station)}
             </h1>
+            <p className="mt-2 font-display text-[24px] leading-tight text-primary">{stationBreakLabel(station)}</p>
 
             <div className="mt-8 w-full max-w-[320px] rounded-2xl border border-primary/25 bg-primary/5 px-5 py-4">
               <div className="flex items-start gap-3 text-left">
@@ -223,10 +219,15 @@ export function PuttingSessionView({
                 <div>
                   <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-primary">Find your putt</p>
                   <p className="mt-1 text-[15px] leading-relaxed text-foreground">
-                    {stationTip(station, indexInCategory, stationIdx)}
+                    {stationTip(station)}
                   </p>
                 </div>
               </div>
+            </div>
+
+            <div className="mt-3 w-full max-w-[320px] text-left">
+              <p className="text-[13.5px] leading-snug text-muted-foreground"><span className="font-bold text-foreground">Why: </span>{stationGuide(station).why}</p>
+              <p className="mt-1.5 text-[13.5px] leading-snug text-muted-foreground"><span className="font-bold text-foreground">Good: </span>{stationGuide(station).good}</p>
             </div>
 
             <div className="mt-6 flex items-center gap-2 text-[14px] font-semibold text-muted-foreground">
@@ -265,6 +266,7 @@ export function PuttingSessionView({
             {categoryLabel(station.category)}
           </p>
           <h1 className="mt-2 font-display text-[64px] leading-none">{stationLabel(station)}</h1>
+          <p className="mt-1 text-[15px] font-bold text-muted-foreground">{stationBreakLabel(station)}</p>
 
           {/* Set progress: big, unmissable, with a segment tracker underneath. */}
           <div className="mt-5 flex flex-col items-center gap-2.5">

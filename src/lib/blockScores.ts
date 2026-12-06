@@ -1,4 +1,5 @@
 import type { PracticeBlock } from "./practicePlan";
+import { shortTitle } from "./shortGame";
 
 // Scored blocks in custom sessions. While a block runs, each tap is kept in
 // order as a string ("h" for a hit, "m" for a miss) so Undo can drop the last
@@ -20,17 +21,63 @@ export interface BlockTally {
   // Decided only once every ball is tapped, so every ball gets played and
   // recorded. Until then the block is open.
   status: "open" | "passed" | "missed";
+  done: boolean; // no more taps: every ball counted, or the streak reached
+  // Streak blocks (pressure test): `hits` is the current run, `best` the
+  // longest run, `putts` every ball tapped. A miss starts the run over.
+  best?: number;
+  putts?: number;
+}
+
+function runs(t: string): { current: number; best: number } {
+  let current = 0, best = 0;
+  for (const c of t) {
+    current = c === "h" ? current + 1 : 0;
+    best = Math.max(best, current);
+  }
+  return { current, best };
 }
 
 export function tallyOf(block: PracticeBlock, taps: string | undefined): BlockTally | null {
   if (!block.score) return null;
   const t = taps ?? "";
-  const hits = [...t].filter((c) => c === "h").length;
-  const misses = t.length - hits;
   const balls = Math.max(1, block.balls);
   const need = Math.min(Math.max(1, block.score.need), balls);
-  const status = hits + misses < balls ? "open" : hits >= need ? "passed" : "missed";
-  return { hits, misses, balls, need, status };
+  if (block.score.streak) {
+    const { current, best } = runs(t);
+    const misses = t.length - [...t].filter((c) => c === "h").length;
+    const passedRun = best >= need;
+    return {
+      hits: Math.min(current, need), misses, balls: need, need,
+      status: passedRun ? "passed" : "open",
+      done: passedRun,
+      best: Math.min(best, need),
+      putts: t.length,
+    };
+  }
+  const hits = [...t].filter((c) => c === "h").length;
+  const misses = t.length - hits;
+  const done = hits + misses >= balls;
+  const status = !done ? "open" : hits >= need ? "passed" : "missed";
+  return { hits, misses, balls, need, status, done };
+}
+
+// Name of a block in results: the club, or "6 ft putt" for a putting block.
+export function blockLabel(b: PracticeBlock): string {
+  return b.short ? shortTitle(b.short, b.score) : b.club;
+}
+
+// What a block saves. Streak blocks save the longest run as hits.
+export function savedScoreOf(b: PracticeBlock, t: BlockTally): SavedBlockScore {
+  return {
+    club: blockLabel(b),
+    cue: b.cue,
+    ...(b.score?.target ? { target: b.score.target } : {}),
+    hits: t.best ?? t.hits,
+    misses: t.misses,
+    need: t.need,
+    balls: t.balls,
+    ...(t.putts !== undefined ? { putts: t.putts } : {}),
+  };
 }
 
 // One scored block's result as saved with the session (sessions.block_scores).
@@ -42,6 +89,7 @@ export interface SavedBlockScore {
   misses: number;
   need: number;
   balls: number;
+  putts?: number; // streak blocks: every putt it took
 }
 
 export interface SavedBlockScores {
@@ -59,16 +107,8 @@ export function scoredResults(blocks: PracticeBlock[], taps: BlockTaps | undefin
   const out: SavedBlockScore[] = [];
   for (const b of blocks) {
     const t = tallyOf(b, taps?.[b.id]);
-    if (!t || t.hits + t.misses === 0) continue;
-    out.push({
-      club: b.club,
-      cue: b.cue,
-      ...(b.score?.target ? { target: b.score.target } : {}),
-      hits: t.hits,
-      misses: t.misses,
-      need: t.need,
-      balls: t.balls,
-    });
+    if (!t || (t.putts ?? t.hits + t.misses) === 0) continue;
+    out.push(savedScoreOf(b, t));
   }
   return out;
 }
@@ -104,6 +144,7 @@ export function parseSavedScores(raw: unknown): SavedBlockScores | undefined {
         cue: typeof b.cue === "string" ? b.cue : "",
         ...(typeof b.target === "string" && b.target ? { target: b.target } : {}),
         hits, misses, need, balls,
+        ...(num(b.putts) >= 0 ? { putts: num(b.putts) } : {}),
       };
     })
     .filter((b): b is SavedBlockScore => b !== null);

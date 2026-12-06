@@ -1,5 +1,6 @@
-import { CANONICAL_CLUBS, CIRCLE_SIZES, type BlockScore, type CanonicalClub, type RandomSpec, type SessionDrill } from "./drills";
+import { CANONICAL_CLUBS, CIRCLE_SIZES, type BlockScore, type CanonicalClub, type RandomSpec, type SessionDrill, type ShortSpec } from "./drills";
 import { cleanRandom, withoutSeed } from "./randomTargets";
+import { CHIP_CIRCLES_FT, cleanShort } from "./shortGame";
 import { phaseOf } from "./phases";
 
 // Range practice plan: a short, fixed list of blocks built from how a real
@@ -35,6 +36,7 @@ export interface PracticeBlock {
   score?: BlockScore; // scored block from a custom session
   yards?: number;     // target carry in yards from a custom session
   random?: RandomSpec; // random block: a new target every ball
+  short?: ShortSpec;   // putting or chipping block from a custom session
 }
 
 export interface PlanOptions {
@@ -602,6 +604,7 @@ const SECTION_AREA: Record<string, PracticeAreaKey> = {
 };
 
 function areaOfBlock(b: PracticeBlock): PracticeAreaKey | null {
+  if (b.short) return null; // putting and chipping blocks aren't range areas
   if (b.area) return b.area;
   if (SECTION_AREA[b.section]) return SECTION_AREA[b.section];
   const c = canonicalFor({ id: "", name: b.club });
@@ -670,8 +673,18 @@ export function cleanScore(raw: unknown, balls: number): { score: BlockScore } |
   const need = typeof r.need === "number" && Number.isFinite(r.need) ? Math.round(r.need) : NaN;
   if (!(need >= 1)) return null;
   const target = typeof r.target === "string" ? r.target.trim().slice(0, 60) : "";
-  const radius = (CIRCLE_SIZES as readonly number[]).includes(r.radius as number) ? (r.radius as number) : undefined;
-  return { score: { need: Math.min(need, Math.round(balls)), ...(target ? { target } : {}), ...(radius ? { radius } : {}) } };
+  // Yards on full swing blocks (3, 5, 10, 15), feet on putting and chipping blocks (3, 6, 10).
+  const sizes: number[] = [...CIRCLE_SIZES, ...CHIP_CIRCLES_FT];
+  const radius = sizes.includes(r.radius as number) ? (r.radius as number) : undefined;
+  return {
+    score: {
+      need: Math.min(need, Math.round(balls)),
+      ...(target ? { target } : {}),
+      ...(radius ? { radius } : {}),
+      ...(r.updown === true ? { updown: true } : {}),
+      ...(r.streak === true ? { streak: true } : {}),
+    },
+  };
 }
 
 // A stored target yardage, a whole number of yards in a sane range, or nothing.
@@ -698,6 +711,7 @@ export function blocksToDrills(blocks: PracticeBlock[]): SessionDrill[] {
     ...(b.score ? { score: b.score } : {}),
     ...(b.yards ? { yards: b.yards } : {}),
     ...(b.random ? { random: withoutSeed(b.random) } : {}),
+    ...(b.short ? { short: b.short } : {}),
   }));
 }
 
@@ -726,6 +740,7 @@ export function drillsToBlocks(drills: SessionDrill[]): PracticeBlock[] {
       ...(cleanScore(d.score, d.balls) ?? {}),
       ...(cleanYards(d.yards) ?? {}),
       ...(cleanRandom(d.random) ?? {}),
+      ...(cleanShort(d.short) ?? {}),
     };
   });
 }
