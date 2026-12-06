@@ -11,24 +11,29 @@ import type { TimeAvailable } from "./drills";
 
 export type PuttCategory = "short" | "medium" | "long";
 export type PuttingMode = "short" | "medium" | "long" | "mixed" | "complete";
+export type StationBreak = "straight" | "lr" | "rl";
 
 export interface PuttStation {
   minFt: number;
   maxFt: number;
   category: PuttCategory;
+  brk?: StationBreak; // older saved runs have none (read as straight)
 }
 
-// Short widened from the original 4/5/6 (too tight, felt identical station to
-// station) to real gaps. Medium/Long already had good spread; kept as small
-// ranges around the original anchors (8/10/12/15, 20/30/40/50).
-const SHORT_LADDER: [number, number][]  = [[3, 5], [6, 8], [9, 11]];
-const MEDIUM_LADDER: [number, number][] = [[8, 9], [10, 11], [12, 13], [14, 16]];
-const LONG_LADDER: [number, number][]   = [[18, 22], [28, 32], [38, 42], [48, 52]];
+// Reworked 2026-12-06: every station is a different putt (distance and
+// break), so no two in a row feel the same. Nothing past 40 ft, and most
+// stations sit inside 25 ft, where amateurs lose the most strokes.
+type Rung = [number, number, StationBreak];
+const SHORT_LADDER: Rung[]  = [[3, 4, "straight"], [4, 6, "lr"], [5, 7, "rl"]];
+const MEDIUM_LADDER: Rung[] = [[8, 10, "straight"], [10, 13, "rl"], [13, 16, "lr"], [17, 22, "straight"]];
+const LONG_LADDER: Rung[]   = [[22, 27, "straight"], [27, 32, "lr"], [32, 36, "rl"], [36, 40, "straight"]];
 
 // Long putts aren't judged by makes; judged by finishing inside this radius.
 export const LONG_TARGET_FT = 3;
 
-export const SETS_PER_STATION = 3;
+// Two sets per station (was three): the third set of the same putt was the
+// part that felt repetitive.
+export const SETS_PER_STATION = 2;
 const MINUTES_PER_SET = 2; // hit the set, retrieve, reset
 
 function shuffle<T>(arr: T[]): T[] {
@@ -40,8 +45,8 @@ function shuffle<T>(arr: T[]): T[] {
   return out;
 }
 
-function toStations(ladder: [number, number][], category: PuttCategory): PuttStation[] {
-  return ladder.map(([minFt, maxFt]) => ({ minFt, maxFt, category }));
+function toStations(ladder: Rung[], category: PuttCategory): PuttStation[] {
+  return ladder.map(([minFt, maxFt, brk]) => ({ minFt, maxFt, category, brk }));
 }
 
 // The full ladder for a mode. Called again (not memoized) so "mixed" can
@@ -63,50 +68,40 @@ export function stationLabel(station: PuttStation): string {
   return `${station.minFt}-${station.maxFt} ft`;
 }
 
-// Light, optional guidance so a new player knows what to go find without the
-// app feeling like it's issuing orders. Difficulty ramps with the station's
-// position in its own category: first station in a category is the easiest
-// ask, later ones nudge toward more texture. Nothing here is enforced, and
-// the pick is deterministic (no randomness) so the same mode shows the same
-// tips every run — repeatability is the product's core promise.
-// (Down the line: could key off the player's handicap instead of a flat
-// per-slot ramp, so a low handicap sees harder prompts sooner. Not built.)
-const TIPS_EASY = [
-  "Find a flat, straight putt. This one's about tempo, not the line.",
-  "Pick a dead-straight putt on flat ground. Groove the stroke first.",
-];
-const TIPS_MID = [
-  "Look for a putt with a touch of break, if you can find one.",
-  "Find a putt that moves a little. Read it, commit, roll it.",
-];
-const TIPS_HARD = [
-  "Bonus challenge: a putt with some slope or break really tests it.",
-  "Go find the hardest putt nearby. Uphill, downhill, or breaking.",
-];
-const TIPS_LONG_FIRST = [
-  "Find a clear, mostly flat line to start. Focus on getting it close, not in.",
-  "Start with an open, flat lag. Distance first, line second.",
-];
-const TIPS_LONG_LATER = [
-  "Try one with a bit of slope. Speed control is the whole game here.",
-  "Put a slope between you and the hole. Die it in soft.",
-  "Pick a line across a ridge if you can. Feel the pace change.",
-];
-
-// Deterministic pick: keyed by the station's absolute index so a given mode
-// always shows the identical tip sequence, run after run, player to player.
-function pick(pool: string[], stationIndex: number): string {
-  return pool[stationIndex % pool.length];
+export function stationBreakLabel(station: PuttStation): string {
+  return station.brk === "lr" ? "Breaks left to right" : station.brk === "rl" ? "Breaks right to left" : "Straight putt";
 }
 
-export function stationTip(station: PuttStation, indexInCategory: number, stationIndex = 0): string {
+// What to go find, then a short why and what good looks like. Fixed per
+// station, so the same mode reads the same every run.
+export function stationTip(station: PuttStation): string {
+  const where = station.brk === "lr"
+    ? "Find a putt that breaks left to right."
+    : station.brk === "rl"
+      ? "Find a putt that breaks right to left."
+      : "Find a straight, flat putt.";
+  if (station.category === "long") return `${where} Pace first. Get it inside ${LONG_TARGET_FT} ft.`;
+  if (station.brk && station.brk !== "straight") return `${where} Pick a spot on the high side and start it there.`;
+  return `${where} Square face, smooth tempo.`;
+}
+
+export function stationGuide(station: PuttStation): { why: string; good: string } {
   if (station.category === "long") {
-    return indexInCategory === 0
-      ? pick(TIPS_LONG_FIRST, stationIndex)
-      : pick(TIPS_LONG_LATER, stationIndex);
+    return {
+      why: "Lag putts decide three putts. Pace matters more than the line.",
+      good: `Every ball inside ${LONG_TARGET_FT} ft. Past the hole beats short.`,
+    };
   }
-  const tier = indexInCategory === 0 ? TIPS_EASY : indexInCategory === 1 ? TIPS_MID : TIPS_HARD;
-  return pick(tier, stationIndex);
+  if (station.category === "medium") {
+    return {
+      why: "The scoring zone. Make a few and leave the rest close.",
+      good: "Misses finish 12 to 18 inches past, on line.",
+    };
+  }
+  return {
+    why: "Short misses cost the most. These should feel automatic.",
+    good: "Firm into the back of the cup. Same routine every ball.",
+  };
 }
 
 // Set-level framing. Every set is scored identically; this is copy only —
@@ -171,11 +166,11 @@ export function summarizeSession(results: StationResult[]): Summary {
 }
 
 export const PUTTING_MODES: { value: PuttingMode; label: string; blurb: string }[] = [
-  { value: "short",    label: "Short Putting",     blurb: "3-11 ft · Build consistency on knee-knockers" },
-  { value: "medium",   label: "Medium Putting",    blurb: "8-16 ft · The scoring zone" },
-  { value: "long",     label: "Long Putting",      blurb: "18-52 ft · Distance control" },
-  { value: "mixed",    label: "Mixed Putting",     blurb: "All distances, randomized order" },
-  { value: "complete", label: "Complete Practice", blurb: "Full ladder, short to long" },
+  { value: "short",    label: "Short Putting",     blurb: "3-7 ft · Straight and breaking knee-knockers" },
+  { value: "medium",   label: "Medium Putting",    blurb: "8-22 ft · The scoring zone, with break" },
+  { value: "long",     label: "Long Putting",      blurb: "22-40 ft · Lag it inside 3 ft" },
+  { value: "mixed",    label: "Mixed Putting",     blurb: "Every station, random order" },
+  { value: "complete", label: "Complete Practice", blurb: "Short to long, 11 different putts" },
 ];
 
 export function categoryLabel(category: PuttCategory): string {

@@ -5,7 +5,10 @@ import { ChevronDown, ChevronLeft, ChevronUp, Copy, Minus, Pencil, Plus, Search,
 import { FREE_CUSTOM_LIMIT, isAtCustomFreeLimit, loadFavoritesAsync, saveCustomSessionAsync } from "@/lib/favorites";
 import { useAuth } from "@/context/AuthContext";
 import { ProModal } from "@/components/ProModal";
-import { CANONICAL_CLUBS, DRILLS_BY_GOAL, GOALS, type ClubGroup, type SessionDrill } from "@/lib/drills";
+import { CANONICAL_CLUBS, DRILLS_BY_GOAL, GOALS, type ClubGroup, type PuttBreak, type SessionDrill } from "@/lib/drills";
+import {
+  BREAKS, CHIP_CHIPS_YDS, CHIP_CIRCLES_FT, LAG_CIRCLE_FT, PUTT_CHIPS_FT, clampShort, distUnit, sectionForShort, shortTag,
+} from "@/lib/shortGame";
 import { fetchPlayableBag, fetchYardages, type Club, type YardageMap } from "@/lib/db";
 import { standardCarry } from "@/lib/shots";
 import { MAX_TARGET_YARDS } from "@/lib/practicePlan";
@@ -36,6 +39,18 @@ const ANY_CLUB = "Any club";
 const DEFAULT_CLUBS = ["Driver", "3 Wood", "5 Iron", "7 Iron", "9 Iron", "Pitching Wedge", "Sand Wedge"];
 const BALL_CHIPS = [5, 10, 15];
 const DEFAULT_RADIUS = 5;
+// Keeps a session focused: past this many blocks it reads like a chore.
+export const MAX_BLOCKS = 12;
+const DEFAULT_PUTT_FT = 6;
+const DEFAULT_CHIP_YDS = 10;
+const DEFAULT_CHIP_CIRCLE = 6;
+
+type BlockKind = "full" | "putt" | "chip";
+const KINDS: { value: BlockKind; label: string }[] = [
+  { value: "full", label: "Full swing" },
+  { value: "putt", label: "Putting" },
+  { value: "chip", label: "Chipping" },
+];
 
 interface ClubOption {
   name: string;  // stored on the block and shown in the runner
@@ -136,6 +151,13 @@ interface BlockValue {
   rmode: "yardage" | "club";
   rmin: number;
   rmax: number;
+  // Putting and chipping. `dist` is feet on a putt, yards on a chip.
+  kind: BlockKind;
+  dist: number;
+  brk: PuttBreak;
+  lag: boolean;       // putt: Hit = inside 3 ft instead of holed
+  chipCircle: number; // chip: circle in feet
+  updown: boolean;    // chip: Hit = up and down
 }
 
 interface BuilderBlock extends BlockValue {
@@ -155,17 +177,35 @@ function defaultNeed(balls: number) {
   return Math.max(1, Math.ceil(balls * 0.7));
 }
 
+function isRandom(b: BlockValue) {
+  return b.kind === "full" && b.random;
+}
+
 function ballsOf(b: BlockValue) {
-  return b.oneShot && !b.random ? 1 : b.balls;
+  return b.oneShot && !isRandom(b) ? 1 : b.balls;
 }
 
 function sectionOf(b: BlockValue): string {
+  if (b.kind !== "full") return sectionForShort(b.kind);
   return b.random ? "Random" : sectionFor(b.group);
+}
+
+function defaultCue(b: BlockValue): string {
+  if (b.kind === "putt") {
+    if (b.oneShot && b.scored) return "One putt. Make it count.";
+    return b.lag ? "Speed first. Die it at the hole." : "Pick your line. Roll it in.";
+  }
+  if (b.kind === "chip") {
+    if (b.updown) return "Chip it close, then hole the putt.";
+    return "Pick a landing spot. Land it there.";
+  }
+  if (b.random) return "New number every ball. Commit to it.";
+  return b.oneShot && b.scored ? "One shot. Make it count." : "Hit to a target";
 }
 
 // The pass mark never goes over the block's ball count.
 function needFor(b: BlockValue) {
-  return b.oneShot && !b.random ? 1 : Math.min(Math.max(1, b.need), b.balls);
+  return b.oneShot && !isRandom(b) ? 1 : Math.min(Math.max(1, b.need), b.balls);
 }
 
 function ballsLabel(n: number) {
@@ -173,30 +213,46 @@ function ballsLabel(n: number) {
 }
 
 function toDrills(blocks: BuilderBlock[]): SessionDrill[] {
-  return blocks.map((b) => ({
-    id: b.key,
-    club: b.random && b.rmode === "yardage" ? ANY_CLUB : b.club || ANY_CLUB,
-    drillName: b.focus.trim() || (b.random
-      ? "New number every ball. Commit to it."
-      : b.oneShot && b.scored ? "One shot. Make it count." : "Hit to a target"),
-    description: b.tip.trim(),
-    balls: ballsOf(b),
-    unit: "balls",
-    section: sectionOf(b),
-    ...(b.aid ? { aid: b.aid } : {}),
-    ...(!b.random && b.yards && b.club && b.club !== ANY_CLUB ? { yards: b.yards } : {}),
-    ...(b.random ? { random: { min: Math.min(b.rmin, b.rmax), max: Math.max(b.rmin, b.rmax), mode: b.rmode } } : {}),
-    ...(b.scored
-      ? { score: { need: needFor(b), ...(b.target.trim() ? { target: b.target.trim() } : {}), ...(b.radius ? { radius: b.radius } : {}) } }
-      : {}),
-  }));
+  return blocks.map((b) => {
+    const base = {
+      id: b.key,
+      drillName: b.focus.trim() || defaultCue(b),
+      description: b.tip.trim(),
+      balls: ballsOf(b),
+      unit: "balls",
+      section: sectionOf(b),
+      ...(b.aid ? { aid: b.aid } : {}),
+    };
+    const target = b.target.trim() ? { target: b.target.trim() } : {};
+    if (b.kind !== "full") {
+      const kind = b.kind;
+      const radius = kind === "putt" ? (b.lag ? LAG_CIRCLE_FT : undefined) : b.updown ? undefined : b.chipCircle;
+      return {
+        ...base,
+        club: kind === "putt" ? "Putter" : b.club || ANY_CLUB,
+        short: { kind, dist: clampShort(kind, b.dist), ...(kind === "putt" ? { brk: b.brk } : {}) },
+        ...(b.scored
+          ? { score: { need: needFor(b), ...target, ...(radius ? { radius } : {}), ...(kind === "chip" && b.updown ? { updown: true } : {}) } }
+          : {}),
+      };
+    }
+    return {
+      ...base,
+      club: b.random && b.rmode === "yardage" ? ANY_CLUB : b.club || ANY_CLUB,
+      ...(!b.random && b.yards && b.club && b.club !== ANY_CLUB ? { yards: b.yards } : {}),
+      ...(b.random ? { random: { min: Math.min(b.rmin, b.rmax), max: Math.max(b.rmin, b.rmax), mode: b.rmode } } : {}),
+      ...(b.scored
+        ? { score: { need: needFor(b), ...target, ...(b.radius ? { radius: b.radius } : {}) } }
+        : {}),
+    };
+  });
 }
 
 // "Wedges · 30 balls", "Wedges and Irons · 40 balls", "Full bag · 60 balls".
 function autoName(blocks: BuilderBlock[], isTest: boolean): string {
   const balls = blocks.reduce((s, b) => s + ballsOf(b), 0);
   const sections = Array.from(new Set(blocks.map(sectionOf)));
-  const one: Record<string, string> = { Wedges: "Wedge", Irons: "Iron", Woods: "Wood", "Tee shots": "Driver", Practice: "Range", Random: "Random" };
+  const one: Record<string, string> = { Wedges: "Wedge", Irons: "Iron", Woods: "Wood", "Tee shots": "Driver", Practice: "Range", Random: "Random", Putting: "Putting", Chipping: "Chipping" };
   let label: string;
   if (blocks.length === 0) label = isTest ? "My test" : "My session";
   else if (sections.length === 1) label = isTest ? `${one[sections[0]]} test` : sections[0];
@@ -225,6 +281,7 @@ export default function CustomSessionBuilderPage() {
     club: "", balls: 10, focus: "", tip: "", aid: "",
     scored: isTest, need: defaultNeed(10), target: "", radius: DEFAULT_RADIUS, oneShot: false,
     random: false, rmode: "yardage", rmin: 100, rmax: 150,
+    kind: "full", dist: DEFAULT_PUTT_FT, brk: "straight", lag: false, chipCircle: DEFAULT_CHIP_CIRCLE, updown: false,
   });
   const [draft, setDraft] = useState<BlockValue>(blankDraft);
   const [sheetOpen, setSheetOpen] = useState(false);
@@ -302,6 +359,10 @@ export default function CustomSessionBuilderPage() {
 
   // Add again: a copy right below, opened so the club is one tap to change.
   const duplicate = (key: string, from: DOMRect | null) => {
+    if (blocks.length >= MAX_BLOCKS) {
+      toast(`${MAX_BLOCKS} blocks is the most for one ${isTest ? "test" : "session"}. Keep it focused.`);
+      return;
+    }
     const copyKey = newKey();
     setBlocks((prev) => {
       const i = prev.findIndex((b) => b.key === key);
@@ -437,7 +498,7 @@ export default function CustomSessionBuilderPage() {
           <div className="mt-8 rounded-[18px] border-2 border-dashed border-border px-6 py-10 text-center">
             <p className="font-display text-[26px] leading-tight">Build your first block</p>
             <p className="mt-2 text-[14px] text-muted-foreground">
-              Pick a club and how many balls, then add it to your {isTest ? "test" : "session"}. Add as many blocks as you like.
+              Full swing, putting or chipping. Pick what to hit and how many balls, then add it to your {isTest ? "test" : "session"}. Up to {MAX_BLOCKS} blocks.
             </p>
           </div>
         ) : (
@@ -472,7 +533,13 @@ export default function CustomSessionBuilderPage() {
           key={`pulse-${pulse}`}
           ref={addBarRef}
           type="button"
-          onClick={() => setSheetOpen(true)}
+          onClick={() => {
+            if (blocks.length >= MAX_BLOCKS) {
+              toast(`${MAX_BLOCKS} blocks is the most for one ${isTest ? "test" : "session"}. Add balls to a block instead.`);
+              return;
+            }
+            setSheetOpen(true);
+          }}
           className={cn(
             "w-full rounded-[14px] font-bold text-[15px] flex items-center justify-center gap-2 active:opacity-90",
             blocks.length === 0
@@ -482,6 +549,9 @@ export default function CustomSessionBuilderPage() {
           )}
         >
           <Plus className="h-5 w-5" /> Add block
+          {blocks.length >= MAX_BLOCKS - 3 && (
+            <span className="text-[12.5px] font-semibold tabular-nums opacity-70">{blocks.length} of {MAX_BLOCKS}</span>
+          )}
         </button>
         {blocks.length > 0 && (
           <div className="mt-2 grid grid-cols-[1fr_2fr] gap-2">
@@ -600,15 +670,19 @@ function AddBlockSheet({
 }) {
   const addRef = useRef<HTMLButtonElement>(null);
   const balls = ballsOf(value);
-  const ready = value.random
-    ? value.rmode === "yardage" || (value.club !== "" && value.club !== ANY_CLUB)
-    : value.club !== "";
+  const ready = value.kind === "putt"
+    ? true
+    : value.kind === "chip"
+      ? value.club !== ""
+      : value.random
+        ? value.rmode === "yardage" || (value.club !== "" && value.club !== ANY_CLUB)
+        : value.club !== "";
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent side="bottom" className="mx-auto flex max-h-[92dvh] max-w-[430px] flex-col gap-0 rounded-t-[24px] p-0">
         <div className="px-5 pt-5 pb-2">
           <SheetTitle className="font-display text-[26px] font-normal leading-tight">Add a block</SheetTitle>
-          <SheetDescription className="sr-only">Pick a club and balls, then add the block to your {isTest ? "test" : "session"}.</SheetDescription>
+          <SheetDescription className="sr-only">Pick full swing, putting or chipping, then add the block to your {isTest ? "test" : "session"}.</SheetDescription>
         </div>
         <div className="flex-1 overflow-y-auto px-5 pb-4">
           <BlockEditor value={value} onChange={onChange} clubs={clubs} aids={aids} onAddAid={onAddAid} forceScored={forceScored} />
@@ -731,7 +805,14 @@ function BlockCard({
         <div className="flex items-center gap-2 px-3 py-2.5">
           <button type="button" onClick={toggle} aria-expanded={open} className="flex min-w-0 flex-1 items-center gap-2.5 py-1 text-left">
             <span className="w-5 shrink-0 text-center font-stats text-[17px] text-muted-foreground">{index + 1}</span>
-            {block.random ? (
+            {block.kind !== "full" ? (
+              <>
+                <span className="truncate text-[16px] font-bold">{block.kind === "putt" ? "Putt" : block.club || ANY_CLUB}</span>
+                <span className="shrink-0 text-[13px] font-semibold tabular-nums text-muted-foreground">
+                  {shortTag({ kind: block.kind, dist: block.dist, ...(block.kind === "putt" ? { brk: block.brk } : {}) })}
+                </span>
+              </>
+            ) : block.random ? (
               <>
                 <Shuffle className="h-4 w-4 shrink-0 text-primary" aria-label="Random" />
                 <span className="truncate text-[16px] font-bold">{block.rmode === "club" && block.club ? block.club : "Random"}</span>
@@ -742,12 +823,12 @@ function BlockCard({
             ) : (
               <span className="truncate text-[16px] font-bold">{block.club || ANY_CLUB}</span>
             )}
-            {!block.random && block.yards && block.club !== ANY_CLUB && (
+            {block.kind === "full" && !block.random && block.yards && block.club !== ANY_CLUB && (
               <span className="shrink-0 text-[13px] font-semibold tabular-nums text-muted-foreground">{roundYds(block.yards)} yds</span>
             )}
             {scored && <Target className="h-4 w-4 shrink-0 text-gold" aria-label="Scored" />}
           </button>
-          {block.oneShot && scored && !block.random ? (
+          {block.oneShot && scored && !isRandom(block) ? (
             <span className="shrink-0 rounded-full bg-gold-bg px-2.5 py-1 text-[12px] font-bold text-gold">1 shot</span>
           ) : (
             <MiniStepper value={block.balls} onChange={(n) => onChange(ballsPatch(block, n))} />
@@ -922,8 +1003,48 @@ function BlockEditor({
     }
   };
 
+  // Chipping: any club but driver, woods and putter.
+  const chipClubs = options.filter((c) => !("noTarget" in c && c.noTarget) && c.group !== "driver" && c.group !== "woods");
+  const setKind = (kind: BlockKind) => {
+    if (kind === value.kind) return;
+    if (kind === "putt") onChange({ kind, dist: DEFAULT_PUTT_FT, random: false });
+    else if (kind === "chip") {
+      const keep = chipClubs.some((c) => c.name === value.club) ? value.club : "";
+      const opt = clubs.find((c) => c.name === keep);
+      onChange({ kind, dist: DEFAULT_CHIP_YDS, random: false, club: keep, group: opt?.group });
+    } else {
+      const opt = clubs.find((c) => c.name === value.club);
+      onChange({ kind, ...(opt && !opt.noTarget ? { yards: opt.carry } : { club: "", yards: undefined }) });
+    }
+  };
+
   return (
     <div>
+      {/* Full swing, putting or chipping */}
+      <div className="mt-2 grid grid-cols-3 gap-1 rounded-full bg-muted p-1" role="tablist" aria-label="Kind of block">
+        {KINDS.map((k) => (
+          <button
+            key={k.value}
+            type="button"
+            role="tab"
+            aria-selected={value.kind === k.value}
+            onClick={() => setKind(k.value)}
+            className={cn(
+              "h-9 rounded-full text-[13.5px] font-bold transition-colors",
+              value.kind === k.value ? "bg-primary text-primary-foreground shadow-sm" : "text-muted-foreground",
+            )}
+          >
+            {k.label}
+          </button>
+        ))}
+      </div>
+
+      {value.kind === "putt" ? (
+        <PuttFields value={value} onChange={onChange} />
+      ) : value.kind === "chip" ? (
+        <ChipFields value={value} onChange={onChange} clubs={chipClubs} compact={compact} />
+      ) : (
+      <>
       {/* Block type */}
       <div className="mt-2 grid grid-cols-2 gap-1 rounded-full bg-muted p-1" role="tablist" aria-label="Block type">
         {([false, true] as const).map((r) => (
@@ -1000,11 +1121,13 @@ function BlockEditor({
       )}
       </>
       )}
+      </>
+      )}
 
       {/* Balls */}
-      {!(scored && value.oneShot && !value.random) && (
+      {!(scored && value.oneShot && !isRandom(value)) && (
         <>
-          <Label>{value.random ? "Balls (one target each)" : "Balls"}</Label>
+          <Label>{isRandom(value) ? "Balls (one target each)" : "Balls"}</Label>
           <div className="flex flex-wrap items-center justify-between gap-2">
             <BigStepper value={value.balls} onChange={(n) => onChange(ballsPatch(value, n))} label="balls" />
             <div className="flex gap-1.5">
@@ -1024,7 +1147,9 @@ function BlockEditor({
           <label className="flex items-center justify-between gap-3">
             <span>
               <span className="block text-[15px] font-bold">Score this block</span>
-              <span className="block text-[12.5px] text-muted-foreground">Tap Hit or Miss on each ball.</span>
+              <span className="block text-[12.5px] text-muted-foreground">
+                {value.kind === "putt" ? "Tap Made or Miss on each putt." : "Tap Hit or Miss on each ball."}
+              </span>
             </span>
             <Switch
               checked={value.scored}
@@ -1035,10 +1160,128 @@ function BlockEditor({
             />
           </label>
         )}
-        {scored && <ScoreFields value={value} onChange={onChange} yards={showTarget ? value.yards : undefined} />}
+        {scored && <ScoreFields value={value} onChange={onChange} yards={value.kind === "full" && showTarget ? value.yards : undefined} />}
       </div>
 
       <MoreFields value={value} onChange={onChange} aids={aids} onAddAid={onAddAid} scored={scored} />
+    </div>
+  );
+}
+
+// ─── Putting and chipping fields ─────────────────────────────────────────────
+
+function DistanceField({ value, onChange, unit, chips, label }: {
+  value: number; onChange: (n: number) => void; unit: string; chips: number[]; label: string;
+}) {
+  return (
+    <>
+      <Label>{label}</Label>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-1">
+          <BigStepper value={value} onChange={onChange} label={label.toLowerCase()} max={200} />
+          <span className="text-[15px] font-bold text-muted-foreground">{unit}</span>
+        </div>
+        <div className="flex gap-1.5 overflow-x-auto">
+          {chips.map((n) => (
+            <Chip key={n} active={value === n} onClick={() => onChange(n)}>{n}</Chip>
+          ))}
+        </div>
+      </div>
+    </>
+  );
+}
+
+function PuttFields({ value, onChange }: { value: BlockValue; onChange: (patch: Partial<BlockValue>) => void }) {
+  return (
+    <div className="animate-in fade-in duration-200">
+      <DistanceField
+        label="Distance"
+        unit={distUnit("putt")}
+        value={value.dist}
+        chips={PUTT_CHIPS_FT}
+        onChange={(n) => onChange({ dist: clampShort("putt", n) })}
+      />
+      <Label>Break</Label>
+      <div className="grid grid-cols-3 gap-1.5">
+        {BREAKS.map((b) => (
+          <Chip key={b.value} active={value.brk === b.value} onClick={() => onChange({ brk: b.value })} className="w-full px-1">
+            {b.label}
+          </Chip>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function ChipFields({ value, onChange, clubs, compact }: {
+  value: BlockValue; onChange: (patch: Partial<BlockValue>) => void; clubs: ClubOption[]; compact: boolean;
+}) {
+  const pick = (c: ClubOption | { name: string; group?: ClubGroup }) => onChange({ club: c.name, group: c.group });
+  const all = [...clubs, { name: ANY_CLUB, short: "Any" } as ClubOption];
+  return (
+    <div className="animate-in fade-in duration-200">
+      <Label>Club</Label>
+      {compact ? (
+        <div className="-mx-3.5 flex gap-1.5 overflow-x-auto px-3.5 pb-1">
+          {all.map((c) => (
+            <Chip key={c.name} active={value.club === c.name} onClick={() => pick(c)} label={c.name}>{c.short}</Chip>
+          ))}
+        </div>
+      ) : (
+        <div className="grid grid-cols-4 gap-1.5">
+          {all.map((c) => (
+            <button
+              key={c.name}
+              type="button"
+              onClick={() => pick(c)}
+              aria-pressed={value.club === c.name}
+              aria-label={c.name}
+              className={cn(
+                "h-12 truncate rounded-[12px] border px-1 text-[14px] font-bold transition-colors",
+                value.club === c.name ? "border-primary bg-primary text-primary-foreground" : "border-border bg-background active:bg-muted",
+              )}
+            >
+              {c.short}
+            </button>
+          ))}
+        </div>
+      )}
+      <DistanceField
+        label="Distance"
+        unit={distUnit("chip")}
+        value={value.dist}
+        chips={CHIP_CHIPS_YDS}
+        onChange={(n) => onChange({ dist: clampShort("chip", n) })}
+      />
+    </div>
+  );
+}
+
+// Putting: holed or inside 3 ft. Chipping: a circle in feet, or up and down.
+function ShortScoreFields({ value, onChange }: { value: BlockValue; onChange: (patch: Partial<BlockValue>) => void }) {
+  const opts = value.kind === "putt"
+    ? [
+        { key: "make", label: "Holed", active: !value.lag, patch: { lag: false } },
+        { key: "lag", label: `Inside ${LAG_CIRCLE_FT} ft`, active: value.lag, patch: { lag: true } },
+      ]
+    : [
+        ...CHIP_CIRCLES_FT.map((ft) => ({
+          key: String(ft), label: `${ft} ft`, active: !value.updown && value.chipCircle === ft, patch: { updown: false, chipCircle: ft },
+        })),
+        { key: "updown", label: "Up and down", active: value.updown, patch: { updown: true } },
+      ];
+  const note = value.kind === "putt"
+    ? value.lag ? `Hit = finishes inside ${LAG_CIRCLE_FT} ft. Good for lag putts.` : "Hit = the putt drops."
+    : value.updown ? "Hit = chip and one putt. Play each ball out." : `Hit = finishes inside ${value.chipCircle} ft.`;
+  return (
+    <div className="mt-3 border-t border-border pt-3">
+      <p className="mb-2 text-[14px] font-bold">Counts as a hit</p>
+      <div className={cn("grid gap-1.5", value.kind === "putt" ? "grid-cols-2" : "grid-cols-4")}>
+        {opts.map((o) => (
+          <Chip key={o.key} active={o.active} onClick={() => onChange(o.patch)} className="w-full px-1">{o.label}</Chip>
+        ))}
+      </div>
+      <p className="mt-2 text-center text-[13px] font-semibold text-muted-foreground">{note}</p>
     </div>
   );
 }
@@ -1259,10 +1502,10 @@ function TargetField({
 // ─── Scoring: pass mark, one shot, dispersion circle ─────────────────────────
 
 function ScoreFields({ value, onChange, yards }: { value: BlockValue; onChange: (patch: Partial<BlockValue>) => void; yards?: number }) {
-  const oneShot = value.oneShot && !value.random;
+  const oneShot = value.oneShot && !isRandom(value);
   return (
     <div className="animate-in fade-in duration-200">
-      {!value.random && (
+      {!isRandom(value) && (
         <label className="mt-3 flex items-center justify-between gap-3 border-t border-border pt-3">
           <span>
             <span className="block text-[14px] font-bold">One shot</span>
@@ -1282,9 +1525,13 @@ function ScoreFields({ value, onChange, yards }: { value: BlockValue; onChange: 
         </div>
       )}
 
-      <div className="mt-3 border-t border-border pt-3">
-        <DispersionPicker radius={value.radius} yards={yards} onChange={(radius) => onChange({ radius })} />
-      </div>
+      {value.kind === "full" ? (
+        <div className="mt-3 border-t border-border pt-3">
+          <DispersionPicker radius={value.radius} yards={yards} onChange={(radius) => onChange({ radius })} />
+        </div>
+      ) : (
+        <ShortScoreFields value={value} onChange={onChange} />
+      )}
     </div>
   );
 }
@@ -1378,7 +1625,7 @@ function MoreFields({
           )}
 
           <div className="flex flex-wrap items-center gap-x-4">
-            <button
+            {value.kind === "full" && <button
               type="button"
               onClick={() => setPanel((p) => (p === "drills" ? "none" : "drills"))}
               aria-expanded={panel === "drills"}
@@ -1386,7 +1633,7 @@ function MoreFields({
             >
               {panel === "drills" ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
               Browse drills
-            </button>
+            </button>}
             <button
               type="button"
               onClick={() => setPanel((p) => (p === "aids" ? "none" : "aids"))}
@@ -1398,7 +1645,7 @@ function MoreFields({
             </button>
           </div>
 
-          {panel === "drills" && <DrillBrowser onPick={pickDrill} onClose={() => setPanel("none")} />}
+          {panel === "drills" && value.kind === "full" && <DrillBrowser onPick={pickDrill} onClose={() => setPanel("none")} />}
 
           {panel === "aids" && (
             <div className="rounded-[12px] border border-border bg-background p-3">

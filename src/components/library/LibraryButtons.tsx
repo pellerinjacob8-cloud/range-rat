@@ -3,7 +3,7 @@ import { Link } from "@tanstack/react-router";
 import { toast } from "sonner";
 import { ChevronRight, Library, LibraryBig } from "lucide-react";
 import type { Favorite } from "@/lib/favorites";
-import { addToLibrary, ballsIn, fetchLibrary, useIsAdmin } from "@/lib/library";
+import { addToLibrary, ballsIn, fetchLibrary, suggestedSkills, useIsAdmin } from "@/lib/library";
 import { LibraryForm } from "./LibraryForm";
 
 // Admin-only library controls for My Sessions. Both render nothing for
@@ -67,7 +67,7 @@ export function LibrarySaveButton({ fav }: { fav: Favorite }) {
         <LibraryForm
           open
           title="Save to library"
-          initial={{ name: fav.name, description: "", skills: [], level: "intermediate" }}
+          initial={{ name: fav.name, description: "", skills: suggestedSkills(fav.session), level: "intermediate" }}
           balls={ballsIn(fav.session)}
           saveLabel="Save to library"
           onClose={() => setOpen(false)}

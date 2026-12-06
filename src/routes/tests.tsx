@@ -18,6 +18,7 @@ import {
   type CustomRun, type CustomTest, type CustomTestAttempt,
 } from "@/lib/customTests";
 import { AppShell } from "@/components/AppShell";
+import { PUTTING_COMBINE, PUTTING_COMBINE_ID, PUTTING_TESTS, builtInTest, combineScore, isBuiltIn, pressurePutts, type BuiltInTest } from "@/lib/puttingTests";
 import { ProModal } from "@/components/ProModal";
 import { useAuth } from "@/context/AuthContext";
 import { cn } from "@/lib/utils";
@@ -103,7 +104,7 @@ function TestsInner({ isPro }: { isPro: boolean }) {
     const run: CustomRun = { testId: test.id, name: test.name, blocks: testBlocks(test.blocks), index: 0, taps: {}, ...extra };
     saveCustomRun(run);
     markTestActive(test.name);
-    track("test_started", { test: "custom", blocks: run.blocks.length, balls: testBalls(test), shared: !!extra?.shareCode });
+    track("test_started", { test: isBuiltIn(test.id) ? test.id : "custom", blocks: run.blocks.length, balls: testBalls(test), shared: !!extra?.shareCode });
     setScreen({ kind: "custom-run", run });
     try { window.scrollTo({ top: 0 }); } catch {}
   };
@@ -135,7 +136,7 @@ function TestsInner({ isPro }: { isPro: boolean }) {
     clearCustomRun();
     clearTestMarker();
     track("test_completed", {
-      test: "custom",
+      test: isBuiltIn(run.testId) ? run.testId : "custom",
       hits: attempt.hits,
       total: attempt.total,
       passed: passedAll(attempt),
@@ -285,7 +286,7 @@ function TestsInner({ isPro }: { isPro: boolean }) {
         attempts={customAttempts.filter((a) => a.testId === screen.attempt.testId)}
         isPro={isPro}
         onAgain={() => {
-          const test = customTests.find((t) => t.id === screen.run.testId);
+          const test = customTests.find((t) => t.id === screen.run.testId) ?? builtInTest(screen.run.testId);
           if (test) startCustom(test);
           else setScreen({ kind: "lobby" });
         }}
@@ -343,6 +344,12 @@ function LobbyView({ attempts, isPro, onPick, onRunAgain, custom }: {
 
         <SectionLabel>Benchmark</SectionLabel>
         <CombineCard attempts={combine} isPro={isPro} />
+        <div className="mt-3">
+          <PuttingCombineCard
+            attempts={custom.attempts.filter((a) => a.testId === PUTTING_COMBINE_ID)}
+            onStart={() => custom.onStart(PUTTING_COMBINE)}
+          />
+        </div>
 
         <SectionLabel>Consistency tests</SectionLabel>
         <div className="space-y-3">
@@ -355,7 +362,18 @@ function LobbyView({ attempts, isPro, onPick, onRunAgain, custom }: {
               onRunAgain={onRunAgain}
             />
           ))}
-          <ComingSoonCard />
+        </div>
+
+        <SectionLabel>Putting tests</SectionLabel>
+        <div className="space-y-3">
+          {PUTTING_TESTS.map((t) => (
+            <BuiltInTestCard
+              key={t.id}
+              test={t}
+              attempts={custom.attempts.filter((a) => a.testId === t.id)}
+              onStart={() => custom.onStart(t)}
+            />
+          ))}
         </div>
 
         <SectionLabel>Your tests</SectionLabel>
@@ -369,36 +387,87 @@ function LobbyView({ attempts, isPro, onPick, onRunAgain, custom }: {
   );
 }
 
-// Putting test isn't built yet. Taps are logged to see how many people want it.
-function ComingSoonCard() {
-  const [tapped, setTapped] = useState(false);
-  const tap = () => {
-    if (!tapped) track("coming_soon_tapped", { feature: "putting_test" });
-    setTapped(true);
-    toast.success("Coming soon. Thanks, that tells us you want it.");
-  };
+// Putting Combine: a second benchmark next to the full swing Combine. Free
+// to take any time; the trend lives under Your progress (Pro).
+function PuttingCombineCard({ attempts, onStart }: { attempts: CustomTestAttempt[]; onStart: () => void }) {
+  const last = attempts[attempts.length - 1];
+  const best = attempts.length ? Math.max(...attempts.map(combineScore)) : null;
   return (
     <button
       type="button"
-      onClick={tap}
-      className="w-full rounded-[22px] border border-dashed border-border bg-card/60 p-4 text-left transition active:scale-[0.99]"
+      onClick={onStart}
+      className="w-full rounded-[22px] border-2 border-primary bg-card p-4 text-left transition active:scale-[0.99]"
     >
-      <div className="flex items-start gap-3.5">
-        <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-[14px] bg-muted text-muted-foreground">
+      <div className="flex items-center gap-3.5">
+        <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-primary text-primary-foreground">
           <CircleDot className="h-5 w-5" />
         </div>
         <div className="min-w-0 flex-1">
-          <div className="flex items-center gap-2">
-            <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-muted-foreground">Putting</p>
-            <span className="rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-bold uppercase tracking-[0.1em] text-primary">Coming soon</span>
-          </div>
-          <h2 className="mt-0.5 font-display text-[24px] leading-none text-muted-foreground">Putting Test</h2>
-          <p className="mt-1.5 text-[14px] leading-snug text-muted-foreground">
-            {tapped ? "Noted. Thanks for the vote." : "Makes from 3, 6 and 9 feet, then lag putts inside 3 feet. Tap if you want it."}
+          <h2 className="font-display text-[24px] leading-none">Putting Combine</h2>
+          <p className="mt-1 text-[14px] leading-snug text-muted-foreground">
+            {last
+              ? `Last ${combineScore(last)} · Best ${best}. 30 putts, 3 to 40 ft.`
+              : "30 putts from 3 to 40 ft. Makes and lags, scored out of 100."}
           </p>
         </div>
+        <ChevronRight className="h-5 w-5 shrink-0 text-muted-foreground" />
       </div>
     </button>
+  );
+}
+
+// A built in putting test: same for everyone, no remove.
+function BuiltInTestCard({ test, attempts, onStart }: { test: BuiltInTest; attempts: CustomTestAttempt[]; onStart: () => void }) {
+  const last = attempts[attempts.length - 1];
+  const best = bestOf(attempts);
+  const pressure = test.id === "putt-pressure";
+  const lastPutts = last ? pressurePutts(last) : null;
+  const bestPutts = pressure
+    ? attempts.map(pressurePutts).filter((n): n is number => n !== null).reduce<number | null>((m, n) => (m === null || n < m ? n : m), null)
+    : null;
+  return (
+    <div className="overflow-hidden rounded-[22px] border border-border bg-card">
+      <div className="flex items-start gap-3.5 p-4">
+        <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-[14px] bg-primary text-primary-foreground">
+          {pressure ? <Zap className="h-5 w-5" /> : test.id === "putt-lag" ? <ArrowUp className="h-5 w-5" /> : <CircleDot className="h-5 w-5" />}
+        </div>
+        <div className="min-w-0 flex-1">
+          <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-primary">{test.focus}</p>
+          <h2 className="mt-0.5 font-display text-[24px] leading-none">{test.name}</h2>
+          <p className="mt-1.5 text-[14px] leading-snug text-muted-foreground">{test.blurb}</p>
+        </div>
+        <button type="button" aria-label="Share test" onClick={() => shareCustomTest(test.name, testBlocks(test.blocks))} className="shrink-0 rounded-full p-2 text-muted-foreground active:text-primary">
+          <Share className="h-4 w-4" />
+        </button>
+      </div>
+      {last && (
+        <p className="-mt-1 px-4 pb-3 text-[13px] font-semibold tabular-nums text-muted-foreground">
+          {pressure ? (
+            <>
+              Last <span className="text-foreground">{lastPutts !== null ? `done in ${lastPutts} putts` : `best run ${last.hits} of 10`}</span>
+              {bestPutts !== null && attempts.length > 1 && <> · Best <span className="text-primary">{bestPutts} putts</span></>}
+            </>
+          ) : (
+            <>
+              Last <span className="text-foreground">{last.hits}/{last.total}</span>
+              {passedAll(last) && <Check className="ml-0.5 inline h-3.5 w-3.5 text-ok" />}
+              {best && attempts.length > 1 && <> · Best <span className="text-primary">{best.hits}/{best.total}</span></>}
+            </>
+          )}
+        </p>
+      )}
+      <button
+        type="button"
+        onClick={onStart}
+        className="flex w-full items-center gap-3 border-t border-border bg-primary/5 px-4 py-3 text-left active:bg-primary/10"
+      >
+        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground">
+          <Play className="h-3.5 w-3.5 fill-current" />
+        </span>
+        <span className="min-w-0 flex-1 text-[14px] font-bold text-primary">{last ? "Run again" : "Start test"}</span>
+        <ChevronRight className="h-4 w-4 shrink-0 text-primary" />
+      </button>
+    </div>
   );
 }
 
@@ -662,6 +731,8 @@ function CustomResultsView({ attempt, run, attempts, isPro, onAgain, onDone }: {
   const ch = run.challenge && run.challenge.total === attempt.total ? run.challenge : null;
   const who = ch?.sender || "them";
   const [showPro, setShowPro] = useState(false);
+  const isCombine = attempt.testId === PUTTING_COMBINE_ID;
+  const putts = attempt.testId === "putt-pressure" ? pressurePutts(attempt) : null;
 
   return (
     <AppShell showBack onBack={onDone}>
@@ -670,22 +741,25 @@ function CustomResultsView({ attempt, run, attempts, isPro, onAgain, onDone }: {
 
         <div className="mt-3 flex items-end gap-4">
           <span className="font-stats text-[84px] leading-none tabular-nums text-primary">
-            {attempt.hits}<span className="text-muted-foreground/60">/{attempt.total}</span>
+            {isCombine ? combineScore(attempt) : attempt.hits}<span className="text-muted-foreground/60">/{isCombine ? 100 : attempt.total}</span>
           </span>
           <div className="pb-2">
             <span className={cn(
               "inline-flex items-center gap-1 rounded-full px-3 py-1 text-[12px] font-bold uppercase tracking-[0.1em]",
               allPassed ? "bg-ok/15 text-ok" : "bg-muted text-muted-foreground",
             )}>
-              {allPassed ? <><Check className="h-3.5 w-3.5" /> Passed</> : "Not passed"}
+              {isCombine ? "Score" : allPassed ? <><Check className="h-3.5 w-3.5" /> Passed</> : "Not passed"}
             </span>
             {isPb && (
               <p className="mt-1.5 flex items-center gap-1 text-[13px] font-bold text-gold"><Trophy className="h-3.5 w-3.5" /> New best</p>
             )}
           </div>
         </div>
+        {putts !== null && (
+          <p className="mt-2 text-[17px] font-bold">10 in a row, done in {putts} putts.</p>
+        )}
         <p className="mt-2 text-[15px] text-muted-foreground">
-          {pctOf(attempt)}% · passed {nPassed} of {attempt.blocks.length} block{attempt.blocks.length !== 1 ? "s" : ""}
+          {isCombine ? `${attempt.hits} of ${attempt.total} putts counted` : `${pctOf(attempt)}%`} · passed {nPassed} of {attempt.blocks.length} block{attempt.blocks.length !== 1 ? "s" : ""}
           {diff !== null && diff !== 0 && <> · <span className={diff > 0 ? "text-ok font-semibold" : "font-semibold"}>{diff > 0 ? `+${diff}` : diff} vs last time</span></>}
           {diff === 0 && <> · same as last time</>}
         </p>

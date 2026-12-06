@@ -4,6 +4,7 @@ import { toast } from "sonner";
 import { ChevronDown, ChevronUp, Pencil, Trash2 } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { LibraryForm } from "@/components/library/LibraryForm";
+import { shortTag } from "@/lib/shortGame";
 import {
   fetchLibrary,
   levelLabel,
@@ -132,7 +133,7 @@ function LibraryList() {
                 <ol className="mt-2 space-y-1.5">
                   {e.blocks.map((b, i) => (
                     <li key={b.id ?? i} className="text-[13px] leading-snug">
-                      <span className="font-semibold">{b.club}</span>
+                      <span className="font-semibold">{b.short ? `${b.short.kind === "putt" ? "Putt" : b.club} · ${shortTag(b.short)}` : b.club}</span>
                       <span className="text-muted-foreground"> · {b.balls} balls</span>
                       {b.drillName && <span className="block text-muted-foreground">{b.drillName}</span>}
                     </li>

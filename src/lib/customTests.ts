@@ -1,6 +1,6 @@
 import type { SessionDrill } from "./drills";
 import { drillsToBlocks, type PracticeBlock } from "./practicePlan";
-import { passed, tallyOf, type BlockTaps, type SavedBlockScore } from "./blockScores";
+import { passed, savedScoreOf, tallyOf, type BlockTaps, type SavedBlockScore } from "./blockScores";
 
 // Build a test: a custom session where every block is scored. Lives on the
 // Test tab, not in My Sessions. Pass means every block passed. Free accounts
@@ -59,18 +59,7 @@ export function testBalls(t: CustomTest): number {
 
 // Every block counts. One that was never tapped (or ended early) is 0 hits.
 export function attemptResults(blocks: PracticeBlock[], taps: BlockTaps | undefined): SavedBlockScore[] {
-  return blocks.map((b) => {
-    const t = tallyOf(b, taps?.[b.id])!;
-    return {
-      club: b.club,
-      cue: b.cue,
-      ...(b.score?.target ? { target: b.score.target } : {}),
-      hits: t.hits,
-      misses: t.misses,
-      need: t.need,
-      balls: t.balls,
-    };
-  });
+  return blocks.map((b) => savedScoreOf(b, tallyOf(b, taps?.[b.id])!));
 }
 
 export function passedAll(a: Pick<CustomTestAttempt, "blocks">): boolean {
