@@ -9,7 +9,8 @@ import { nudgeEmail, recapEmail, type Recipient, type WeekStats } from "./_email
 // 7 PM in summer). Hobby plan crons run once a day, somewhere in that hour.
 //   Every day: practice nudge, once, to golfers 14+ days past their last
 //     practice (or past signup if they never practiced), within the last 60 days.
-//   Sundays (Eastern): weekly recap to golfers who did something this week.
+//   Sundays (Eastern): weekly recap to golfers who did something this week
+//     (Monday to Sunday Eastern, the same week the app's streak uses).
 // Skips anyone with emails_enabled = false. Until supabase-migration-emails.sql
 // runs, it does nothing.
 //
@@ -38,6 +39,21 @@ function authorized(req: IncomingMessage, secret: string): boolean {
   return a.length === b.length && timingSafeEqual(a, b);
 }
 
+// Same week the app uses for streaks and "this week": Monday to Sunday,
+// Eastern. Matches weekKey in src/lib/freeTaste.ts.
+const NY_PARTS = new Intl.DateTimeFormat("en-US", {
+  timeZone: "America/New_York", year: "numeric", month: "2-digit", day: "2-digit", weekday: "short",
+});
+const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+function weekKey(at: string | number): string {
+  const parts = Object.fromEntries(NY_PARTS.formatToParts(new Date(at)).map((p) => [p.type, p.value]));
+  const sinceMonday = Math.max(0, WEEKDAYS.indexOf(parts.weekday));
+  return new Date(Date.UTC(Number(parts.year), Number(parts.month) - 1, Number(parts.day) - sinceMonday)).toISOString().slice(0, 10);
+}
+function prevWeek(key: string): string {
+  return new Date(Date.parse(key) - 7 * DAY).toISOString().slice(0, 10);
+}
+
 function isSundayEastern(now: Date): boolean {
   return new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", weekday: "short" }).format(now) === "Sun";
 }
@@ -48,7 +64,7 @@ type Admin = ReturnType<typeof getSupabaseAdmin>;
 async function fetchSince<T>(supabase: Admin, table: string, cols: string, dateCol: string, since: string): Promise<T[]> {
   const out: T[] = [];
   for (let from = 0; ; from += 1000) {
-    const { data, error } = await supabase.from(table).select(cols).gte(dateCol, since).range(from, from + 999);
+    const { data, error } = await supabase.from(table).select(cols).gte(dateCol, since).order(dateCol).range(from, from + 999);
     if (error) {
       // A missing optional table (combine_attempts, test_attempts) shouldn't stop the job.
       console.error(`email-cron: ${table} query failed:`, error.message);
@@ -119,68 +135,100 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
       return;
     }
 
-    const since = new Date(nowMs - (NUDGE_WINDOW_DAYS + NUDGE_AFTER_DAYS) * DAY).toISOString();
+    // Nudges only look back this far; the streak needs the full history.
+    const nudgeSinceMs = nowMs - (NUDGE_WINDOW_DAYS + NUDGE_AFTER_DAYS) * DAY;
+    const since = new Date(0).toISOString();
     const [authUsers, sessions, tests, combines, rounds] = await Promise.all([
       loadAuthUsers(supabase),
       fetchSince<{ user_id: string; completed_at: string; total_balls: number | null; area: string | null }>(
         supabase, "sessions", "user_id, completed_at, total_balls, area", "completed_at", since),
-      fetchSince<{ user_id: string; completed_at: string; test_id: string; hits: number; total: number }>(
-        supabase, "test_attempts", "user_id, completed_at, test_id, hits, total", "completed_at", since),
+      fetchSince<{ user_id: string; completed_at: string; test_id: string; club: string | null; hits: number; total: number }>(
+        supabase, "test_attempts", "user_id, completed_at, test_id, club, hits, total", "completed_at", since),
       fetchSince<{ user_id: string; completed_at: string }>(
         supabase, "combine_attempts", "user_id, completed_at", "completed_at", since),
-      fetchSince<{ user_id: string; recorded_at: string }>(
-        supabase, "handicap_history", "user_id, recorded_at", "recorded_at", since),
+      fetchSince<{ user_id: string; recorded_at: string; kind: string | null; round_type: string | null; logged_at: string | null }>(
+        supabase, "handicap_history", "user_id, recorded_at, kind, round_type, logged_at", "recorded_at", since),
     ]);
 
-    const weekStart = nowMs - 7 * DAY;
-    const lastWeekStart = nowMs - 14 * DAY;
+    const thisWeek = weekKey(nowMs);
+    const lastWeek = prevWeek(thisWeek);
+    // Weeks with any activity, per golfer, for the weekly streak.
+    const activeWeeks = new Map<string, Set<string>>();
+    const markWeek = (id: string, week: string) => {
+      let w = activeWeeks.get(id);
+      if (!w) { w = new Set(); activeWeeks.set(id, w); }
+      w.add(week);
+    };
     const stats = new Map<string, WeekStats>();
     const lastPractice = new Map<string, number>();
     const statsFor = (id: string) => {
       let s = stats.get(id);
       if (!s) {
-        s = { balls: 0, sessions: 0, range: 0, putting: 0, chipping: 0, tests: 0, bestTest: null, combines: 0, rounds: 0, lastWeekBalls: 0 };
+        s = { balls: 0, sessions: 0, range: 0, putting: 0, chipping: 0, tests: 0, bestTest: null, combines: 0, rounds: 0, simRounds: 0, streak: 0, lastWeekBalls: 0 };
         stats.set(id, s);
       }
       return s;
     };
     const practiced = (id: string, t: number) => {
-      if (t > (lastPractice.get(id) ?? 0)) lastPractice.set(id, t);
+      if (t >= nudgeSinceMs && t > (lastPractice.get(id) ?? 0)) lastPractice.set(id, t);
     };
 
     for (const r of sessions) {
       const t = Date.parse(r.completed_at);
       practiced(r.user_id, t);
+      const week = weekKey(t);
+      markWeek(r.user_id, week);
       const area = r.area ?? "range";
       // Putts aren't "balls hit"; range and chipping balls are.
       const balls = area === "putting" ? 0 : r.total_balls ?? 0;
-      if (t >= weekStart) {
+      if (week === thisWeek) {
         const s = statsFor(r.user_id);
         s.sessions++;
         s.balls += balls;
         if (area === "putting") s.putting++;
         else if (area === "chipping") s.chipping++;
         else s.range++;
-      } else if (t >= lastWeekStart) {
+      } else if (week === lastWeek) {
         statsFor(r.user_id).lastWeekBalls += balls;
       }
     }
     for (const r of tests) {
       const t = Date.parse(r.completed_at);
       practiced(r.user_id, t);
-      if (t < weekStart || !r.total) continue;
+      const week = weekKey(t);
+      markWeek(r.user_id, week);
+      if (week !== thisWeek || !r.total) continue;
       const s = statsFor(r.user_id);
       s.tests++;
       const percent = Math.round((r.hits / r.total) * 100);
-      if (!s.bestTest || percent > s.bestTest.percent) s.bestTest = { name: TEST_NAMES[r.test_id] ?? "Test", percent };
+      // Built and putting tests are stored as custom:<id> with their name in club.
+      const name = r.test_id.startsWith("custom:") ? (r.club ?? "").trim() || "Your test" : TEST_NAMES[r.test_id] ?? "Test";
+      if (!s.bestTest || percent > s.bestTest.percent) s.bestTest = { name, percent };
     }
     for (const r of combines) {
       const t = Date.parse(r.completed_at);
       practiced(r.user_id, t);
-      if (t >= weekStart) statsFor(r.user_id).combines++;
+      const week = weekKey(t);
+      markWeek(r.user_id, week);
+      if (week === thisWeek) statsFor(r.user_id).combines++;
     }
     for (const r of rounds) {
-      if (Date.parse(r.recorded_at) >= weekStart) statsFor(r.user_id).rounds++;
+      // Index updates are not rounds. Rows from before the rounds migration
+      // have no kind and are skipped too.
+      if (r.kind !== "round") continue;
+      const week = weekKey(r.recorded_at);
+      // A round counts in the week it was played, like the calendar. A round
+      // backlogged from an earlier week doesn't count for the streak.
+      if (!r.logged_at || weekKey(r.logged_at) === week) markWeek(r.user_id, week);
+      if (week !== thisWeek) continue;
+      const s = statsFor(r.user_id);
+      if (r.round_type === "sim") s.simRounds++;
+      else s.rounds++;
+    }
+    for (const [id, s] of stats) {
+      const weeks = activeWeeks.get(id);
+      let cur = thisWeek;
+      while (weeks?.has(cur)) { s.streak++; cur = prevWeek(cur); }
     }
 
     const pitch = await loadPitch();
@@ -200,7 +248,7 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
       };
 
       const s = stats.get(p.id);
-      const activeThisWeek = !!s && (s.sessions + s.tests + s.combines + s.rounds) > 0;
+      const activeThisWeek = !!s && (s.sessions + s.tests + s.combines + s.rounds + s.simRounds) > 0;
       if (doRecap && activeThisWeek) {
         // Guard against a retried run sending twice.
         const lastRecap = p.last_recap_at ? Date.parse(p.last_recap_at) : 0;

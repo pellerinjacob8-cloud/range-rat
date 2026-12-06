@@ -58,7 +58,9 @@ export interface WeekStats {
   tests: number;
   bestTest: { name: string; percent: number } | null;
   combines: number;
-  rounds: number;
+  rounds: number;    // course rounds played this week
+  simRounds: number; // simulator rounds played this week
+  streak: number;    // weekly streak, counting this week
   lastWeekBalls: number;
 }
 
@@ -77,7 +79,7 @@ function ballsVsLastWeek(s: WeekStats): string | null {
 export function recapTip(s: WeekStats): string {
   if (s.tests === 0) return "Take a consistency test on the Test tab to see if your practice is sticking.";
   if (s.putting + s.chipping === 0) return "Add a putting or chipping session. It's one of the quickest ways to save strokes.";
-  if (s.rounds === 0) return "Played a round? Log it on your Profile so your practice can follow your game.";
+  if (s.rounds + s.simRounds === 0) return "Played a round? Log it on your Profile so your practice can follow your game.";
   return "You covered a lot this week. Keep it going with another range session.";
 }
 
@@ -99,7 +101,9 @@ export function recapEmail(r: Recipient, s: WeekStats, pitch: PitchInfo | null):
     rows.push(["Tests", s.bestTest ? `${s.tests} (best: ${s.bestTest.name} ${s.bestTest.percent}%)` : String(s.tests)]);
   }
   if (s.combines > 0) rows.push(["Combines", String(s.combines)]);
-  if (s.rounds > 0) rows.push(["Rounds logged", String(s.rounds)]);
+  if (s.rounds > 0) rows.push(["Rounds", String(s.rounds)]);
+  if (s.simRounds > 0) rows.push(["Sim rounds", String(s.simRounds)]);
+  if (s.streak > 0) rows.push(["Weekly streak", plural(s.streak, "week")]);
 
   const tip = recapTip(s);
   const card = `
@@ -128,6 +132,7 @@ export function recapEmail(r: Recipient, s: WeekStats, pitch: PitchInfo | null):
     s.sessions > 0 ? plural(s.sessions, "session") : null,
     s.sessions === 0 && s.tests > 0 ? plural(s.tests, "test") : null,
     s.sessions === 0 && s.tests === 0 && s.rounds > 0 ? plural(s.rounds, "round") : null,
+    s.sessions === 0 && s.tests === 0 && s.rounds === 0 && s.simRounds > 0 ? plural(s.simRounds, "sim round") : null,
   ].filter(Boolean);
   return {
     to: r.email,
