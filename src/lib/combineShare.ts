@@ -117,6 +117,15 @@ export function rememberTestShareVisit(code: string, score: string | undefined, 
   } catch {}
 }
 
+// A built in test's score link (/take): the setup waits on this device
+// (testShare.ts) and the Test tab starts it after signup or sign in.
+export function rememberTestTakeVisit(referral = true): void {
+  try {
+    if (referral) localStorage.setItem(REF_KEY, "test_take");
+    localStorage.setItem(LANDING_KEY, "/tests?take=1");
+  } catch {}
+}
+
 // A shared session's referral also carries its link code (random, never
 // typed text), so signups can be traced to the link that brought them.
 export function takeReferralSource(): { source: string; code?: string } | null {
@@ -143,7 +152,7 @@ export function takeLandingPath(): string {
   try {
     const path = localStorage.getItem(LANDING_KEY);
     localStorage.removeItem(LANDING_KEY);
-    if (path === "/combine") return path;
+    if (path === "/combine" || path === "/tests?take=1") return path;
     if (path && EMAIL_LANDINGS.includes(path)) return path;
     if (path && /^\/practice\?shared=[a-z0-9]{8}$/.test(path)) return path;
     if (path && /^\/tests\?shared=[a-z0-9]{8}(&s=\d{1,3}-\d{1,3})?$/.test(path)) return path;

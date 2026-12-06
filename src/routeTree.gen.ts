@@ -16,6 +16,7 @@ import { Route as LibraryRouteImport } from './routes/library'
 import { Route as TestsRouteImport } from './routes/tests'
 import { Route as ChippingRouteImport } from './routes/chipping'
 import { Route as ChallengeRouteImport } from './routes/challenge'
+import { Route as TakeRouteImport } from './routes/take'
 import { Route as SCodeRouteImport } from './routes/s.$code'
 import { Route as RoundWarmupRouteImport } from './routes/round-warmup'
 import { Route as ProfileRouteImport } from './routes/profile'
@@ -75,6 +76,11 @@ const TestsRoute = TestsRouteImport.update({
 const ChallengeRoute = ChallengeRouteImport.update({
   id: '/challenge',
   path: '/challenge',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const TakeRoute = TakeRouteImport.update({
+  id: '/take',
+  path: '/take',
   getParentRoute: () => rootRouteImport,
 } as any)
 const SCodeRoute = SCodeRouteImport.update({
@@ -212,6 +218,7 @@ export interface FileRoutesByFullPath {
   '/tests': typeof TestsRoute
   '/chipping': typeof ChippingRoute
   '/challenge': typeof ChallengeRoute
+  '/take': typeof TakeRoute
   '/s/$code': typeof SCodeRoute
   '/custom-session': typeof CustomSessionRoute
   '/games': typeof GamesRouteWithChildren
@@ -245,6 +252,7 @@ export interface FileRoutesByTo {
   '/tests': typeof TestsRoute
   '/chipping': typeof ChippingRoute
   '/challenge': typeof ChallengeRoute
+  '/take': typeof TakeRoute
   '/s/$code': typeof SCodeRoute
   '/custom-session': typeof CustomSessionRoute
   '/games': typeof GamesRouteWithChildren
@@ -279,6 +287,7 @@ export interface FileRoutesById {
   '/tests': typeof TestsRoute
   '/chipping': typeof ChippingRoute
   '/challenge': typeof ChallengeRoute
+  '/take': typeof TakeRoute
   '/s/$code': typeof SCodeRoute
   '/custom-session': typeof CustomSessionRoute
   '/games': typeof GamesRouteWithChildren
@@ -314,6 +323,7 @@ export interface FileRouteTypes {
     | '/tests'
     | '/chipping'
     | '/challenge'
+    | '/take'
     | '/s/$code'
     | '/custom-session'
     | '/games'
@@ -347,6 +357,7 @@ export interface FileRouteTypes {
     | '/tests'
     | '/chipping'
     | '/challenge'
+    | '/take'
     | '/s/$code'
     | '/custom-session'
     | '/games'
@@ -380,6 +391,7 @@ export interface FileRouteTypes {
     | '/tests'
     | '/chipping'
     | '/challenge'
+    | '/take'
     | '/s/$code'
     | '/custom-session'
     | '/games'
@@ -414,6 +426,7 @@ export interface RootRouteChildren {
   TestsRoute: typeof TestsRoute
   ChippingRoute: typeof ChippingRoute
   ChallengeRoute: typeof ChallengeRoute
+  TakeRoute: typeof TakeRoute
   SCodeRoute: typeof SCodeRoute
   GamesRoute: typeof GamesRouteWithChildren
   LoginRoute: typeof LoginRoute
@@ -483,6 +496,13 @@ declare module '@tanstack/react-router' {
       path: '/challenge'
       fullPath: '/challenge'
       preLoaderRoute: typeof ChallengeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/take': {
+      id: '/take'
+      path: '/take'
+      fullPath: '/take'
+      preLoaderRoute: typeof TakeRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/s/$code': {
@@ -698,6 +718,7 @@ const rootRouteChildren: RootRouteChildren = {
   TestsRoute: TestsRoute,
   ChippingRoute: ChippingRoute,
   ChallengeRoute: ChallengeRoute,
+  TakeRoute: TakeRoute,
   SCodeRoute: SCodeRoute,
   GamesRoute: GamesRouteWithChildren,
   LoginRoute: LoginRoute,
