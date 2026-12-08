@@ -78,13 +78,21 @@ export interface ShortSpec {
 }
 
 // A random block. "yardage" shows only a number (golfer picks the club);
-// "club" locks one club and draws targets around its stock carry. `seed`
-// is set when a run starts, so a resumed run keeps the same targets.
+// "mix" (Club and yardage) shows a club and a number for every ball, drawn
+// from `clubs`, the clubs whose carry fits the range plus one shorter and one
+// longer. "club" is the older one club mode, kept so saved blocks still run.
+// `seed` is set when a run starts, so a resumed run keeps the same targets.
 export interface RandomSpec {
   min: number;
   max: number;
-  mode: "yardage" | "club";
+  mode: "yardage" | "club" | "mix";
+  clubs?: RandomClub[];
   seed?: number;
+}
+
+export interface RandomClub {
+  name: string;
+  carry: number; // stock carry in yards (saved, or an estimate)
 }
 
 // A block the golfer scores ball by ball. Pass means at least `need` hits

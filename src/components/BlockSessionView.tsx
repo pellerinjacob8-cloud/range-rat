@@ -16,7 +16,7 @@ import type { PracticeBlock } from "@/lib/practicePlan";
 import { tallyOf, tapsForScore, type BlockTaps } from "@/lib/blockScores";
 import { BallSlots } from "@/components/BallSlots";
 import { loadRunMode, saveRunMode, type RunMode } from "@/lib/runMode";
-import { targetAt, targetsFor } from "@/lib/randomTargets";
+import { mixShotAt, targetAt, targetsFor } from "@/lib/randomTargets";
 import { useYardRounding } from "@/lib/yardRounding";
 import { breakLabel, distUnit, hitRule, hitWord, ruleTag, shortGuide, shortTag } from "@/lib/shortGame";
 
@@ -123,6 +123,8 @@ export function BlockSessionView({ blocks, index, onIndexChange, taps, onTapsCha
   const shotIndex = random ? Math.min(shotsTaken, Math.max(0, block.balls - 1)) : 0;
   const shownYards = random ? roundYds(targetAt(random, shotIndex)) : block?.yards ? roundYds(block.yards) : undefined;
   const moreShots = !!random && !tally && shotIndex < block.balls - 1;
+  // Club and yardage: the club for this ball comes with the number.
+  const mixClub = random ? mixShotAt(random, shotIndex)?.club : undefined;
   // The last ball of a block (or a one shot) moves on by itself after a
   // short beat, so the box can be seen filling. Not on the final block.
   const advanceTimer = useRef<number | null>(null);
@@ -246,7 +248,7 @@ export function BlockSessionView({ blocks, index, onIndexChange, taps, onTapsCha
                 {shownYards}<span className="ml-1.5 text-[40px] text-muted-foreground">yds</span>
               </h1>
               <p className="mt-1 font-display text-[28px] leading-tight text-primary">
-                {random.mode === "club" ? shownClub : "Pick your club"}
+                {mixClub ?? (random.mode === "club" ? shownClub : "Pick your club")}
               </p>
               <p className="mt-1 text-[13px] font-semibold tabular-nums text-muted-foreground">
                 Random {roundYds(random.min)} to {roundYds(random.max)} yds
@@ -567,7 +569,7 @@ function ChecklistView({
                   <span className="min-w-0 flex-1">
                     <span className="flex items-baseline gap-2">
                       <span className={cn("truncate text-[16px] font-bold", isDone && "text-muted-foreground line-through decoration-2")}>
-                        {b.short ? shortTag(b.short) : b.random ? (b.random.mode === "club" ? `${b.club}, random` : "Random") : b.altClub ? `${b.club} or ${b.altClub}` : b.club}
+                        {b.short ? shortTag(b.short) : b.random ? (b.random.mode === "mix" ? "Club and yardage" : b.random.mode === "club" ? `${b.club}, random` : "Random") : b.altClub ? `${b.club} or ${b.altClub}` : b.club}
                       </span>
                       <span className="shrink-0 text-[13px] font-semibold tabular-nums text-muted-foreground">
                         {b.balls} {b.unit === "balls" ? (b.balls === 1 ? "ball" : "balls") : b.unit}
@@ -580,7 +582,9 @@ function ChecklistView({
                     </span>
                     {b.random && (
                       <span className="mt-1 block text-[13px] font-bold leading-snug tabular-nums text-foreground">
-                        {targetsFor(b.random, b.balls).map(roundYds).join(" · ")}
+                        {b.random.mode === "mix"
+                          ? Array.from({ length: b.balls }, (_, k) => mixShotAt(b.random!, k)).map((m) => m ? `${m.club} ${roundYds(m.yards)}` : "").join(" · ")
+                          : targetsFor(b.random, b.balls).map(roundYds).join(" · ")}
                       </span>
                     )}
                   </span>
