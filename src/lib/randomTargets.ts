@@ -1,4 +1,4 @@
-import type { RandomSpec } from "./drills";
+import type { RandomClub, RandomSpec } from "./drills";
 
 // Random blocks: every ball gets a new target yardage inside a range. The
 // targets come from a seed kept on the running block, so a resumed session
@@ -23,6 +23,62 @@ export function clubRange(carry: number): { min: number; max: number } {
   return { min, max };
 }
 
+// Club and yardage: a shot can be up to 15% shorter than the club's stock
+// carry (a partial swing; 8% for a driver) or a little longer, never more
+// than 5%.
+const MIX_SHORT = 0.85;
+const MIX_SHORT_DRIVER = 0.92;
+const MIX_LONG = 1.05;
+// The shorter and longer extra clubs join only with this many yards of room
+// inside the range, so they never sit on one number at the edge.
+const MIX_EXTRA_ROOM = 5;
+export const MAX_MIX_CLUBS = 10;
+
+// The yards a club can sensibly hit inside the range, or null if none.
+function mixBand(club: RandomClub, min: number, max: number): { lo: number; hi: number } | null {
+  const short = /driver/i.test(club.name) ? MIX_SHORT_DRIVER : MIX_SHORT;
+  const lo = Math.max(min, Math.round(club.carry * short));
+  const hi = Math.min(max, Math.round(club.carry * MIX_LONG));
+  return lo <= hi ? { lo, hi } : null;
+}
+
+function roomy(club: RandomClub | undefined, min: number, max: number): club is RandomClub {
+  const band = club ? mixBand(club, min, max) : null;
+  return !!band && band.hi - band.lo >= MIX_EXTRA_ROOM;
+}
+
+// The clubs for a Club and yardage block: every club whose stock carry falls
+// inside the range, plus the next club shorter and the next club longer when
+// they can still reach a number inside it. A range no club fits gets the
+// nearest club. `clubs` holds the bag with carries (no putter).
+export function mixClubs(clubs: RandomClub[], min: number, max: number): RandomClub[] {
+  const lo = Math.min(min, max), hi = Math.max(min, max);
+  const sorted = clubs.filter((c) => c.carry > 0).sort((a, b) => b.carry - a.carry);
+  const inside = sorted.filter((c) => c.carry >= lo && c.carry <= hi);
+  const longer = [...sorted].reverse().find((c) => c.carry > hi);
+  const shorter = sorted.find((c) => c.carry < lo);
+  const pool = [
+    ...(roomy(longer, lo, hi) ? [longer] : []),
+    ...inside,
+    ...(roomy(shorter, lo, hi) ? [shorter] : []),
+  ];
+  if (pool.length === 0 && sorted.length > 0) {
+    const gap = (c: RandomClub) => (c.carry < lo ? lo - c.carry : c.carry - hi);
+    pool.push(sorted.reduce((best, c) => (gap(c) < gap(best) ? c : best)));
+  }
+  return pool.slice(0, MAX_MIX_CLUBS).map((c) => ({ name: c.name, carry: Math.round(c.carry) }));
+}
+
+function cleanClubs(raw: unknown): RandomClub[] {
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .filter((c): c is { name: string; carry: number } =>
+      !!c && typeof c === "object" && typeof (c as any).name === "string" && typeof (c as any).carry === "number" && Number.isFinite((c as any).carry))
+    .map((c) => ({ name: c.name.trim().slice(0, 30), carry: Math.round(c.carry) }))
+    .filter((c) => c.name && c.carry >= RANDOM_MIN_YARDS && c.carry <= RANDOM_MAX_YARDS)
+    .slice(0, MAX_MIX_CLUBS);
+}
+
 export function newSeed(): number {
   return Math.floor(Math.random() * 2 ** 31);
 }
@@ -38,14 +94,16 @@ export function cleanRandom(raw: unknown): { random: RandomSpec } | null {
   max = Math.min(max, RANDOM_MAX_YARDS);
   if (max < min) [min, max] = [max, min];
   if (max === min) max = Math.min(RANDOM_MAX_YARDS, min + 1);
-  const mode = r.mode === "club" ? "club" : "yardage";
+  const clubs = r.mode === "mix" ? cleanClubs(r.clubs) : [];
+  // A Club and yardage block with no clubs left shows a number only.
+  const mode = r.mode === "club" ? "club" : r.mode === "mix" && clubs.length ? "mix" : "yardage";
   const seed = num(r.seed);
-  return { random: { min, max, mode, seed: seed >= 0 ? seed : newSeed() } };
+  return { random: { min, max, mode, ...(mode === "mix" ? { clubs } : {}), seed: seed >= 0 ? seed : newSeed() } };
 }
 
-// Saved sessions and shares keep the range, not the seed.
+// Saved sessions and shares keep the range (and the clubs), not the seed.
 export function withoutSeed(spec: RandomSpec): RandomSpec {
-  return { min: spec.min, max: spec.max, mode: spec.mode };
+  return { min: spec.min, max: spec.max, mode: spec.mode, ...(spec.mode === "mix" && spec.clubs ? { clubs: spec.clubs } : {}) };
 }
 
 // Small seeded generator (mulberry32).
@@ -56,10 +114,39 @@ function rand01(seed: number): number {
   return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
 }
 
+function ballSeed(spec: RandomSpec, i: number, salt = 0): number {
+  return ((spec.seed ?? 0) + Math.imul(i + 1, 0x9e3779b1) + salt) >>> 0;
+}
+
+// Club and yardage, ball `i`: a club from the block's clubs and a number
+// near its stock carry, about three in four shorter than stock and the rest
+// a touch longer, always inside the range.
+export function mixShotAt(spec: RandomSpec, i: number): { club: string; yards: number } | null {
+  const clubs = spec.mode === "mix" ? spec.clubs ?? [] : [];
+  if (!clubs.length) return null;
+  const club = clubs[Math.floor(rand01(ballSeed(spec, i, 0x51ed27)) * clubs.length)];
+  const band = mixBand(club, spec.min, spec.max);
+  // A range no club reaches has only the nearest club: a number in the 10
+  // yards of the range closest to its carry.
+  if (!band) {
+    const near = club.carry < spec.min
+      ? { lo: spec.min, hi: Math.min(spec.max, spec.min + 10) }
+      : { lo: Math.max(spec.min, spec.max - 10), hi: spec.max };
+    return { club: club.name, yards: near.lo + Math.floor(rand01(ballSeed(spec, i)) * (near.hi - near.lo + 1)) };
+  }
+  const stock = Math.min(Math.max(club.carry, band.lo), band.hi);
+  const longer = rand01(ballSeed(spec, i, 0x2c1b3c6d)) >= 0.75;
+  let lo = band.lo, hi = band.hi;
+  if (longer && stock < band.hi) lo = stock + 1;
+  else if (!longer && stock > band.lo) hi = stock;
+  return { club: club.name, yards: lo + Math.floor(rand01(ballSeed(spec, i)) * (hi - lo + 1)) };
+}
+
 // The target for ball `i` (from 0), any whole yard inside the range.
 export function targetAt(spec: RandomSpec, i: number): number {
-  const seed = (spec.seed ?? 0) + Math.imul(i + 1, 0x9e3779b1);
-  return spec.min + Math.floor(rand01(seed >>> 0) * (spec.max - spec.min + 1));
+  const mix = mixShotAt(spec, i);
+  if (mix) return mix.yards;
+  return spec.min + Math.floor(rand01(ballSeed(spec, i)) * (spec.max - spec.min + 1));
 }
 
 export function targetsFor(spec: RandomSpec, balls: number): number[] {

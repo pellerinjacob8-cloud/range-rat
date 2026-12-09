@@ -1,18 +1,18 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { ChevronDown, ChevronLeft, ChevronUp, Copy, Minus, Pencil, Plus, Search, Shuffle, Target, Trash2, X } from "lucide-react";
 import { FREE_CUSTOM_LIMIT, isAtCustomFreeLimit, loadFavoritesAsync, saveCustomSessionAsync } from "@/lib/favorites";
 import { useAuth } from "@/context/AuthContext";
 import { ProModal } from "@/components/ProModal";
-import { CANONICAL_CLUBS, DRILLS_BY_GOAL, GOALS, type ClubGroup, type PuttBreak, type SessionDrill } from "@/lib/drills";
+import { CANONICAL_CLUBS, DRILLS_BY_GOAL, GOALS, type ClubGroup, type PuttBreak, type RandomClub, type SessionDrill } from "@/lib/drills";
 import {
   BREAKS, CHIP_CHIPS_YDS, CHIP_CIRCLES_FT, LAG_CIRCLE_FT, PUTT_CHIPS_FT, clampShort, distUnit, sectionForShort, shortTag,
 } from "@/lib/shortGame";
 import { fetchPlayableBag, fetchYardages, type Club, type YardageMap } from "@/lib/db";
 import { standardCarry } from "@/lib/shots";
 import { MAX_TARGET_YARDS } from "@/lib/practicePlan";
-import { RANDOM_MAX_YARDS, RANDOM_MIN_YARDS, RANDOM_PRESETS, clubRange } from "@/lib/randomTargets";
+import { RANDOM_MAX_YARDS, RANDOM_MIN_YARDS, RANDOM_PRESETS, mixClubs } from "@/lib/randomTargets";
 import { useYardRounding } from "@/lib/yardRounding";
 import { sortLongestFirst } from "@/lib/clubOrder";
 import { cn } from "@/lib/utils";
@@ -60,6 +60,20 @@ interface ClubOption {
   typical?: number; // a standard carry for this club, the starting point when nothing is saved
   noTarget?: boolean; // putter: no target yardage
 }
+
+// Club and yardage blocks draw from every club with a carry: the golfer's
+// saved one, else the standard estimate for that club.
+function randomPool(clubs: ClubOption[]): RandomClub[] {
+  return clubs
+    .filter((c) => !c.noTarget)
+    .map((c) => ({ name: c.name, carry: c.carry ?? c.typical ?? 0 }))
+    .filter((c) => c.carry > 0);
+}
+
+const MIX_CLUB = "Mixed clubs";
+
+// Opens Dial in from the Add block sheet without losing unsaved blocks.
+const DialInContext = createContext<() => void>(() => {});
 
 function canonicalFor(id: string | undefined, name: string) {
   return CANONICAL_CLUBS.find((c) => c.id === id) ?? CANONICAL_CLUBS.find((c) => c.name === name);
@@ -146,9 +160,9 @@ interface BlockValue {
   oneShot: boolean; // a single Make or Miss pressure shot
   yards?: number;   // target carry; filled from the club's saved yardage
   // Random block: a new target every ball inside rmin to rmax. "yardage"
-  // shows only the number; "club" locks one club around its stock carry.
+  // shows only the number; "mix" (Club and yardage) shows a club and a number.
   random: boolean;
-  rmode: "yardage" | "club";
+  rmode: "yardage" | "mix";
   rmin: number;
   rmax: number;
   // Putting and chipping. `dist` is feet on a putt, yards on a chip.
@@ -212,7 +226,7 @@ function ballsLabel(n: number) {
   return `${n} ${n === 1 ? "ball" : "balls"}`;
 }
 
-function toDrills(blocks: BuilderBlock[]): SessionDrill[] {
+function toDrills(blocks: BuilderBlock[], clubs: ClubOption[]): SessionDrill[] {
   return blocks.map((b) => {
     const base = {
       id: b.key,
@@ -238,14 +252,26 @@ function toDrills(blocks: BuilderBlock[]): SessionDrill[] {
     }
     return {
       ...base,
-      club: b.random && b.rmode === "yardage" ? ANY_CLUB : b.club || ANY_CLUB,
+      club: b.random ? (mixFor(b, clubs).length ? MIX_CLUB : ANY_CLUB) : b.club || ANY_CLUB,
       ...(!b.random && b.yards && b.club && b.club !== ANY_CLUB ? { yards: b.yards } : {}),
-      ...(b.random ? { random: { min: Math.min(b.rmin, b.rmax), max: Math.max(b.rmin, b.rmax), mode: b.rmode } } : {}),
+      ...(b.random ? { random: randomSpecFor(b, clubs) } : {}),
       ...(b.scored
         ? { score: { need: needFor(b), ...target, ...(b.radius ? { radius: b.radius } : {}) } }
         : {}),
     };
   });
+}
+
+// The clubs a Club and yardage block draws from (none for Yardage only).
+function mixFor(b: BlockValue, clubs: ClubOption[]): RandomClub[] {
+  if (b.rmode !== "mix") return [];
+  return mixClubs(randomPool(clubs), Math.min(b.rmin, b.rmax), Math.max(b.rmin, b.rmax));
+}
+
+function randomSpecFor(b: BlockValue, clubs: ClubOption[]) {
+  const min = Math.min(b.rmin, b.rmax), max = Math.max(b.rmin, b.rmax);
+  const mix = mixFor(b, clubs);
+  return mix.length ? { min, max, mode: "mix" as const, clubs: mix } : { min, max, mode: "yardage" as const };
 }
 
 // "Wedges · 30 balls", "Wedges and Irons · 40 balls", "Full bag · 60 balls".
@@ -419,7 +445,7 @@ export default function CustomSessionBuilderPage() {
         setProOpen(true);
         return;
       }
-      const fav = await saveCustomSessionAsync(name, toDrills(blocks));
+      const fav = await saveCustomSessionAsync(name, toDrills(blocks, clubs));
       if (andRun) {
         navigate({ to: "/practice", search: { run: fav.id } });
       } else {
@@ -442,7 +468,7 @@ export default function CustomSessionBuilderPage() {
         return;
       }
       const id = newTestId();
-      const drills = toDrills(blocks.map((b) => ({ ...b, scored: true })));
+      const drills = toDrills(blocks.map((b) => ({ ...b, scored: true })), clubs);
       await saveCustomTest({ id, name, blocks: drills, createdAt: Date.now() });
       track("custom_test_built", { blocks: drills.length, balls: totalBalls });
       if (andRun) {
@@ -457,7 +483,17 @@ export default function CustomSessionBuilderPage() {
     }
   };
 
+  // Dial in leaves the builder, which keeps no draft, so ask first when
+  // there are blocks on screen.
+  const openDialIn = () => {
+    if (blocks.length === 0) { navigate({ to: "/dial-in" }); return; }
+    toast("Your blocks here aren't saved yet.", {
+      action: { label: "Go to Dial in", onClick: () => navigate({ to: "/dial-in" }) },
+    });
+  };
+
   return (
+    <DialInContext.Provider value={openDialIn}>
     <div className="min-h-screen bg-background flex flex-col">
       {/* Nav bar and running total, pinned to the top */}
       <div className="sticky top-0 z-20 bg-background/95 backdrop-blur border-b border-border">
@@ -594,6 +630,7 @@ export default function CustomSessionBuilderPage() {
         feature={isTest ? "Custom tests" : "Custom sessions"}
       />
     </div>
+    </DialInContext.Provider>
   );
 }
 
@@ -675,7 +712,7 @@ function AddBlockSheet({
     : value.kind === "chip"
       ? value.club !== ""
       : value.random
-        ? value.rmode === "yardage" || (value.club !== "" && value.club !== ANY_CLUB)
+        ? true
         : value.club !== "";
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
@@ -815,7 +852,7 @@ function BlockCard({
             ) : block.random ? (
               <>
                 <Shuffle className="h-4 w-4 shrink-0 text-primary" aria-label="Random" />
-                <span className="truncate text-[16px] font-bold">{block.rmode === "club" && block.club ? block.club : "Random"}</span>
+                <span className="truncate text-[16px] font-bold">{block.rmode === "mix" ? "Club and yardage" : "Random"}</span>
                 <span className="shrink-0 text-[13px] font-semibold tabular-nums text-muted-foreground">
                   {Math.min(block.rmin, block.rmax)} to {Math.max(block.rmin, block.rmax)}
                 </span>
@@ -973,35 +1010,7 @@ function BlockEditor({
   const options = clubs.some((c) => c.name === value.club) || !value.club || value.club === ANY_CLUB
     ? clubs
     : [{ name: value.club, short: value.club }, ...clubs];
-  // Club control: every club with a carry (no putter), no Any club.
-  const randomClubs = options.filter((c) => !("noTarget" in c && c.noTarget));
-  const pickRandomClub = (club: string) => {
-    const opt = clubs.find((c) => c.name === club);
-    const carry = opt?.carry ?? opt?.typical ?? 150;
-    const r = clubRange(carry);
-    onChange({ club, group: opt?.group, rmin: r.min, rmax: r.max });
-  };
-  const setRandom = (on: boolean) => {
-    if (!on) { onChange({ random: false }); return; }
-    if (value.rmode === "club" && value.club && value.club !== ANY_CLUB) {
-      const opt = clubs.find((c) => c.name === value.club);
-      const r = clubRange(opt?.carry ?? opt?.typical ?? 150);
-      onChange({ random: true, oneShot: false, rmin: r.min, rmax: r.max });
-    } else {
-      onChange({ random: true, oneShot: false, rmode: "yardage" });
-    }
-  };
-  const setMode = (rmode: "yardage" | "club") => {
-    if (rmode === value.rmode) return;
-    if (rmode === "club" && value.club && value.club !== ANY_CLUB && randomClubs.some((c) => c.name === value.club)) {
-      onChange({ rmode });
-      pickRandomClub(value.club);
-    } else if (rmode === "club") {
-      onChange({ rmode, club: "" });
-    } else {
-      onChange({ rmode, rmin: 100, rmax: 150 });
-    }
-  };
+  const setRandom = (on: boolean) => onChange(on ? { random: true, oneShot: false } : { random: false });
 
   // Chipping: any club but driver, woods and putter.
   const chipClubs = options.filter((c) => !("noTarget" in c && c.noTarget) && c.group !== "driver" && c.group !== "woods");
@@ -1067,16 +1076,9 @@ function BlockEditor({
       {value.random ? (
         <RandomFields
           value={value}
-          onMode={setMode}
+          onMode={(rmode) => onChange({ rmode })}
           onRange={(rmin, rmax) => onChange({ rmin, rmax })}
-          clubs={randomClubs}
-          onClub={pickRandomClub}
-          compact={compact}
-          carryNote={value.rmode === "club" && value.club
-            ? clubOpt?.carry
-              ? `From your ${clubOpt.carry} yd carry with the ${value.club}.`
-              : `From a typical ${value.club} carry. Save yours in Yardages for your own range.`
-            : undefined}
+          clubs={clubs}
         />
       ) : (
       <>
@@ -1293,30 +1295,29 @@ function RandomFields({
   onMode,
   onRange,
   clubs,
-  onClub,
-  compact,
-  carryNote,
 }: {
   value: BlockValue;
-  onMode: (m: "yardage" | "club") => void;
+  onMode: (m: "yardage" | "mix") => void;
   onRange: (min: number, max: number) => void;
   clubs: ClubOption[];
-  onClub: (club: string) => void;
-  compact: boolean;
-  carryNote?: string;
 }) {
   const min = Math.min(value.rmin, value.rmax);
   const max = Math.max(value.rmin, value.rmax);
   const preset = RANDOM_PRESETS.find((p) => p.min === min && p.max === max);
   const [custom, setCustom] = useState(!preset);
-  const showInputs = value.rmode === "club" ? !!value.club : custom || !preset;
+  const openDialIn = useContext(DialInContext);
+  const mix = value.rmode === "mix";
+  // No saved carries at all: Club and yardage runs on standard estimates.
+  const estimated = mix && !clubs.some((c) => c.carry);
+  const mixList = mix ? mixFor(value, clubs) : [];
+  const shortOf = (name: string) => clubs.find((c) => c.name === name)?.short ?? name;
   return (
     <div className="animate-in fade-in duration-200">
       <Label>Mode</Label>
       <div className="grid grid-cols-2 gap-1.5">
         {([
           { m: "yardage", title: "Yardage only", sub: "A number. You pick the club." },
-          { m: "club", title: "Club control", sub: "One club, different distances." },
+          { m: "mix", title: "Club and yardage", sub: "A club and a number. Hit that shot." },
         ] as const).map(({ m, title, sub }) => (
           <button
             key={m}
@@ -1333,57 +1334,28 @@ function RandomFields({
           </button>
         ))}
       </div>
-
-      {value.rmode === "club" ? (
-        <>
-          <Label>Club</Label>
-          {compact ? (
-            <div className="-mx-3.5 flex gap-1.5 overflow-x-auto px-3.5 pb-1">
-              {clubs.map((c) => (
-                <Chip key={c.name} active={value.club === c.name} onClick={() => onClub(c.name)} label={c.name}>{c.short}</Chip>
-              ))}
-            </div>
-          ) : (
-            <div className="grid grid-cols-4 gap-1.5">
-              {clubs.map((c) => (
-                <button
-                  key={c.name}
-                  type="button"
-                  onClick={() => onClub(c.name)}
-                  aria-pressed={value.club === c.name}
-                  aria-label={c.name}
-                  className={cn(
-                    "h-12 truncate rounded-[12px] border px-1 text-[14px] font-bold transition-colors",
-                    value.club === c.name ? "border-primary bg-primary text-primary-foreground" : "border-border bg-background active:bg-muted",
-                  )}
-                >
-                  {c.short}
-                </button>
-              ))}
-            </div>
-          )}
-          {value.club && <Label>Range</Label>}
-        </>
-      ) : (
-        <>
-          <Label>Range</Label>
-          <div className="grid grid-cols-3 gap-1.5">
-            {RANDOM_PRESETS.map((p) => (
-              <Chip
-                key={`${p.min}-${p.max}`}
-                active={!custom && preset === p}
-                onClick={() => { setCustom(false); onRange(p.min, p.max); }}
-                className="w-full px-1"
-              >
-                {p.min} to {p.max}
-              </Chip>
-            ))}
-            <Chip active={custom || !preset} onClick={() => setCustom(true)} className="w-full px-1">Custom</Chip>
-          </div>
-        </>
+      {estimated && (
+        <button type="button" onClick={openDialIn} className="mt-2 block w-full text-center text-[12.5px] leading-snug text-muted-foreground active:text-foreground">
+          Using estimated yardages. <span className="font-semibold text-primary">Dial in yours</span> for a better fit.
+        </button>
       )}
 
-      {showInputs && (
+      <Label>Range</Label>
+      <div className="grid grid-cols-3 gap-1.5">
+        {RANDOM_PRESETS.map((p) => (
+          <Chip
+            key={`${p.min}-${p.max}`}
+            active={!custom && preset === p}
+            onClick={() => { setCustom(false); onRange(p.min, p.max); }}
+            className="w-full px-1"
+          >
+            {p.min} to {p.max}
+          </Chip>
+        ))}
+        <Chip active={custom || !preset} onClick={() => setCustom(true)} className="w-full px-1">Custom</Chip>
+      </div>
+
+      {(custom || !preset) && (
         <div className="mt-2.5 flex items-center justify-center gap-2">
           <YardsInput label="Shortest target" value={min} onCommit={(n) => onRange(n, max)} />
           <span className="text-[15px] font-bold text-muted-foreground">to</span>
@@ -1391,12 +1363,12 @@ function RandomFields({
           <span className="text-[15px] font-bold text-muted-foreground">yds</span>
         </div>
       )}
-      {value.rmode === "club" && value.club && carryNote && (
-        <p className="mt-2 text-center text-[12.5px] leading-snug text-muted-foreground">{carryNote}</p>
-      )}
-      {(value.rmode === "yardage" || value.club) && (
-        <p className="mt-2 text-center text-[13px] font-semibold text-muted-foreground">
-          Every ball gets a new target between <span className="text-foreground">{min}</span> and <span className="text-foreground">{max}</span> yds.
+      <p className="mt-2 text-center text-[13px] font-semibold text-muted-foreground">
+        Every ball gets {mix ? "a club and " : ""}a new target between <span className="text-foreground">{min}</span> and <span className="text-foreground">{max}</span> yds.
+      </p>
+      {mixList.length > 0 && (
+        <p className="mt-1 text-center text-[12.5px] leading-snug text-muted-foreground">
+          Clubs: {mixList.map((c) => shortOf(c.name)).join(", ")}
         </p>
       )}
     </div>
