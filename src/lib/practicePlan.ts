@@ -37,6 +37,19 @@ export interface PracticeBlock {
   yards?: number;     // target carry in yards from a custom session
   random?: RandomSpec; // random block: a new target every ball
   short?: ShortSpec;   // putting or chipping block from a custom session
+  // Wedge blocks: shown as "Wedge" with a pick of the golfer's own wedges.
+  // Each option carries its own cue and target, so the numbers follow the
+  // pick. `wedgeGroup` ties blocks that share a club (the three warm-ups).
+  wedges?: WedgeOption[];
+  wedgeGroup?: string;
+}
+
+export interface WedgeOption {
+  club: string;
+  label: string; // PW, GW, SW, LW
+  cue: string;
+  detail: string;
+  yards?: number;
 }
 
 export interface PlanOptions {
@@ -430,6 +443,7 @@ export function buildPlan(
   const picked = new Map<string, ResolvedClub>();
   const byId = new Map<string, PracticeBlock>();
   const templateOf = new Map<string, { t: Template; club: ResolvedClub }>();
+  const bagWedges = wedgesInBag(bag);
 
   for (const t of TEMPLATES) {
     const boosted = !!boost && boost.ids.includes(t.id);
@@ -458,6 +472,30 @@ export function buildPlan(
     const target = scoringTarget(t, club, yardages);
     templateOf.set(t.id, { t, club });
 
+    // "Wedge" blocks: the golfer picks which wedge from their own bag. The
+    // warm-ups share warm-1's club, so they share its pick too.
+    const group = typeof t.slot === "object" ? t.slot.same : t.id;
+    const groupSlot = group === t.id ? t.slot : TEMPLATES.find((x) => x.id === group)?.slot;
+    let wedges: WedgeOption[] | undefined;
+    if ((groupSlot === "wedge" || groupSlot === "full-wedge") && bagWedges.some((w) => w.name === club.name)) {
+      const avoid = new Set((t.avoidSameAs ?? []).map((id) => picked.get(id)?.name).filter(Boolean) as string[]);
+      const pool = bagWedges.filter((w) => w.name === club.name || !avoid.has(w.name));
+      if (pool.length > 1) {
+        // The planned club first, then the rest from most loft down to least.
+        wedges = [club, ...pool.filter((w) => w.name !== club.name)].map((w) => {
+          const wy = yardsFor(w, yardages);
+          const wt = scoringTarget(t, w, yardages);
+          return {
+            club: w.name,
+            label: WEDGE_LABEL[canonicalFor({ id: w.id ?? "", name: w.name })?.id ?? ""] ?? w.name,
+            cue: fill(t.cue[opts.level], wy, wt),
+            detail: fill(t.detail[opts.level], wy, wt),
+            ...(wt ? { yards: wt } : {}),
+          };
+        });
+      }
+    }
+
     byId.set(t.id, {
       id: t.id,
       section: t.section,
@@ -469,6 +507,7 @@ export function buildPlan(
       detail: fill(t.detail[opts.level], yds, target),
       forYou: boosted || balanced || undefined,
       ...(target ? { yards: target } : {}),
+      ...(wedges ? { wedges, wedgeGroup: group } : {}),
     });
   }
   // Pro plans list their blocks in session order; Standard follows template order.
@@ -496,18 +535,20 @@ export function buildPlan(
         return;
       }
       const id = `${b.id}-${k + 1}`;
+      // Pieces after the first move to a new club, so they lose the wedge pick.
+      const base: PracticeBlock = { ...b, wedges: undefined, wedgeGroup: undefined };
       // Driver blocks: the second block is a tight fairway, safe club first.
       if (meta.club.name === ladder.driver?.name || b.club === "Driver") {
         const safe = k === 1 ? safeClub(ladder, b.club) : null;
         if (safe) {
           out.push({
-            ...b, id, balls, club: safe.name, altClub: b.club,
+            ...base, id, balls, club: safe.name, altClub: b.club,
             cue: TIGHT_FAIRWAY.cue[opts.level],
             detail: TIGHT_FAIRWAY.detail[opts.level],
           });
           return;
         }
-        out.push({ ...b, id, balls });
+        out.push({ ...base, id, balls });
         return;
       }
       const club = nextClub(ladder, prev ?? meta.club, used, b.area);
@@ -515,7 +556,7 @@ export function buildPlan(
       prev = club;
       const yds = yardsFor(club, yardages);
       out.push({
-        ...b, id, balls, club: club.name,
+        ...base, id, balls, club: club.name,
         cue: fill(meta.t.cue[opts.level], yds),
         detail: fill(meta.t.detail[opts.level], yds),
       });
@@ -542,6 +583,33 @@ function scoringLaps(blocks: PracticeBlock[], counts: number[]): PracticeBlock[]
     }
   }
   return out;
+}
+
+const WEDGE_LABEL: Record<string, string> = { pw: "PW", gw: "GW", sw: "SW", lw: "LW" };
+const WEDGE_ORDER = ["pw", "gw", "sw", "lw"];
+
+// The golfer's own pitching, gap, sand and lob wedges, in that order.
+function wedgesInBag(bag: BagClubLike[]): ResolvedClub[] {
+  const out: ResolvedClub[] = [];
+  for (const id of WEDGE_ORDER) {
+    const hit = bag.find((b) => canonicalFor(b)?.id === id);
+    if (hit && !out.some((w) => w.name === hit.name)) out.push({ name: hit.name, id: hit.id });
+  }
+  return out;
+}
+
+// Applies a wedge pick to a block and to the blocks after it that share its
+// club (the warm-ups), so the club, cue and target all follow the pick.
+export function pickWedge(blocks: PracticeBlock[], index: number, club: string): PracticeBlock[] {
+  const group = blocks[index]?.wedgeGroup;
+  return blocks.map((b, i) => {
+    if (i !== index && !(group && i > index && b.wedgeGroup === group)) return b;
+    const opt = b.wedges?.find((w) => w.club === club);
+    if (!opt) return b;
+    const next: PracticeBlock = { ...b, club: opt.club, cue: opt.cue, detail: opt.detail, yards: opt.yards };
+    if (!next.yards) delete next.yards;
+    return next;
+  });
 }
 
 // Wedge targets come from the golfer's saved yardages for that club.
