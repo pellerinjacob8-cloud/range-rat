@@ -4,6 +4,7 @@ import { ensureSentry, Sentry } from "./_sentry.js";
 import { getSupabaseAdmin } from "./_config.js";
 import { loadPitch, sendBatch, unsubscribeUrl, type OutgoingEmail } from "./_email.js";
 import { nudgeEmail, recapEmail, type Recipient, type WeekStats } from "./_emailTemplates.js";
+import { buildOwnerReport, sendOwnerReport } from "./_ownerReport.js";
 
 // Daily email job, run by Vercel Cron at 23:00 UTC (6 PM Eastern in winter,
 // 7 PM in summer). Hobby plan crons run once a day, somewhere in that hour.
@@ -11,6 +12,8 @@ import { nudgeEmail, recapEmail, type Recipient, type WeekStats } from "./_email
 //     practice (or past signup if they never practiced), within the last 60 days.
 //   Sundays (Eastern): weekly recap to golfers who did something this week
 //     (Monday to Sunday Eastern, the same week the app's streak uses).
+//   Sundays (Eastern), after the recaps: the Sunday numbers email to the
+//     owner only (SIGNUP_NOTIFY_EMAIL), see _ownerReport.ts.
 // Skips anyone with emails_enabled = false. Until supabase-migration-emails.sql
 // runs, it does nothing.
 //
@@ -20,7 +23,8 @@ import { nudgeEmail, recapEmail, type Recipient, type WeekStats } from "./_email
 //
 // Manual check without sending: GET /api/email-cron?dry=1 with the same
 // Authorization header returns who would get what. Add &recap=1 to include
-// the recap on a day that isn't Sunday.
+// the recap on a day that isn't Sunday, or &owner=1 to see the owner's
+// Sunday numbers email text.
 
 const DAY = 24 * 60 * 60 * 1000;
 const NUDGE_AFTER_DAYS = 14;
@@ -120,6 +124,7 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
   const now = new Date();
   const nowMs = now.getTime();
   const doRecap = isSundayEastern(now) || (dry && url.searchParams.get("recap") === "1");
+  const doOwner = isSundayEastern(now) || (dry && url.searchParams.get("owner") === "1");
 
   try {
     const supabase = getSupabaseAdmin();
@@ -265,6 +270,11 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
       }
     }
 
+    const ownerTo = process.env.SIGNUP_NOTIFY_EMAIL?.trim();
+    const makeOwnerReport = () => buildOwnerReport({
+      supabase, thisWeek, weekKey, authUsers, profiles: (profiles ?? []) as ProfileRow[],
+    });
+
     if (dry) {
       res.writeHead(200);
       res.end(JSON.stringify({
@@ -272,6 +282,7 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
         recapDay: doRecap,
         recaps: recaps.map((r) => ({ to: r.email.to, subject: r.email.subject })),
         nudges: nudges.map((n) => ({ to: n.email.to, subject: n.email.subject })),
+        ...(doOwner ? { owner: ownerTo ? await makeOwnerReport() : "SIGNUP_NOTIFY_EMAIL not set" } : {}),
       }));
       return;
     }
@@ -292,8 +303,20 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
     const recapsSent = await send(recaps, "last_recap_at");
     const nudgesSent = await send(nudges, "last_nudge_at");
 
+    // Owner's Sunday numbers, after the golfer emails. A failure here is
+    // logged and never affects the recaps or nudges above.
+    let ownerSent = false;
+    if (doOwner && ownerTo) {
+      try {
+        ownerSent = await sendOwnerReport(ownerTo, thisWeek, await makeOwnerReport());
+      } catch (err) {
+        Sentry.captureException(err);
+        console.error("email-cron: owner report error:", err);
+      }
+    }
+
     res.writeHead(200);
-    res.end(JSON.stringify({ recapsSent, nudgesSent }));
+    res.end(JSON.stringify({ recapsSent, nudgesSent, ownerSent }));
   } catch (err: any) {
     Sentry.captureException(err);
     console.error("email-cron error:", err);
