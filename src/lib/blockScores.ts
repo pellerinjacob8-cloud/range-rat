@@ -95,6 +95,27 @@ export interface SavedBlockScore {
 export interface SavedBlockScores {
   source?: string; // the saved session (favorite) id it was run from
   blocks: SavedBlockScore[];
+  // Balls from putting and chipping blocks in this session (saved from
+  // 2026-12-09), so Profile can split Balls hit into range, putting and
+  // chipping. The session's total_balls still includes them.
+  shortBalls?: ShortBalls;
+}
+
+export interface ShortBalls {
+  putt?: number;
+  chip?: number;
+}
+
+// Putting and chipping balls in the blocks a golfer finished, or undefined.
+export function shortBallsOf(blocks: PracticeBlock[]): ShortBalls | undefined {
+  let putt = 0, chip = 0;
+  for (const b of blocks) {
+    if (!b.short || b.unit !== "balls") continue;
+    if (b.short.kind === "putt") putt += b.balls;
+    else chip += b.balls;
+  }
+  if (!putt && !chip) return undefined;
+  return { ...(putt ? { putt } : {}), ...(chip ? { chip } : {}) };
 }
 
 export function passed(b: SavedBlockScore): boolean {
@@ -120,6 +141,16 @@ export function scoredShotsLine(blocks: SavedBlockScore[]): string {
   const balls = blocks.reduce((n, b) => n + b.balls, 0);
   const pct = balls ? Math.round((hits / balls) * 100) : 0;
   return `Scored shots: ${hits} of ${balls} · ${pct}%`;
+}
+
+// "Holed 14 of 20" across the putting blocks scored on makes (not lag or
+// pressure blocks), or null when there are none.
+export function holedLine(blocks: SavedBlockScore[]): string | null {
+  const putts = blocks.filter((b) => / ft putt$/.test(b.club) && b.putts === undefined);
+  if (putts.length === 0) return null;
+  const hits = putts.reduce((n, b) => n + b.hits, 0);
+  const balls = putts.reduce((n, b) => n + b.balls, 0);
+  return `Holed ${hits} of ${balls}`;
 }
 
 export function passLine(blocks: SavedBlockScore[]): string {
@@ -148,6 +179,11 @@ export function parseSavedScores(raw: unknown): SavedBlockScores | undefined {
       };
     })
     .filter((b): b is SavedBlockScore => b !== null);
-  if (blocks.length === 0) return undefined;
-  return { ...(typeof r.source === "string" ? { source: r.source } : {}), blocks };
+  const sb = r.shortBalls && typeof r.shortBalls === "object" ? (r.shortBalls as Record<string, unknown>) : null;
+  const putt = sb ? num(sb.putt) : NaN, chip = sb ? num(sb.chip) : NaN;
+  const shortBalls: ShortBalls | undefined = putt > 0 || chip > 0
+    ? { ...(putt > 0 ? { putt } : {}), ...(chip > 0 ? { chip } : {}) }
+    : undefined;
+  if (blocks.length === 0 && !shortBalls) return undefined;
+  return { ...(typeof r.source === "string" ? { source: r.source } : {}), blocks, ...(shortBalls ? { shortBalls } : {}) };
 }

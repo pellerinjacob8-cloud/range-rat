@@ -1,5 +1,5 @@
-import { useEffect, useState } from "react";
-import { Check, Flag, MapPin, X } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { Check, ChevronDown, Flag, MapPin, X } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -21,14 +21,19 @@ import {
   type StationResult,
 } from "@/lib/putting";
 
-// Per-ball make/miss row (checks then x's). Purely cosmetic ordering — the
-// data model stores a count, not a sequence.
-function BallRow({ makes, ballCount, size = "sm" }: { makes: number; ballCount: number; size?: "sm" | "md" }) {
-  const dim = size === "sm" ? "h-4 w-4" : "h-5 w-5";
-  const icon = size === "sm" ? "h-2.5 w-2.5" : "h-3 w-3";
+// Per-ball make/miss row (checks then x's), in the same look as the range
+// ball boxes: green check for holed, soft red X for missed. With no score
+// yet (makes null) every box is an empty dashed circle. Purely cosmetic
+// ordering: the data model stores a count, not a sequence.
+function BallRow({ makes, ballCount, size = "sm" }: { makes: number | null; ballCount: number; size?: "sm" | "md" | "lg" }) {
+  const dim = size === "sm" ? "h-4 w-4" : size === "md" ? "h-5 w-5" : "h-8 w-8";
+  const icon = size === "sm" ? "h-2.5 w-2.5" : size === "md" ? "h-3 w-3" : "h-4 w-4";
   return (
-    <div className="flex flex-wrap justify-center gap-1">
+    <div className={cn("flex flex-wrap justify-center", size === "lg" ? "gap-2" : "gap-1")}>
       {Array.from({ length: ballCount }, (_, i) => {
+        if (makes === null) {
+          return <span key={i} className={cn("rounded-full border-2 border-dashed border-border", dim)} />;
+        }
         const made = i < makes;
         return (
           <span
@@ -36,13 +41,38 @@ function BallRow({ makes, ballCount, size = "sm" }: { makes: number; ballCount: 
             className={cn(
               "flex items-center justify-center rounded-full",
               dim,
-              made ? "bg-primary/15 text-primary" : "bg-muted text-muted-foreground/60",
+              size === "lg" && "rr-pop",
+              made ? "bg-ok/15 text-ok" : "bg-destructive/10 text-destructive/80",
             )}
           >
             {made ? <Check className={icon} strokeWidth={3} /> : <X className={icon} strokeWidth={3} />}
           </span>
         );
       })}
+    </div>
+  );
+}
+
+// Why and Good for a station, in a closed dropdown so the screen leads with
+// the distance, the break and the score.
+function DetailsDropdown({ why, good }: { why: string; good: string }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="w-full max-w-[320px] text-left">
+      <button
+        type="button"
+        onClick={() => setOpen((o) => !o)}
+        aria-expanded={open}
+        className="mx-auto flex h-9 items-center gap-1 px-3 text-[13px] font-bold text-primary"
+      >
+        Details <ChevronDown className={cn("h-4 w-4 transition-transform duration-200", open && "rotate-180")} />
+      </button>
+      {open && (
+        <div className="mt-1 rounded-[14px] border border-border bg-card px-4 py-3">
+          <p className="text-[13.5px] leading-snug text-muted-foreground"><span className="font-bold text-foreground">Why: </span>{why}</p>
+          <p className="mt-1.5 text-[13.5px] leading-snug text-muted-foreground"><span className="font-bold text-foreground">Good: </span>{good}</p>
+        </div>
+      )}
     </div>
   );
 }
@@ -72,6 +102,16 @@ export function PuttingSessionView({
   // Each station opens on a "go find this putt" screen; tapping Start drops
   // into the tap-to-score sets. Resets whenever a new station begins.
   const [stationStarted, setStationStarted] = useState(false);
+  // The number just tapped: its button stays filled and the ball boxes show
+  // the score for a short beat before the next set, so the press is obvious.
+  // Tapping another number in that beat changes it.
+  const [pending, setPending] = useState<number | null>(null);
+  const pendingTimer = useRef<number | null>(null);
+  const clearPending = () => {
+    if (pendingTimer.current !== null) window.clearTimeout(pendingTimer.current);
+    pendingTimer.current = null;
+  };
+  useEffect(() => clearPending, []);
 
   const stationIdx = results.length;
   const station = stations[stationIdx];
@@ -112,6 +152,16 @@ export function PuttingSessionView({
     } else {
       onProgress(stations, results, updatedSets);
     }
+  };
+
+  const tapMakes = (makes: number) => {
+    clearPending();
+    setPending(makes);
+    pendingTimer.current = window.setTimeout(() => {
+      pendingTimer.current = null;
+      setPending(null);
+      recordMakes(makes);
+    }, 750);
   };
 
   const extendLadder = () => {
@@ -225,9 +275,8 @@ export function PuttingSessionView({
               </div>
             </div>
 
-            <div className="mt-3 w-full max-w-[320px] text-left">
-              <p className="text-[13.5px] leading-snug text-muted-foreground"><span className="font-bold text-foreground">Why: </span>{stationGuide(station).why}</p>
-              <p className="mt-1.5 text-[13.5px] leading-snug text-muted-foreground"><span className="font-bold text-foreground">Good: </span>{stationGuide(station).good}</p>
+            <div className="mt-3 flex w-full justify-center">
+              <DetailsDropdown key={stationIdx} {...stationGuide(station)} />
             </div>
 
             <div className="mt-6 flex items-center gap-2 text-[14px] font-semibold text-muted-foreground">
@@ -300,16 +349,33 @@ export function PuttingSessionView({
               : `Putt all ${config.ballCount} balls. How many did you make?`}
           </p>
 
+          {/* The set's ball boxes: empty until a number is tapped, then a green
+              check for each one holed and a soft red X for each miss. */}
+          <div className="mt-5 w-full max-w-[340px]" aria-live="polite">
+            <p className={cn("font-stats text-[22px] leading-none tabular-nums", pending === null ? "text-muted-foreground" : "text-foreground")}>
+              {pending ?? "–"} of {config.ballCount} {isLong ? `inside ${LONG_TARGET_FT} ft` : "holed"}
+            </p>
+            <div className="mt-2.5">
+              <BallRow key={pending ?? "empty"} makes={pending} ballCount={config.ballCount} size="lg" />
+            </div>
+          </div>
+
           {/* Score entry: high-contrast, oversized targets (used outdoors in
-              sunlight). Zero sits apart — "none dropped" is its own outcome. */}
-          <div className="mt-8 w-full max-w-[340px] space-y-2.5">
+              sunlight). Zero sits apart: "none dropped" is its own outcome. */}
+          <div className="mt-6 w-full max-w-[340px] space-y-2.5">
             <div className="grid grid-cols-4 gap-2.5">
               {Array.from({ length: config.ballCount }, (_, i) => i + 1).map((n) => (
                 <button
                   key={n}
                   type="button"
-                  onClick={() => recordMakes(n)}
-                  className="h-16 rounded-xl border-2 border-border bg-card font-stats text-[24px] tabular-nums text-foreground transition-colors active:border-primary active:bg-primary active:text-primary-foreground"
+                  onClick={() => tapMakes(n)}
+                  aria-pressed={pending === n}
+                  className={cn(
+                    "h-16 rounded-xl border-2 font-stats text-[24px] tabular-nums transition-colors",
+                    pending === n
+                      ? "border-primary bg-primary text-primary-foreground"
+                      : "border-border bg-card text-foreground active:border-primary active:bg-primary active:text-primary-foreground",
+                  )}
                 >
                   {n}
                 </button>
@@ -317,8 +383,14 @@ export function PuttingSessionView({
             </div>
             <button
               type="button"
-              onClick={() => recordMakes(0)}
-              className="h-12 w-full rounded-xl border-2 border-dashed border-border bg-transparent text-[13px] font-bold uppercase tracking-[0.1em] text-muted-foreground transition-colors active:bg-muted"
+              onClick={() => tapMakes(0)}
+              aria-pressed={pending === 0}
+              className={cn(
+                "h-12 w-full rounded-xl border-2 text-[13px] font-bold uppercase tracking-[0.1em] transition-colors",
+                pending === 0
+                  ? "border-primary bg-primary text-primary-foreground"
+                  : "border-dashed border-border bg-transparent text-muted-foreground active:bg-muted",
+              )}
             >
               {isLong ? "None inside" : "Missed 'em all"} · 0
             </button>

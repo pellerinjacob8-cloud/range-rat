@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { ArrowLeftRight, Check, ChevronLeft, Lightbulb, ListChecks, Shuffle, Sparkles, Target, Undo2, X } from "lucide-react";
+import { ArrowLeftRight, Check, ChevronDown, ChevronLeft, Lightbulb, ListChecks, Shuffle, Sparkles, Target, Undo2, X } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import {
@@ -30,6 +30,7 @@ interface BlockSessionViewProps {
   onTapsChange?: (blockId: string, taps: string) => void;
   checked?: string[];                             // Checklist mode: blocks checked off
   onCheckedChange?: (ids: string[]) => void;
+  onPickWedge?: (index: number, club: string) => void; // "Wedge" blocks: which wedge from the bag
   // Guided passes how many blocks were done in order; Checklist also passes
   // the ids of the blocks checked off, in any order.
   onFinish: (blocksDone: number, doneIds?: string[]) => void;
@@ -85,10 +86,11 @@ function ModeToggle({ mode, onChange }: { mode: RunMode; onChange: (m: RunMode) 
   );
 }
 
-export function BlockSessionView({ blocks, index, onIndexChange, taps, onTapsChange, checked, onCheckedChange, onFinish, onDiscard }: BlockSessionViewProps) {
+export function BlockSessionView({ blocks, index, onIndexChange, taps, onTapsChange, checked, onCheckedChange, onPickWedge, onFinish, onDiscard }: BlockSessionViewProps) {
   useWakeLock();
   const [mode, setMode] = useState<RunMode>(loadRunMode);
   const [tipOpen, setTipOpen] = useState(false);
+  const [detailsOpen, setDetailsOpen] = useState(false);
   const [endOpen, setEndOpen] = useState(false);
   const [showHint, setShowHint] = useState(() => {
     try { return !localStorage.getItem(HINT_KEY); } catch { return false; }
@@ -99,7 +101,8 @@ export function BlockSessionView({ blocks, index, onIndexChange, taps, onTapsCha
   // Tight fairway blocks offer a one tap swap between the safe club and driver.
   const [swappedId, setSwappedId] = useState<string | null>(null);
   const swapped = !!block.altClub && swappedId === block.id;
-  const shownClub = swapped ? block.altClub! : block.club;
+  const wedgePick = !!block.wedges?.length && !!onPickWedge;
+  const shownClub = swapped ? block.altClub! : wedgePick ? "Wedge" : block.club;
   const total = blocks.length;
   const isLast = safeIndex === total - 1;
   const ballsHit = blocks
@@ -133,6 +136,7 @@ export function BlockSessionView({ blocks, index, onIndexChange, taps, onTapsCha
     advanceTimer.current = null;
   };
   useEffect(() => cancelAdvance, [safeIndex]);
+  useEffect(() => setDetailsOpen(false), [safeIndex]);
   const tap = (c: "h" | "m") => {
     if (!block || !tally || tallyFull) return;
     const nextTaps = blockTaps + c;
@@ -273,6 +277,29 @@ export function BlockSessionView({ blocks, index, onIndexChange, taps, onTapsCha
               <ArrowLeftRight className="h-3.5 w-3.5" /> Swap to {swapped ? block.club : block.altClub}
             </button>
           )}
+          {wedgePick && (
+            <div className="mt-2.5 flex flex-wrap justify-center gap-1.5" role="radiogroup" aria-label="Which wedge">
+              {block.wedges!.map((w) => {
+                const on = w.club === block.club;
+                return (
+                  <button
+                    key={w.club}
+                    type="button"
+                    role="radio"
+                    aria-checked={on}
+                    aria-label={w.club}
+                    onClick={() => { if (!on) onPickWedge!(safeIndex, w.club); }}
+                    className={cn(
+                      "h-9 min-w-[52px] rounded-full border px-3 text-[13px] font-bold transition-colors",
+                      on ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card text-foreground active:bg-muted",
+                    )}
+                  >
+                    {w.label}
+                  </button>
+                );
+              })}
+            </div>
+          )}
           {block.aid && (
             <p className="mt-2 text-[13px] font-bold uppercase tracking-[0.12em] text-muted-foreground">Aid: {block.aid}</p>
           )}
@@ -297,7 +324,7 @@ export function BlockSessionView({ blocks, index, onIndexChange, taps, onTapsCha
           ) : tally ? (
             <>
               <p className="mt-4 font-stats text-[56px] leading-none tabular-nums text-foreground">
-                {tally.hits}<span className="text-[28px] text-muted-foreground"> {block.score?.streak ? "in a row" : `of ${tally.balls}`}</span>
+                {tally.hits}<span className="text-[28px] text-muted-foreground"> {block.score?.streak ? "in a row" : `of ${tally.balls}${short?.kind === "putt" ? ` ${ruleTag(block.score, short)}` : ""}`}</span>
               </p>
               <div className="mt-3 w-full">
                 <BallSlots taps={block.score?.streak ? "h".repeat(tally.hits) : blockTaps} balls={tally.balls} need={tally.need} />
@@ -336,10 +363,24 @@ export function BlockSessionView({ blocks, index, onIndexChange, taps, onTapsCha
             </p>
           )}
 
+          {/* Why and Good sit in a closed Details dropdown, so the screen
+              leads with the distance, the break and the ball boxes. */}
           {guide && (
-            <div className="mt-4 w-full max-w-[340px] rounded-[14px] border border-border bg-card px-4 py-3 text-left">
-              <p className="text-[13.5px] leading-snug text-muted-foreground"><span className="font-bold text-foreground">Why: </span>{guide.why}</p>
-              <p className="mt-1.5 text-[13.5px] leading-snug text-muted-foreground"><span className="font-bold text-foreground">Good: </span>{guide.good}</p>
+            <div className="mt-3 w-full max-w-[340px]">
+              <button
+                type="button"
+                onClick={() => setDetailsOpen((o) => !o)}
+                aria-expanded={detailsOpen}
+                className="mx-auto flex h-9 items-center gap-1 px-3 text-[13px] font-bold text-primary"
+              >
+                Details <ChevronDown className={cn("h-4 w-4 transition-transform duration-200", detailsOpen && "rotate-180")} />
+              </button>
+              {detailsOpen && (
+                <div className="mt-1 rounded-[14px] border border-border bg-card px-4 py-3 text-left">
+                  <p className="text-[13.5px] leading-snug text-muted-foreground"><span className="font-bold text-foreground">Why: </span>{guide.why}</p>
+                  <p className="mt-1.5 text-[13.5px] leading-snug text-muted-foreground"><span className="font-bold text-foreground">Good: </span>{guide.good}</p>
+                </div>
+              )}
             </div>
           )}
 

@@ -3,7 +3,7 @@ import { trackSettled } from "@/lib/trackEvent";
 import { ProModal } from "@/components/ProModal";
 import { useMemo, useState, useEffect, useRef } from "react";
 import { toast } from "sonner";
-import { BarChart2, Briefcase, Check, ChevronDown, ChevronLeft, ChevronRight, Crosshair, Crown, Flag, LogOut, Mail, Moon, Pencil, Plus, Ruler, Settings, Sun, Target, Trash2, TrendingDown, X, Zap } from "lucide-react";
+import { BarChart2, Briefcase, Check, ChevronDown, ChevronLeft, ChevronRight, CircleDot, Crown, Flag, LogOut, Mail, Moon, Pencil, Plus, Ruler, Settings, Sun, Target, Trash2, TrendingDown, X, Zap } from "lucide-react";
 import { TrainingAidsSection } from "@/components/TrainingAidsSection";
 import { GolfCalendar, WeekStrip } from "@/components/GolfCalendar";
 import { streakLine } from "@/components/StreakSheet";
@@ -12,6 +12,7 @@ import { weekKey } from "@/lib/freeTaste";
 import type { TestAttempt } from "@/lib/tests";
 import type { CombineAttempt } from "@/lib/combine";
 import type { CustomTestAttempt } from "@/lib/customTests";
+import { PUTTING_COMBINE_ID, combineScore } from "@/lib/puttingTests";
 import { AppShell } from "@/components/AppShell";
 import { cn } from "@/lib/utils";
 import { useTheme } from "@/context/ThemeContext";
@@ -167,6 +168,7 @@ function ProfilePage() {
   const [calendarProOpen, setCalendarProOpen] = useState(false);
   // Golf calendar starts as a slim this-week row; the full month opens on tap
   const [calendarOpen, setCalendarOpen] = useState(false);
+  const [ballsOpen, setBallsOpen] = useState(false);
   // Get started checklist starts as one "3 of 5 done" line
   const [checklistOpen, setChecklistOpen] = useState(false);
 
@@ -378,6 +380,39 @@ function ProfilePage() {
   };
 
   const totalBalls = allTimeSessions.reduce((s, x) => s + x.totalBalls, 0);
+  // Balls hit split by area. Putting Green and Chipping sessions count in
+  // full; putting and chipping blocks inside a range session count from
+  // 2026-12-09, when those sessions started saving them (block_scores
+  // shortBalls). The three always add up to totalBalls.
+  const ballsByArea = allTimeSessions.reduce(
+    (acc, x) => {
+      const area = x.area ?? "range";
+      if (area === "putting") acc.putting += x.totalBalls;
+      else if (area === "chipping") acc.chipping += x.totalBalls;
+      else {
+        const putt = x.blockScores?.shortBalls?.putt ?? 0;
+        const chip = x.blockScores?.shortBalls?.chip ?? 0;
+        acc.putting += putt;
+        acc.chipping += chip;
+        acc.range += Math.max(0, x.totalBalls - putt - chip);
+      }
+      return acc;
+    },
+    { range: 0, putting: 0, chipping: 0 },
+  );
+  // Latest putting test results for the Progress row's Putting card.
+  const puttingLine = (() => {
+    const latest = (id: string) => {
+      const list = (testsAndCombine.customTests ?? []).filter((t) => t.testId === id);
+      return list.reduce<CustomTestAttempt | null>((a, t) => (!a || t.completedAt > a.completedAt ? t : a), null);
+    };
+    const make = latest("putt-make"), lag = latest("putt-lag"), combine = latest(PUTTING_COMBINE_ID);
+    return [
+      make && `Makes ${make.hits}/${make.total}`,
+      lag && `Lag ${lag.hits}/${lag.total}`,
+      combine && `Combine ${combineScore(combine)}`,
+    ].filter(Boolean) as string[];
+  })();
   const testsTaken = testsAndCombine.tests.length + testsAndCombine.combine.length + (testsAndCombine.customTests?.length ?? 0);
 
   // Weekly streak and golf calendar: sessions, tests, Combines and rounds
@@ -638,19 +673,50 @@ function ProfilePage() {
           );
         })()}
 
-        {/* ── All-time stats: one compact strip ── */}
-        <div className="mt-5 grid grid-cols-4 rounded-[18px] border border-border bg-card py-3">
-          {[
-            { label: "Sessions", value: allTimeSessions.length },
-            { label: "Balls hit", value: totalBalls },
-            { label: "Tests", value: testsTaken },
-            { label: "Rounds", value: playedRounds.length },
-          ].map(({ label, value }, i) => (
-            <div key={label} className={cn("text-center", i > 0 && "border-l border-border")}>
-              <p className="font-stats text-[26px] leading-none text-primary tabular-nums">{value.toLocaleString()}</p>
-              <p className="mt-1 text-[10px] font-bold uppercase tracking-[0.12em] text-muted-foreground">{label}</p>
+        {/* ── All-time stats: one compact strip. Balls hit opens a small
+            breakdown by area. ── */}
+        <div className="mt-5 rounded-[18px] border border-border bg-card py-3">
+          <div className="grid grid-cols-4">
+            {[
+              { label: "Sessions", value: allTimeSessions.length },
+              { label: "Balls hit", value: totalBalls },
+              { label: "Tests", value: testsTaken },
+              { label: "Rounds", value: playedRounds.length },
+            ].map(({ label, value }, i) => {
+              const balls = label === "Balls hit";
+              const inner = (
+                <>
+                  <p className="font-stats text-[26px] leading-none text-primary tabular-nums">{value.toLocaleString()}</p>
+                  <p className="mt-1 inline-flex items-center gap-0.5 text-[10px] font-bold uppercase tracking-[0.12em] text-muted-foreground">
+                    {label}
+                    {balls && <ChevronDown className={cn("h-3 w-3 transition-transform duration-200", ballsOpen && "rotate-180")} />}
+                  </p>
+                </>
+              );
+              return balls ? (
+                <button key={label} type="button" onClick={() => setBallsOpen((o) => !o)} aria-expanded={ballsOpen}
+                  className="border-l border-border text-center">
+                  {inner}
+                </button>
+              ) : (
+                <div key={label} className={cn("text-center", i > 0 && "border-l border-border")}>{inner}</div>
+              );
+            })}
+          </div>
+          {ballsOpen && (
+            <div className="mx-4 mt-3 space-y-1.5 border-t border-border pt-3">
+              {[
+                { label: "Driving range", value: ballsByArea.range, show: true },
+                { label: "Putting", value: ballsByArea.putting, show: true },
+                { label: "Chipping", value: ballsByArea.chipping, show: ballsByArea.chipping > 0 },
+              ].filter((r) => r.show).map((r) => (
+                <div key={r.label} className="flex items-center justify-between text-[13px]">
+                  <span className="text-muted-foreground">{r.label}</span>
+                  <span className="font-bold tabular-nums">{r.value.toLocaleString()}</span>
+                </div>
+              ))}
             </div>
-          ))}
+          )}
         </div>
 
         {/* ── Streak, with the golf calendar collapsed under it ── */}
@@ -679,19 +745,21 @@ function ProfilePage() {
           </div>
         </div>
 
-        {/* ── Trends row ── */}
-        <p className="mt-6 mb-3 text-[11px] font-bold uppercase tracking-[0.2em] text-muted-foreground">Trends</p>
+        {/* ── Progress row (Dial in lives under Club yardages) ── */}
+        <p className="mt-6 mb-3 text-[11px] font-bold uppercase tracking-[0.2em] text-muted-foreground">Progress</p>
         <div className="grid grid-cols-3 gap-2">
           {[
-            { label: "Handicap trend", sub: indexHistory.length > 1 ? "1M to All" : "Add your index", Icon: TrendingDown, go: () => indexHistory.length > 0 ? setTrendOpen(true) : openIndex() },
-            { label: "Dial in", sub: "Stock yardages", Icon: Crosshair, go: () => navigate({ to: "/dial-in" }) },
-            { label: "Test progress", sub: "Tests and Combine", Icon: Target, go: () => navigate({ to: "/tests" }) },
+            { label: "Handicap trend", sub: [indexHistory.length > 1 ? "1M to All" : "Add your index"], Icon: TrendingDown, go: () => indexHistory.length > 0 ? setTrendOpen(true) : openIndex() },
+            { label: "Test progress", sub: ["Tests and Combine"], Icon: Target, go: () => navigate({ to: "/tests" }) },
+            { label: "Putting", sub: puttingLine.length ? puttingLine : ["Take a putting test"], Icon: CircleDot, go: () => navigate({ to: "/tests" }) },
           ].map(({ label, sub, Icon, go }) => (
             <button key={label} type="button" onClick={go}
               className="rounded-[14px] border border-border bg-card px-3 py-2.5 text-left active:bg-muted transition-colors">
               <Icon className="h-4 w-4 text-primary" />
               <span className="mt-1.5 block text-[13px] font-bold leading-tight">{label}</span>
-              <span className="block text-[11px] text-muted-foreground leading-tight">{sub}</span>
+              {sub.map((line) => (
+                <span key={line} className="block text-[11px] text-muted-foreground leading-tight tabular-nums">{line}</span>
+              ))}
             </button>
           ))}
         </div>

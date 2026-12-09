@@ -365,7 +365,7 @@ export async function saveSession(session: SavedSession): Promise<void> {
   };
   // Scored blocks have their own migration too. Until it runs, the session
   // still saves without its scores.
-  if (session.blockScores?.blocks.length) {
+  if (session.blockScores?.blocks.length || session.blockScores?.shortBalls) {
     const { error: scoresError } = await supabase.from("sessions").upsert({
       ...withArea,
       ...(session.practiceAreas?.length ? { practice_areas: session.practiceAreas } : {}),
