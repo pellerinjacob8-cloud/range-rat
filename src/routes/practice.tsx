@@ -5,7 +5,7 @@ import { ProModal } from "@/components/ProModal";
 import { useMemo, useState, useEffect, useRef } from "react";
 import { BlockSessionView } from "@/components/BlockSessionView";
 import { BlockPreview, StartButtons } from "@/components/SessionStart";
-import { Bookmark, BookmarkCheck, Check, ChevronRight, CircleDot, Flag, Flame, Lock, Plus, RotateCcw, Share, Sparkles, Star, Target, Trash2, Trophy, Zap } from "lucide-react";
+import { Bookmark, BookmarkCheck, Check, ChevronDown, ChevronRight, CircleDot, Flag, Flame, Lock, Plus, RotateCcw, Share, Sparkles, Star, Target, Trash2, Trophy, Zap } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { Button } from "@/components/ui/button";
 import {
@@ -37,6 +37,7 @@ import {
   levelFrom,
   pickFocus,
   pickNeglected,
+  pickWedge,
   totalBalls,
   type AddOn,
   type PlanKind,
@@ -59,6 +60,7 @@ import {
   summarizeSession,
   summarizeStation,
   SETS_PER_STATION,
+  LONG_TARGET_FT,
   type PuttStation,
   type PuttingMode,
   type PuttingSessionConfig,
@@ -71,7 +73,7 @@ import { cn } from "@/lib/utils";
 import { loadSharedSession, shareSession, SHARE_CODE_RE } from "@/lib/sessionShare";
 import { FOR_YOU_BUCKET, freePlanThisWeek, usedForYouThisWeek } from "@/lib/freeTaste";
 import { LibraryLink, LibrarySaveButton } from "@/components/library/LibraryButtons";
-import { passed, passLine, scoredShotsLine, scoredResults, type BlockTaps, type SavedBlockScore, type SavedBlockScores } from "@/lib/blockScores";
+import { holedLine, passed, passLine, scoredShotsLine, scoredResults, shortBallsOf, type BlockTaps, type SavedBlockScore, type SavedBlockScores } from "@/lib/blockScores";
 
 export const Route = createFileRoute("/practice")({
   validateSearch: (search: Record<string, unknown>) => ({
@@ -234,7 +236,7 @@ function saveRangeSession(blocksDone: PracticeBlock[], label: string, bucket = "
     totalBalls: totalBalls(blocksDone),
     drillCount: blocksDone.length,
     practiceAreas: areasOf(blocksDone),
-    ...(blockScores?.blocks.length ? { blockScores } : {}),
+    ...(blockScores?.blocks.length || blockScores?.shortBalls ? { blockScores } : {}),
   };
   import("@/lib/db")
     .then(({ saveSession: dbSave }) => dbSave(record).catch(() => dbSave(record)))
@@ -321,6 +323,8 @@ function PracticePage() {
   // Ball total: every new session starts on the plan's own counts. The total
   // from the last session started shows as a one tap "Last used" chip.
   const [ballsPick, setBallsPick] = useState<"plan" | "last" | "other" | number>("plan");
+  // Build tab: length, add-ons and level sit in a closed Adjust panel.
+  const [adjustOpen, setAdjustOpen] = useState(false);
   const [ballsOtherStr, setBallsOtherStr] = useState("");
   const [lastBalls, setLastBalls] = useState<number | null>(prefs.lastBalls ?? prefs.balls ?? null);
   const otherBalls = (() => {
@@ -358,6 +362,8 @@ function PracticePage() {
   const [history, setHistory] = useState<TrackedSession[]>([]);
   // Finished runs with scored blocks, newest first, for the session cards.
   const [scoreHistory, setScoreHistory] = useState<{ completedAt: string; scores: SavedBlockScores }[]>([]);
+  // Finished Putting Green sessions, newest first, for Last and Best on the mode cards.
+  const [puttHistory, setPuttHistory] = useState<PuttRun[]>([]);
   // Free accounts: has this week's free Built for you session been used?
   // null until sessions load, so the free card doesn't flash.
   const [forYouUsed, setForYouUsed] = useState<boolean | null>(null);
@@ -386,7 +392,12 @@ function PracticePage() {
       .then((all) => {
         priorSessions.current = all.length;
         setHistory(all.filter((x) => (x.area ?? "range") === "range"));
-        setScoreHistory(all.flatMap((x) => (x.blockScores ? [{ completedAt: x.completedAt, scores: x.blockScores }] : [])));
+        setScoreHistory(all.flatMap((x) => (x.blockScores?.blocks.length ? [{ completedAt: x.completedAt, scores: x.blockScores }] : [])));
+        setPuttHistory(all.flatMap((x): PuttRun[] => {
+          const goal = x.filters?.goal ?? "";
+          if (x.area !== "putting" || !goal.startsWith("putting-") || x.makes == null || !x.attempts) return [];
+          return [{ completedAt: x.completedAt, mode: goal.slice("putting-".length), makes: x.makes, attempts: x.attempts }];
+        }).sort((a, b) => b.completedAt.localeCompare(a.completedAt)));
         setForYouUsed(usedForYouThisWeek(all));
       })
       .catch(() => {});
@@ -592,11 +603,12 @@ function PracticePage() {
     const scores = scoredResults(finished, run.taps);
     if (finished.length > 0) {
       const forYouRun = finished.some((b) => b.forYou);
-      const blockScores: SavedBlockScores | undefined = scores.length
-        ? { ...(run.sourceId ? { source: run.sourceId } : {}), blocks: scores }
+      const shortBalls = shortBallsOf(finished);
+      const blockScores: SavedBlockScores | undefined = scores.length || shortBalls
+        ? { ...(run.sourceId ? { source: run.sourceId } : {}), blocks: scores, ...(shortBalls ? { shortBalls } : {}) }
         : undefined;
       const record = saveRangeSession(finished, run.label, forYouRun ? FOR_YOU_BUCKET : "plan", blockScores);
-      if (blockScores) setScoreHistory((h) => [{ completedAt: record.completedAt, scores: blockScores }, ...h]);
+      if (blockScores && scores.length) setScoreHistory((h) => [{ completedAt: record.completedAt, scores: blockScores }, ...h]);
       if (forYouRun) setForYouUsed(true);
       setHistory((h) => [{ completedAt: record.completedAt, practiceAreas: record.practiceAreas }, ...h]);
       trackSessionCompleted({
@@ -639,6 +651,8 @@ function PracticePage() {
     });
     setPuttingFinalResults(results);
     setPuttingCompletedRecord(record);
+    const sum = summarizeSession(results);
+    if (sum.attempts > 0) setPuttHistory((h) => [{ completedAt: record.completedAt, mode: config.mode, makes: sum.makes, attempts: sum.attempts }, ...h]);
   };
 
   // ── Completion screen (putting)
@@ -694,6 +708,7 @@ function PracticePage() {
         onTapsChange={(id, t) => setRun((r) => (r ? { ...r, taps: { ...r.taps, [id]: t } } : r))}
         checked={run.checked}
         onCheckedChange={(ids) => setRun((r) => (r ? { ...r, checked: ids } : r))}
+        onPickWedge={(i, club) => setRun((r) => (r ? { ...r, blocks: pickWedge(r.blocks, i, club) } : r))}
         onFinish={finishRun}
         onDiscard={discardRun}
       />
@@ -728,6 +743,7 @@ function PracticePage() {
   if (areaView === "putting") {
     return (
       <PuttingBuilder
+        history={puttHistory}
         onBack={() => setAreaView("picker")}
         onGenerate={(config) => {
           track("session_started", { area: "putting", goal: `putting-${config.mode}`, bucket: String(config.ballCount) });
@@ -991,72 +1007,6 @@ function PracticePage() {
               </button>
             ))}
 
-            {/* Length (Standard only; Pro plans are fixed) */}
-            {isStandard && (
-            <div className="grid grid-cols-2 gap-2">
-              {([
-                { value: "quick" as const, label: "Quick", sub: targetBalls ? "Fewer blocks" : `About ${quickMinutes} min` },
-                { value: "full" as const,  label: "Full session", sub: targetBalls ? "More blocks" : `About ${fullMinutes} min` },
-              ]).map((opt) => {
-                const active = length === opt.value;
-                return (
-                  <button
-                    key={opt.value}
-                    type="button"
-                    onClick={() => setLength(opt.value)}
-                    aria-pressed={active}
-                    className={cn(
-                      "rounded-[16px] border px-4 py-4 text-left transition-colors",
-                      active ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card active:bg-muted",
-                    )}
-                  >
-                    <p className="text-[15px] font-bold">{opt.label}</p>
-                    <p className={cn("mt-0.5 text-[12.5px]", active ? "text-primary-foreground/75" : "text-muted-foreground")}>{opt.sub}</p>
-                  </button>
-                );
-              })}
-            </div>
-
-            )}
-
-            {/* Add-ons (Full already includes both) */}
-            {isStandard && length === "quick" && (
-              <div className="space-y-2">
-                <p className="text-[12px] font-bold uppercase tracking-[0.18em] text-muted-foreground">Add on</p>
-                <div className="grid grid-cols-2 gap-2">
-                  {ADD_ONS.map((a) => {
-                    const active = addOns.includes(a.value);
-                    return (
-                      <button
-                        key={a.value}
-                        type="button"
-                        onClick={() => toggleAddOn(a.value)}
-                        aria-pressed={active}
-                        className={cn(
-                          "flex items-start gap-2 rounded-[16px] border px-3.5 py-3 text-left transition-colors",
-                          active ? "border-primary bg-primary/5" : "border-border bg-card active:bg-muted",
-                        )}
-                      >
-                        <span
-                          className={cn(
-                            "mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-md border-2",
-                            active ? "border-primary bg-primary text-primary-foreground" : "border-muted-foreground/40",
-                          )}
-                          aria-hidden
-                        >
-                          {active ? <Check className="h-3 w-3" /> : <Plus className="h-3 w-3 text-muted-foreground" />}
-                        </span>
-                        <span className="min-w-0">
-                          <span className="block text-[14px] font-bold leading-tight">{a.label}</span>
-                          <span className="mt-0.5 block text-[12px] leading-snug text-muted-foreground">{a.sub}</span>
-                        </span>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-            )}
-
             {/* Total balls: scales the blocks to match the golfer's bucket.
                 Play holes is one ball per shot, so it has no total. */}
             {plan_ !== "play-holes" && (
@@ -1125,31 +1075,123 @@ function PracticePage() {
             </div>
             )}
 
-            {/* Level: changes the cues and tips, not the screen */}
-            <div className="space-y-2">
-              <p className="text-[12px] font-bold uppercase tracking-[0.18em] text-muted-foreground">Your level</p>
-              <div className="inline-flex rounded-full border border-border bg-card p-0.5">
-                {(["learning", "experienced"] as const).map((l) => {
-                  const active = level === l;
-                  return (
-                    <button
-                      key={l}
-                      type="button"
-                      onClick={() => setLevelOverride(l)}
-                      aria-pressed={active}
-                      className={cn(
-                        "h-10 rounded-full px-5 text-[13px] font-bold transition-colors",
-                        active ? "bg-primary text-primary-foreground" : "text-muted-foreground active:bg-muted",
-                      )}
-                    >
-                      {l === "learning" ? "Learning" : "Experienced"}
-                    </button>
-                  );
-                })}
-              </div>
-              <p className="text-[12px] text-muted-foreground">
-                {level === "learning" ? "Simple cues in plain words." : "Targets and shot work for a steady swing."}
-              </p>
+            {/* Adjust: length, add-ons and level, closed by default so the
+                screen shows the plan, the balls and Start. */}
+            <div className="rounded-[18px] border border-border bg-card">
+              <button
+                type="button"
+                onClick={() => setAdjustOpen((o) => !o)}
+                aria-expanded={adjustOpen}
+                className="flex w-full items-center justify-between gap-3 px-4 py-3.5 text-left"
+              >
+                <span className="min-w-0">
+                  <span className="block text-[14px] font-bold">Adjust</span>
+                  <span className="block truncate text-[12.5px] text-muted-foreground">
+                    {[
+                      isStandard ? (length === "full" ? "Full session" : "Quick") : null,
+                      ...(isStandard && length === "quick" ? ADD_ONS.filter((a) => addOns.includes(a.value)).map((a) => a.label) : []),
+                      level === "learning" ? "Learning" : "Experienced",
+                    ].filter(Boolean).join(" · ")}
+                  </span>
+                </span>
+                <ChevronDown className={cn("h-5 w-5 shrink-0 text-muted-foreground transition-transform duration-200", adjustOpen && "rotate-180")} />
+              </button>
+              {adjustOpen && (
+                <div className="space-y-5 border-t border-border px-4 pb-4 pt-4">
+                {/* Length (Standard only; Pro plans are fixed) */}
+                {isStandard && (
+                <div className="grid grid-cols-2 gap-2">
+                  {([
+                    { value: "quick" as const, label: "Quick", sub: targetBalls ? "Fewer blocks" : `About ${quickMinutes} min` },
+                    { value: "full" as const,  label: "Full session", sub: targetBalls ? "More blocks" : `About ${fullMinutes} min` },
+                  ]).map((opt) => {
+                    const active = length === opt.value;
+                    return (
+                      <button
+                        key={opt.value}
+                        type="button"
+                        onClick={() => setLength(opt.value)}
+                        aria-pressed={active}
+                        className={cn(
+                          "rounded-[16px] border px-4 py-4 text-left transition-colors",
+                          active ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card active:bg-muted",
+                        )}
+                      >
+                        <p className="text-[15px] font-bold">{opt.label}</p>
+                        <p className={cn("mt-0.5 text-[12.5px]", active ? "text-primary-foreground/75" : "text-muted-foreground")}>{opt.sub}</p>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                )}
+
+                {/* Add-ons (Full already includes both) */}
+                {isStandard && length === "quick" && (
+                  <div className="space-y-2">
+                    <p className="text-[12px] font-bold uppercase tracking-[0.18em] text-muted-foreground">Add on</p>
+                    <div className="grid grid-cols-2 gap-2">
+                      {ADD_ONS.map((a) => {
+                        const active = addOns.includes(a.value);
+                        return (
+                          <button
+                            key={a.value}
+                            type="button"
+                            onClick={() => toggleAddOn(a.value)}
+                            aria-pressed={active}
+                            className={cn(
+                              "flex items-start gap-2 rounded-[16px] border px-3.5 py-3 text-left transition-colors",
+                              active ? "border-primary bg-primary/5" : "border-border bg-card active:bg-muted",
+                            )}
+                          >
+                            <span
+                              className={cn(
+                                "mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-md border-2",
+                                active ? "border-primary bg-primary text-primary-foreground" : "border-muted-foreground/40",
+                              )}
+                              aria-hidden
+                            >
+                              {active ? <Check className="h-3 w-3" /> : <Plus className="h-3 w-3 text-muted-foreground" />}
+                            </span>
+                            <span className="min-w-0">
+                              <span className="block text-[14px] font-bold leading-tight">{a.label}</span>
+                              <span className="mt-0.5 block text-[12px] leading-snug text-muted-foreground">{a.sub}</span>
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+
+                {/* Level: changes the cues and tips, not the screen */}
+                <div className="space-y-2">
+                  <p className="text-[12px] font-bold uppercase tracking-[0.18em] text-muted-foreground">Your level</p>
+                  <div className="inline-flex rounded-full border border-border bg-card p-0.5">
+                    {(["learning", "experienced"] as const).map((l) => {
+                      const active = level === l;
+                      return (
+                        <button
+                          key={l}
+                          type="button"
+                          onClick={() => setLevelOverride(l)}
+                          aria-pressed={active}
+                          className={cn(
+                            "h-10 rounded-full px-5 text-[13px] font-bold transition-colors",
+                            active ? "bg-primary text-primary-foreground" : "text-muted-foreground active:bg-muted",
+                          )}
+                        >
+                          {l === "learning" ? "Learning" : "Experienced"}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <p className="text-[12px] text-muted-foreground">
+                    {level === "learning" ? "Simple cues in plain words." : "Targets and shot work for a steady swing."}
+                  </p>
+                </div>
+                </div>
+              )}
             </div>
 
             {/* Preview */}
@@ -1171,7 +1213,7 @@ function PracticePage() {
                       <li key={b.id} className="flex items-center justify-between gap-3 py-1.5">
                         <span className="min-w-0">
                           <span className="flex items-center gap-1.5 text-[14px] font-semibold">
-                            <span className="truncate">{b.club}</span>
+                            <span className="truncate">{b.wedges?.length ? "Wedge" : b.club}</span>
                             {b.forYou && <Sparkles className="h-3 w-3 shrink-0 text-gold" aria-label="Built for you" />}
                           </span>
                           <span className="block truncate text-[12.5px] text-muted-foreground">{b.cue}</span>
@@ -1278,6 +1320,9 @@ function RangeCompletionView({
           <div className="mt-6 w-full rounded-2xl border border-border bg-card px-4 py-4 text-left">
             <p className="font-display text-[24px] leading-tight">{passLine(done.scores)}</p>
             <p className="mt-1 text-[15px] font-bold tabular-nums text-primary">{scoredShotsLine(done.scores)}</p>
+            {holedLine(done.scores) && (
+              <p className="mt-0.5 text-[15px] font-bold tabular-nums text-primary">{holedLine(done.scores)}</p>
+            )}
             <ul className="mt-3 divide-y divide-border">
               {done.scores.map((b, i) => (
                 <li key={i} className="flex items-center gap-3 py-2.5">
@@ -1507,10 +1552,26 @@ function AreaPickerView({ onPick, sessionCount, onSessions }: {
 
 const PUTT_BALL_PRESETS = [3, 6, 9];
 
+interface PuttRun { completedAt: string; mode: string; makes: number; attempts: number }
+
+// "Last: 18 of 30 · Best: 22 of 30" for one putting mode, like the Last and
+// Best line on saved session cards. Best is the highest share of putts that
+// counted, since sessions can run different lengths.
+function puttLastBest(history: PuttRun[], mode: string): string | null {
+  const runs = history.filter((r) => r.mode === mode);
+  if (runs.length === 0) return null;
+  const last = runs[0];
+  const best = runs.reduce((b, r) => (r.makes / r.attempts > b.makes / b.attempts ? r : b), runs[0]);
+  const line = `Last: ${last.makes} of ${last.attempts}`;
+  return runs.length > 1 ? `${line} · Best: ${best.makes} of ${best.attempts}` : line;
+}
+
 function PuttingBuilder({
+  history,
   onBack,
   onGenerate,
 }: {
+  history: PuttRun[];
   onBack: () => void;
   onGenerate: (config: PuttingSessionConfig) => void;
 }) {
@@ -1569,6 +1630,11 @@ function PuttingBuilder({
                   <p className={cn("mt-0.5 text-[12.5px]", active ? "text-primary-foreground/80" : "text-muted-foreground")}>
                     {m.blurb}
                   </p>
+                  {puttLastBest(history, m.value) && (
+                    <p className={cn("mt-1 text-[12px] font-semibold tabular-nums", active ? "text-primary-foreground" : "text-foreground")}>
+                      {puttLastBest(history, m.value)}
+                    </p>
+                  )}
                 </button>
               );
             })}
@@ -1598,6 +1664,11 @@ function PuttingBuilder({
                   <p className={cn("mt-0.5 text-[12.5px]", active ? "text-primary-foreground/80" : "text-muted-foreground")}>
                     {m.blurb}
                   </p>
+                  {puttLastBest(history, m.value) && (
+                    <p className={cn("mt-1 text-[12px] font-semibold tabular-nums", active ? "text-primary-foreground" : "text-foreground")}>
+                      {puttLastBest(history, m.value)}
+                    </p>
+                  )}
                 </button>
               );
             })}
@@ -1727,6 +1798,10 @@ function PuttingCompletionView({
   const name = loadProfileName();
   const overall = summarizeSession(results);
   const modeLabel = PUTTING_MODES.find((m) => m.value === config.mode)?.label ?? "Putting";
+  // Short and medium putts count makes; long putts count finishing inside
+  // 3 ft, so they get their own line instead of being called holed.
+  const holed = summarizeSession(results.filter((r) => r.category !== "long"));
+  const lagged = summarizeSession(results.filter((r) => r.category === "long"));
 
   return (
     <AppShell>
@@ -1741,6 +1816,17 @@ function PuttingCompletionView({
         <h1 className="mt-2 font-display text-[54px] leading-[0.95] tracking-[-0.015em]">
           Rolled It,<br /><em className="italic">{name ? `${name}.` : "champ."}</em>
         </h1>
+
+        {holed.attempts > 0 && (
+          <p className="mt-6 font-display text-[34px] leading-tight tabular-nums">
+            Holed {holed.makes} of {holed.attempts}
+          </p>
+        )}
+        {lagged.attempts > 0 && (
+          <p className={cn("font-display tabular-nums leading-tight", holed.attempts > 0 ? "mt-1 text-[22px] text-muted-foreground" : "mt-6 text-[34px]")}>
+            Inside {LONG_TARGET_FT} ft {lagged.makes} of {lagged.attempts}
+          </p>
+        )}
 
         {/* Per-station breakdown */}
         <div className="mt-8 w-full space-y-2">
@@ -1767,7 +1853,7 @@ function PuttingCompletionView({
         <div className="mt-4 w-full rounded-2xl border border-border bg-card p-5 text-left">
           <p className="text-xs font-bold uppercase tracking-widest text-muted-foreground">Overall</p>
           <div className="mt-4 grid grid-cols-2 gap-x-4 gap-y-5">
-            <Stat label="Made" value={`${overall.makes}/${overall.attempts}`} />
+            <Stat label={lagged.attempts > 0 ? "Counted" : "Holed"} value={`${overall.makes}/${overall.attempts}`} />
             <Stat label="Percentage" value={`${overall.pct}%`} />
             <Stat label="Stations" value={String(results.length)} serif />
             <Stat label="Balls Hit" value={String(record.totalBalls)} serif />

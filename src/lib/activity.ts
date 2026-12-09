@@ -64,7 +64,7 @@ function sessionEvent(s: SavedSession): ActivityEvent {
     return { at: s.completedAt, kind: "practice", label: "Chipping", detail };
   }
   const balls = s.totalBalls ? `${s.totalBalls} balls` : "";
-  const scored = s.blockScores ? passLine(s.blockScores.blocks).toLowerCase() : "";
+  const scored = s.blockScores?.blocks.length ? passLine(s.blockScores.blocks).toLowerCase() : "";
   return { at: s.completedAt, kind: "practice", label: "Range session", detail: [balls, scored].filter(Boolean).join(", ") || undefined };
 }
 
