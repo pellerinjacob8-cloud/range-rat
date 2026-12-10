@@ -37,6 +37,9 @@ export interface PracticeBlock {
   yards?: number;     // target carry in yards from a custom session
   random?: RandomSpec; // random block: a new target every ball
   short?: ShortSpec;   // putting or chipping block from a custom session
+  // Sim mode (launch monitor) session: scored full swing blocks take a carry
+  // and offline number per ball, and hit or miss is worked out from them.
+  sim?: boolean;
   // Wedge blocks: shown as "Wedge" with a pick of the golfer's own wedges.
   // Each option carries its own cue and target, so the numbers follow the
   // pick. `wedgeGroup` ties blocks that share a club (the three warm-ups).
@@ -888,6 +891,7 @@ export function blocksToDrills(blocks: PracticeBlock[]): SessionDrill[] {
     ...(b.yards ? { yards: b.yards } : {}),
     ...(b.random ? { random: withoutSeed(b.random) } : {}),
     ...(b.short ? { short: b.short } : {}),
+    ...(b.sim ? { sim: true } : {}),
   }));
 }
 
@@ -917,6 +921,7 @@ export function drillsToBlocks(drills: SessionDrill[]): PracticeBlock[] {
       ...(cleanYards(d.yards) ?? {}),
       ...(cleanRandom(d.random) ?? {}),
       ...(cleanShort(d.short) ?? {}),
+      ...(d.sim === true ? { sim: true } : {}),
     };
   });
 }

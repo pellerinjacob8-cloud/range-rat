@@ -75,6 +75,9 @@ const MIX_CLUB = "Mixed clubs";
 // Opens Dial in from the Add block sheet without losing unsaved blocks.
 const DialInContext = createContext<() => void>(() => {});
 
+// Range (simple) or Sim mode (launch monitor numbers on scored full swing blocks).
+const SimContext = createContext(false);
+
 function canonicalFor(id: string | undefined, name: string) {
   return CANONICAL_CLUBS.find((c) => c.id === id) ?? CANONICAL_CLUBS.find((c) => c.name === name);
 }
@@ -226,8 +229,8 @@ function ballsLabel(n: number) {
   return `${n} ${n === 1 ? "ball" : "balls"}`;
 }
 
-function toDrills(blocks: BuilderBlock[], clubs: ClubOption[]): SessionDrill[] {
-  return blocks.map((b) => {
+function toDrills(blocks: BuilderBlock[], clubs: ClubOption[], sim = false): SessionDrill[] {
+  return blocks.map((b): SessionDrill => {
     const base = {
       id: b.key,
       drillName: b.focus.trim() || defaultCue(b),
@@ -258,6 +261,9 @@ function toDrills(blocks: BuilderBlock[], clubs: ClubOption[]): SessionDrill[] {
       ...(b.scored
         ? { score: { need: needFor(b), ...target, ...(b.radius ? { radius: b.radius } : {}) } }
         : {}),
+      // Sim mode is stored on every full swing block, so saved sessions and
+      // shared links keep it. The runner only uses it on scored blocks.
+      ...(sim ? { sim: true } : {}),
     };
   });
 }
@@ -294,6 +300,7 @@ export default function CustomSessionBuilderPage() {
   const isTest = Route.useSearch().mode === "test";
   const backTo = isTest ? "/tests" : "/practice";
   const [customName, setCustomName] = useState("");
+  const [sim, setSim] = useState(false);
   const [blocks, setBlocks] = useState<BuilderBlock[]>([]);
   const [bag, setBag] = useState<Club[]>([]);
   const [yardages, setYardages] = useState<YardageMap>({});
@@ -445,7 +452,7 @@ export default function CustomSessionBuilderPage() {
         setProOpen(true);
         return;
       }
-      const fav = await saveCustomSessionAsync(name, toDrills(blocks, clubs));
+      const fav = await saveCustomSessionAsync(name, toDrills(blocks, clubs, sim));
       if (andRun) {
         navigate({ to: "/practice", search: { run: fav.id } });
       } else {
@@ -494,6 +501,7 @@ export default function CustomSessionBuilderPage() {
 
   return (
     <DialInContext.Provider value={openDialIn}>
+    <SimContext.Provider value={sim && !isTest}>
     <div className="min-h-screen bg-background flex flex-col">
       {/* Nav bar and running total, pinned to the top */}
       <div className="sticky top-0 z-20 bg-background/95 backdrop-blur border-b border-border">
@@ -524,6 +532,8 @@ export default function CustomSessionBuilderPage() {
       </div>
 
       <div className="flex-1 px-4 pb-48">
+        {!isTest && <ModeSwitch sim={sim} onChange={setSim} />}
+
         <NameField value={customName} auto={autoName(blocks, isTest)} onChange={setCustomName} />
 
         {isTest && (
@@ -630,7 +640,41 @@ export default function CustomSessionBuilderPage() {
         feature={isTest ? "Custom tests" : "Custom sessions"}
       />
     </div>
+    </SimContext.Provider>
     </DialInContext.Provider>
+  );
+}
+
+// ─── Range or Sim ─────────────────────────────────────────────────────────────
+
+// Top of the builder. Range keeps Hit and Miss taps. Sim mode asks for carry
+// and offline on scored full swing blocks and works out hit or miss.
+function ModeSwitch({ sim, onChange }: { sim: boolean; onChange: (on: boolean) => void }) {
+  return (
+    <div className="mt-3">
+      <div className="grid grid-cols-2 gap-1 rounded-full bg-muted p-1" role="tablist" aria-label="Where you're hitting">
+        {([false, true] as const).map((on) => (
+          <button
+            key={String(on)}
+            type="button"
+            role="tab"
+            aria-selected={sim === on}
+            onClick={() => onChange(on)}
+            className={cn(
+              "h-9 rounded-full text-[13.5px] font-bold transition-colors",
+              sim === on ? "bg-primary text-primary-foreground shadow-sm" : "text-muted-foreground",
+            )}
+          >
+            {on ? "Sim / launch monitor" : "Range"}
+          </button>
+        ))}
+      </div>
+      <p className="mt-1.5 px-1 text-[12.5px] text-muted-foreground">
+        {sim
+          ? "Scored full swing blocks ask for carry and offline from your sim. Hit or miss is worked out for you, and the end screen shows where your misses went."
+          : "Tap Hit or Miss on scored blocks. Switch to Sim if you hit into a launch monitor."}
+      </p>
+    </div>
   );
 }
 
@@ -783,6 +827,7 @@ function BlockCard({
   const moved = useRef(false);
   const scored = block.scored || forceScored;
   const [, roundYds] = useYardRounding();
+  const simMode = useContext(SimContext);
 
   useEffect(() => {
     if (isNew) ref.current?.scrollIntoView({ behavior: "smooth", block: "center" });
@@ -864,6 +909,9 @@ function BlockCard({
               <span className="shrink-0 text-[13px] font-semibold tabular-nums text-muted-foreground">{roundYds(block.yards)} yds</span>
             )}
             {scored && <Target className="h-4 w-4 shrink-0 text-gold" aria-label="Scored" />}
+            {scored && simMode && block.kind === "full" && (
+              <span className="shrink-0 rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-bold uppercase tracking-[0.08em] text-primary">Sim</span>
+            )}
           </button>
           {block.oneShot && scored && !isRandom(block) ? (
             <span className="shrink-0 rounded-full bg-gold-bg px-2.5 py-1 text-[12px] font-bold text-gold">1 shot</span>
@@ -1475,8 +1523,18 @@ function TargetField({
 
 function ScoreFields({ value, onChange, yards }: { value: BlockValue; onChange: (patch: Partial<BlockValue>) => void; yards?: number }) {
   const oneShot = value.oneShot && !isRandom(value);
+  const simMode = useContext(SimContext);
+  // Sim needs a number to aim at: a target yardage, or a random block.
+  const simTarget = isRandom(value) || (!!value.yards && !!value.club && value.club !== ANY_CLUB);
   return (
     <div className="animate-in fade-in duration-200">
+      {simMode && value.kind === "full" && (
+        <p className="mt-3 rounded-[12px] bg-primary/5 px-3 py-2 text-[12.5px] font-semibold text-primary">
+          {simTarget
+            ? "Sim: you type carry and offline for each ball. Inside the circle counts as a hit."
+            : "Sim needs a target yardage. Without one, this block uses Hit and Miss."}
+        </p>
+      )}
       {!isRandom(value) && (
         <label className="mt-3 flex items-center justify-between gap-3 border-t border-border pt-3">
           <span>

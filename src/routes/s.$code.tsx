@@ -100,6 +100,7 @@ function SharedSessionPage() {
             <p className="mt-2 text-center text-[16px] font-semibold">{shared.name}</p>
             <p className="mt-1 text-center text-[14px] text-muted-foreground tabular-nums">
               {shared.blocks.length} block{shared.blocks.length !== 1 ? "s" : ""} · {balls} balls
+              {shared.blocks.some((b) => b.sim && b.score) ? " · Sim mode" : ""}
             </p>
 
             <ol className="mt-6 rounded-2xl border border-border bg-card divide-y divide-border">

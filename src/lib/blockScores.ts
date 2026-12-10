@@ -1,5 +1,6 @@
 import type { PracticeBlock } from "./practicePlan";
 import { shortTitle } from "./shortGame";
+import { isSimBlock, parseSimShots, type BlockShots, type SimShot } from "./simShots";
 
 // Scored blocks in custom sessions. While a block runs, each tap is kept in
 // order as a string ("h" for a hit, "m" for a miss) so Undo can drop the last
@@ -90,10 +91,14 @@ export interface SavedBlockScore {
   need: number;
   balls: number;
   putts?: number; // streak blocks: every putt it took
+  // Sim mode: every ball as logged (target, carry, offline, result), kept
+  // for stats over time. Only when every tap has a logged ball behind it.
+  sim?: SimShot[];
 }
 
 export interface SavedBlockScores {
   source?: string; // the saved session (favorite) id it was run from
+  mode?: "sim";    // run in Sim mode (launch monitor numbers typed by hand)
   blocks: SavedBlockScore[];
   // Balls from putting and chipping blocks in this session (saved from
   // 2026-12-09), so Profile can split Balls hit into range, putting and
@@ -124,12 +129,17 @@ export function passed(b: SavedBlockScore): boolean {
 
 // Scored blocks the golfer actually tapped, in run order. A scored block left
 // untouched (skipped with Next) doesn't count toward "Passed X of Y".
-export function scoredResults(blocks: PracticeBlock[], taps: BlockTaps | undefined): SavedBlockScore[] {
+// Sim mode blocks add their logged balls, when there is one for every tap
+// (a score typed in Checklist mode has none).
+export function scoredResults(blocks: PracticeBlock[], taps: BlockTaps | undefined, shots?: BlockShots): SavedBlockScore[] {
   const out: SavedBlockScore[] = [];
   for (const b of blocks) {
-    const t = tallyOf(b, taps?.[b.id]);
+    const tapped = taps?.[b.id] ?? "";
+    const t = tallyOf(b, tapped);
     if (!t || (t.putts ?? t.hits + t.misses) === 0) continue;
-    out.push(savedScoreOf(b, t));
+    const logged = isSimBlock(b) ? shots?.[b.id] : undefined;
+    const sim = logged && logged.length > 0 && logged.length === tapped.length ? logged : undefined;
+    out.push({ ...savedScoreOf(b, t), ...(sim ? { sim } : {}) });
   }
   return out;
 }
@@ -176,6 +186,7 @@ export function parseSavedScores(raw: unknown): SavedBlockScores | undefined {
         ...(typeof b.target === "string" && b.target ? { target: b.target } : {}),
         hits, misses, need, balls,
         ...(num(b.putts) >= 0 ? { putts: num(b.putts) } : {}),
+        ...(parseSimShots(b.sim) ? { sim: parseSimShots(b.sim) } : {}),
       };
     })
     .filter((b): b is SavedBlockScore => b !== null);
@@ -185,5 +196,10 @@ export function parseSavedScores(raw: unknown): SavedBlockScores | undefined {
     ? { ...(putt > 0 ? { putt } : {}), ...(chip > 0 ? { chip } : {}) }
     : undefined;
   if (blocks.length === 0 && !shortBalls) return undefined;
-  return { ...(typeof r.source === "string" ? { source: r.source } : {}), blocks, ...(shortBalls ? { shortBalls } : {}) };
+  return {
+    ...(typeof r.source === "string" ? { source: r.source } : {}),
+    ...(r.mode === "sim" ? { mode: "sim" as const } : {}),
+    blocks,
+    ...(shortBalls ? { shortBalls } : {}),
+  };
 }

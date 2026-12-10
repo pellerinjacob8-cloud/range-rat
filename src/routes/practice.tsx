@@ -5,6 +5,8 @@ import { ProModal } from "@/components/ProModal";
 import { useMemo, useState, useEffect, useRef } from "react";
 import { BlockSessionView } from "@/components/BlockSessionView";
 import { BlockPreview, StartButtons } from "@/components/SessionStart";
+import { SimReport } from "@/components/SimEntry";
+import { allSimShots, type BlockShots } from "@/lib/simShots";
 import { Bookmark, BookmarkCheck, Check, ChevronDown, ChevronRight, CircleDot, Flag, Flame, Lock, Plus, RotateCcw, Share, Sparkles, Star, Target, Trash2, Trophy, Zap } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { Button } from "@/components/ui/button";
@@ -116,6 +118,7 @@ interface RunState {
   shareCode?: string; // link code when started from a shared session
   sourceId?: string;  // saved session (favorite) id, so scored results can show on its card
   taps?: BlockTaps;   // scored blocks: Hit / Miss taps per block id
+  shots?: BlockShots; // Sim mode: carry and offline per ball, per block id
   checked?: string[]; // Checklist mode: blocks checked off
 }
 
@@ -600,12 +603,13 @@ function PracticePage() {
     // Checklist mode passes the blocks checked off, in any order.
     const finished = doneIds ? run.blocks.filter((b) => doneIds.includes(b.id)) : run.blocks.slice(0, blocksDone);
     const balls = totalBalls(finished);
-    const scores = scoredResults(finished, run.taps);
+    const scores = scoredResults(finished, run.taps, run.shots);
+    const simRun = scores.some((b) => b.sim);
     if (finished.length > 0) {
       const forYouRun = finished.some((b) => b.forYou);
       const shortBalls = shortBallsOf(finished);
       const blockScores: SavedBlockScores | undefined = scores.length || shortBalls
-        ? { ...(run.sourceId ? { source: run.sourceId } : {}), blocks: scores, ...(shortBalls ? { shortBalls } : {}) }
+        ? { ...(run.sourceId ? { source: run.sourceId } : {}), ...(simRun ? { mode: "sim" as const } : {}), blocks: scores, ...(shortBalls ? { shortBalls } : {}) }
         : undefined;
       const record = saveRangeSession(finished, run.label, forYouRun ? FOR_YOU_BUCKET : "plan", blockScores);
       if (blockScores && scores.length) setScoreHistory((h) => [{ completedAt: record.completedAt, scores: blockScores }, ...h]);
@@ -618,6 +622,7 @@ function PracticePage() {
         total_balls: balls,
         time_minutes: record.filters.time,
         ...(scores.length ? { scored_blocks: scores.length, passed_blocks: scores.filter(passed).length } : {}),
+        ...(simRun ? { sim_mode: 1 } : {}),
       });
       if (run.source === "shared") track("shared_session_completed", { blocks_done: finished.length, ...(run.shareCode ? { code: run.shareCode } : {}) });
     }
@@ -706,6 +711,8 @@ function PracticePage() {
         onIndexChange={(i) => setRun((r) => (r ? { ...r, index: i } : r))}
         taps={run.taps}
         onTapsChange={(id, t) => setRun((r) => (r ? { ...r, taps: { ...r.taps, [id]: t } } : r))}
+        shots={run.shots}
+        onShotsChange={(id, list) => setRun((r) => (r ? { ...r, shots: { ...r.shots, [id]: list } } : r))}
         checked={run.checked}
         onCheckedChange={(ids) => setRun((r) => (r ? { ...r, checked: ids } : r))}
         onPickWedge={(i, club) => setRun((r) => (r ? { ...r, blocks: pickWedge(r.blocks, i, club) } : r))}
@@ -1345,6 +1352,9 @@ function RangeCompletionView({
             <p className="mt-2 text-[12px] text-muted-foreground">Pass marks: {done.scores.map((b) => `${b.need} of ${b.balls}`).join(", ")}</p>
           </div>
         )}
+
+        {/* Sim mode: where the misses went across the logged balls */}
+        <SimReport shots={allSimShots(done.scores)} />
 
         {done.focus && usedForYou && (
           <p className="mt-5 inline-flex items-center gap-1.5 rounded-full border border-gold-border bg-gold-bg px-3 py-1.5 text-[12.5px] font-semibold text-gold">
