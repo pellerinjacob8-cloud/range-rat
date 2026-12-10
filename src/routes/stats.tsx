@@ -473,11 +473,14 @@ function StatsPage() {
   return (
     <AppShell>
       <div className="pb-24 pt-2">
-        <h1 className="font-display text-[34px] leading-none">Stats</h1>
-        <p className="mt-1.5 text-[13.5px] text-muted-foreground">Your practice and your rounds, side by side.</p>
+        {/* Same heading style as the Practice tab */}
+        <div className="pb-2">
+          <p className="text-[13px] font-bold uppercase tracking-[0.2em] text-muted-foreground">Stats</p>
+          <h1 className="mt-1.5 font-display text-[38px] leading-[0.98] tracking-[-0.01em]">Practice and play,<br />side by side.</h1>
+        </div>
 
         {/* ── Dashboard: four big numbers, tap one to chart it ── */}
-        <div className="mt-4 grid grid-cols-2 gap-2.5" role="tablist" aria-label="Dashboard">
+        <div className="mt-5 grid grid-cols-2 gap-2.5" role="tablist" aria-label="Dashboard">
           {cards.map((c) => {
             const active = card === c.key;
             return (
@@ -521,7 +524,7 @@ function StatsPage() {
                 aria-selected={range === r}
                 onClick={() => setRange(r)}
                 className={cn(
-                  "h-8 rounded-full text-[12px] font-bold transition-colors",
+                  "h-9 rounded-full text-[12px] font-bold transition-colors",
                   range === r ? "bg-background text-foreground shadow-sm" : "text-muted-foreground",
                 )}
               >
@@ -532,7 +535,8 @@ function StatsPage() {
         </div>
 
         {/* ── Detail tabs ── */}
-        <div className="-mx-4 mt-6 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none]" role="tablist" aria-label="Details">
+        <p className="mt-7 text-[13px] font-bold uppercase tracking-[0.2em] text-muted-foreground">Details</p>
+        <div className="-mx-4 mt-3 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none]" role="tablist" aria-label="Details">
           {TABS.map((t) => (
             <button
               key={t.value}
@@ -541,7 +545,7 @@ function StatsPage() {
               aria-selected={tab === t.value}
               onClick={() => setTab(t.value)}
               className={cn(
-                "shrink-0 rounded-full border px-4 py-2 text-[13px] font-bold transition-colors",
+                "h-10 shrink-0 rounded-full border px-4 text-[13px] font-bold transition-colors",
                 tab === t.value ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card text-muted-foreground active:bg-muted",
               )}
             >
@@ -593,7 +597,7 @@ function StatsPage() {
         </div>
 
         {/* ── All time: one compact strip. Balls hit opens a small breakdown by area. ── */}
-        <p className="mt-6 mb-3 text-[11px] font-bold uppercase tracking-[0.2em] text-muted-foreground">All time</p>
+        <p className="mt-7 mb-3 text-[13px] font-bold uppercase tracking-[0.2em] text-muted-foreground">All time</p>
         <div className="rounded-[18px] border border-border bg-card py-3">
           <div className="grid grid-cols-4">
             {[

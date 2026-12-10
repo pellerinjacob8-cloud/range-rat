@@ -7,7 +7,7 @@ import { BlockSessionView } from "@/components/BlockSessionView";
 import { BlockPreview, StartButtons } from "@/components/SessionStart";
 import { SimReport } from "@/components/SimEntry";
 import { allSimShots, type BlockShots } from "@/lib/simShots";
-import { Bookmark, BookmarkCheck, Check, ChevronDown, ChevronRight, CircleDot, Flag, Flame, Lock, Plus, RotateCcw, Share, Sparkles, Star, Target, Trash2, Trophy, Zap } from "lucide-react";
+import { Bookmark, BookmarkCheck, Check, ChevronDown, ChevronRight, Flame, Gamepad2, Lock, Library, Plus, RotateCcw, Ruler, Share, Sparkles, Star, Trash2, Trophy, Zap } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { Button } from "@/components/ui/button";
 import {
@@ -74,8 +74,10 @@ import { loadProfileName } from "@/lib/profile";
 import { cn } from "@/lib/utils";
 import { loadSharedSession, shareSession, SHARE_CODE_RE } from "@/lib/sessionShare";
 import { FOR_YOU_BUCKET, freePlanThisWeek, usedForYouThisWeek } from "@/lib/freeTaste";
-import { loadUsual, saveUsual } from "@/lib/usual";
+import { loadUsual, saveUsual, useUsual } from "@/lib/usual";
+import { PRACTICE_AREAS, YOUR_SESSIONS } from "@/components/PracticeAreas";
 import { LibraryLink, LibrarySaveButton } from "@/components/library/LibraryButtons";
+import { useIsAdmin } from "@/lib/library";
 import { holedLine, passed, passLine, scoredShotsLine, scoredResults, shortBallsOf, type BlockTaps, type SavedBlockScore, type SavedBlockScores } from "@/lib/blockScores";
 
 export const Route = createFileRoute("/practice")({
@@ -85,7 +87,11 @@ export const Route = createFileRoute("/practice")({
     shared: typeof search.shared === "string" && SHARE_CODE_RE.test(search.shared) ? search.shared : undefined,
     // From the session builder: run a just-saved custom session, or open My Sessions
     run: typeof search.run === "string" && /^custom-[\w-]{1,40}$/.test(search.run) ? search.run : undefined,
-    open: search.open === "mine" || search.open === "build" ? (search.open as "mine" | "build") : undefined,
+    // Which part of Practice to open: the range builder, the Putting Green, or
+    // Your sessions (Saved or My Sessions). "build" and "mine" are older links.
+    open: ["mine", "build", "range", "putting", "sessions"].includes(search.open as string)
+      ? (search.open as "mine" | "build" | "range" | "putting" | "sessions")
+      : undefined,
     // From the Start button or Home: run "Your usual" (the last session started)
     usual: search.usual === "1" || search.usual === 1 || search.usual === true ? true : undefined,
   }),
@@ -493,10 +499,18 @@ function PracticePage() {
   const builderHandled = useRef(false);
   useEffect(() => {
     if ((!runId && !open) || builderHandled.current) return;
-    if (runId && !favoritesLoaded) return;
+    if ((runId || open === "sessions") && !favoritesLoaded) return;
     builderHandled.current = true;
-    setAreaView("range");
-    setPracticeTab(open === "build" ? "build" : "mine");
+    if (open === "putting") setAreaView(run ? "range" : "putting");
+    else {
+      setAreaView("range");
+      // Your sessions: My Sessions if there are custom sessions, else Saved if there are saves
+      setPracticeTab(
+        open === "build" || open === "range" ? "build"
+        : open === "sessions" && customSessions.length === 0 && autoFavorites.length > 0 ? "saved"
+        : "mine",
+      );
+    }
     if (runId) {
       const fav = favorites.find((f) => f.id === runId);
       if (fav && !run && !(puttingConfig && puttingStations.length > 0)) startFavorite(fav, "custom");
@@ -538,6 +552,8 @@ function PracticePage() {
     saveUsual({
       kind: "plan",
       label: isStandard ? (length === "quick" ? "Quick session" : "Full session") : PLANS.find((p) => p.value === plan_)?.label ?? "Practice",
+      plan: plan_,
+      length,
     });
     if (setTotal) setLastBalls(targetBalls);
     setBallsPick("plan");
@@ -609,12 +625,21 @@ function PracticePage() {
   // it needs has loaded. A session in progress resumes instead. The param is
   // cleared either way so a refresh doesn't start it again.
   const usualHandled = useRef(false);
+  // Once the param is cleared, the next ?usual=1 (the picker's Your usual card) can run again
+  useEffect(() => { if (!usual) usualHandled.current = false; }, [usual]);
   useEffect(() => {
     if (!usual || usualHandled.current) return;
     const u = loadUsual();
     const busy = !!run || (!!puttingConfig && puttingStations.length > 0);
     if (!busy && u?.kind === "favorite" && !favoritesLoaded) return;
     if (!busy && u?.kind === "plan" && !(bagLoaded && profileLoaded)) return;
+    // A plan runs with the plan and length it was last run with: set those
+    // first, then start on the next pass once the plan has rebuilt.
+    if (!busy && u?.kind === "plan" && ((u.plan && u.plan !== planKind) || (u.length && u.length !== length))) {
+      if (u.plan) setPlanKind(u.plan);
+      if (u.length) setLength(u.length);
+      return;
+    }
     usualHandled.current = true;
     navigate({ to: "/practice", search: {}, replace: true });
     if (busy) return;
@@ -628,7 +653,7 @@ function PracticePage() {
       toast("That session isn't saved anymore. Pick another one here.");
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [usual, favoritesLoaded, bagLoaded, profileLoaded, run, puttingConfig, puttingStations]);
+  }, [usual, favoritesLoaded, bagLoaded, profileLoaded, run, puttingConfig, puttingStations, planKind, length]);
 
   const finishRun = (blocksDone: number, doneIds?: string[]) => {
     if (!run) return;
@@ -1500,11 +1525,8 @@ function AreaPickerView({ onPick, sessionCount, onSessions }: {
   onSessions: () => void;
 }) {
   const navigate = useNavigate();
-  const areas = [
-    { key: "range" as const, icon: Target, label: "Driving Range", sub: "Full-swing session builder", soon: false },
-    { key: "putting" as const, icon: CircleDot, label: "Putting Green", sub: "Stations, sets, and scoring", soon: false },
-    { key: "chipping" as const, icon: Flag, label: "Chipping", sub: "Shot mix, distance ladder, Up and Down", soon: false },
-  ];
+  const usual = useUsual();
+  const isAdmin = useIsAdmin();
   return (
     <AppShell>
       <div className="pb-8">
@@ -1512,38 +1534,41 @@ function AreaPickerView({ onPick, sessionCount, onSessions }: {
           <p className="text-[13px] font-bold uppercase tracking-[0.2em] text-muted-foreground">Practice</p>
           <h1 className="mt-1.5 font-display text-[38px] leading-[0.98] tracking-[-0.01em]">Where are you<br />practicing?</h1>
         </div>
-        <div className="mt-5 space-y-3">
-          {areas.map(({ key, icon: Icon, label, sub, soon }) => (
+
+        {/* Your usual: the last range session started, one tap to run it again */}
+        {usual && (
+          <button
+            type="button"
+            onClick={() => navigate({ to: "/practice", search: { usual: true } })}
+            className="mt-5 w-full flex items-center gap-3.5 rounded-[18px] border-2 border-primary bg-card px-4 py-3 text-left transition active:scale-[0.99] active:bg-muted"
+          >
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary text-primary-foreground">
+              <RotateCcw className="h-4 w-4" />
+            </div>
+            <p className="min-w-0 flex-1 truncate text-[15px]">
+              <span className="text-[11px] font-bold uppercase tracking-[0.16em] text-muted-foreground">Your usual</span>
+              <span className="ml-2 font-semibold">{usual.label}</span>
+            </p>
+            <ChevronRight className="h-5 w-5 shrink-0 text-muted-foreground" />
+          </button>
+        )}
+
+        <div className={cn("space-y-3", usual ? "mt-3" : "mt-5")}>
+          {PRACTICE_AREAS.map(({ key, Icon, label, sub }) => (
             <button
               key={key}
               type="button"
-              disabled={soon}
-              aria-disabled={soon}
-              onClick={soon ? undefined : () => (key === "chipping" ? navigate({ to: "/chipping" }) : onPick(key))}
-              className={cn(
-                "w-full flex items-center gap-4 rounded-[20px] border px-5 py-5 text-left transition",
-                soon
-                  ? "border-border bg-muted/40 opacity-60"
-                  : "border-border bg-card active:scale-[0.99] active:bg-muted",
-              )}
+              onClick={() => (key === "chipping" ? navigate({ to: "/chipping" }) : onPick(key))}
+              className="w-full flex items-center gap-4 rounded-[20px] border border-border bg-card px-5 py-5 text-left transition active:scale-[0.99] active:bg-muted"
             >
-              <div className={cn(
-                "flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl",
-                soon ? "bg-muted" : "bg-primary/10",
-              )}>
-                <Icon className={cn("h-6 w-6", soon ? "text-muted-foreground" : "text-primary")} />
+              <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-primary/10">
+                <Icon className="h-6 w-6 text-primary" />
               </div>
               <div className="min-w-0 flex-1">
                 <p className="font-bold text-[16px] uppercase tracking-[0.05em]">{label}</p>
                 <p className="mt-0.5 text-[13.5px] text-muted-foreground">{sub}</p>
               </div>
-              {soon ? (
-                <span className="shrink-0 rounded-full bg-muted px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.08em] text-muted-foreground">
-                  Coming Soon
-                </span>
-              ) : (
-                <ChevronRight className="h-5 w-5 shrink-0 text-muted-foreground" />
-              )}
+              <ChevronRight className="h-5 w-5 shrink-0 text-muted-foreground" />
             </button>
           ))}
         </div>
@@ -1560,32 +1585,38 @@ function AreaPickerView({ onPick, sessionCount, onSessions }: {
               <Star className="h-5 w-5 text-white" />
             </div>
             <div className="min-w-0 flex-1">
-              <h2 className="font-display text-[24px] leading-none text-white">Your sessions</h2>
-              <p className="mt-1 text-[14px] leading-snug text-white/70">
-                {sessionCount > 0
-                  ? `Saved and My Sessions · ${sessionCount}`
-                  : "Build your own session or save one you like"}
-              </p>
+              <h2 className="font-display text-[24px] leading-none text-white">{YOUR_SESSIONS.label}</h2>
+              <p className="mt-1 text-[14px] leading-snug text-white/70">{YOUR_SESSIONS.sub(sessionCount)}</p>
             </div>
             <ChevronRight className="h-5 w-5 shrink-0 text-white/70" />
           </div>
         </button>
 
-        {/* Round Warm Up lives here (moved off Home's Quick tools) */}
-        <p className="mt-7 text-[13px] font-bold uppercase tracking-[0.2em] text-muted-foreground">Heading to the course?</p>
-        <Link
-          to="/round-warmup"
-          className="mt-3 flex w-full items-center gap-4 rounded-[20px] border border-border bg-card px-5 py-4 text-left transition active:scale-[0.99] active:bg-muted"
-        >
-          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-primary/10">
-            <Flame className="h-6 w-6 text-primary" />
-          </div>
-          <div className="min-w-0 flex-1">
-            <p className="font-bold text-[16px] uppercase tracking-[0.05em]">Round Warm Up</p>
-            <p className="mt-0.5 text-[13.5px] text-muted-foreground">A timed pre-round routine before you tee off</p>
-          </div>
-          <ChevronRight className="h-5 w-5 shrink-0 text-muted-foreground" />
-        </Link>
+        {/* Tools: small tiles. A new feature starts here and earns a big card
+            only if most golfers need it in their first week. */}
+        <p className="mt-7 text-[13px] font-bold uppercase tracking-[0.2em] text-muted-foreground">Tools</p>
+        <div className="mt-3 grid grid-cols-2 gap-2.5">
+          {([
+            { to: "/dial-in", Icon: Ruler, label: "Dial in", sub: "Your real carries" },
+            { to: "/games", Icon: Gamepad2, label: "Range games", sub: "Closest to pin and more" },
+            { to: "/round-warmup", Icon: Flame, label: "Warm up", sub: "Before you tee off" },
+            ...(isAdmin ? [{ to: "/library", Icon: Library, label: "Library", sub: "Admin only" }] : []),
+          ] as const).map(({ to, Icon, label, sub }) => (
+            <Link
+              key={to}
+              to={to}
+              className="flex min-h-[64px] items-center gap-3 rounded-[16px] border border-border bg-card px-3.5 py-3 transition active:scale-[0.98] active:bg-muted"
+            >
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary/10">
+                <Icon className="h-[18px] w-[18px] text-primary" />
+              </span>
+              <span className="min-w-0">
+                <span className="block truncate text-[14.5px] font-bold">{label}</span>
+                <span className="block truncate text-[12px] text-muted-foreground">{sub}</span>
+              </span>
+            </Link>
+          ))}
+        </div>
       </div>
     </AppShell>
   );

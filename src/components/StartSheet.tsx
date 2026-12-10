@@ -1,7 +1,9 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
-import { ChevronLeft, ChevronRight, ClipboardPen, Crosshair, Flag, FolderOpen, Monitor, Plus, RotateCcw, Ruler, Target, X } from "lucide-react";
-import { loadUsual, type Usual } from "@/lib/usual";
+import { ChevronLeft, ChevronRight, ClipboardPen, Crosshair, Flag, Monitor, RotateCcw, Star, Target, X } from "lucide-react";
+import { useUsual } from "@/lib/usual";
+import { loadFavoritesAsync } from "@/lib/favorites";
+import { PRACTICE_AREAS, YOUR_SESSIONS } from "@/components/PracticeAreas";
 import { track } from "@/lib/trackEvent";
 import { cn } from "@/lib/utils";
 
@@ -18,12 +20,13 @@ interface StartSheetProps {
 export function StartSheet({ open, step: initial = "root", onClose }: StartSheetProps) {
   const navigate = useNavigate();
   const [step, setStep] = useState<StartStep>(initial);
-  const [usual, setUsual] = useState<Usual | null>(null);
+  const usual = useUsual(open);
+  const [sessionCount, setSessionCount] = useState(0);
 
   useEffect(() => {
     if (!open) return;
     setStep(initial);
-    setUsual(loadUsual());
+    loadFavoritesAsync().then((f) => setSessionCount(f.length)).catch(() => {});
   }, [open, initial]);
 
   if (!open) return null;
@@ -48,52 +51,66 @@ export function StartSheet({ open, step: initial = "root", onClose }: StartSheet
           {step === "root" ? (
             <h2 className="font-display text-[28px] leading-none">What are we doing?</h2>
           ) : (
-            <button type="button" onClick={() => setStep("root")} className="-ml-1 flex items-center gap-1 font-display text-[28px] leading-none">
-              <ChevronLeft className="h-6 w-6 text-primary" />
-              {step === "practice" ? "Practice" : "Play"}
+            <button type="button" onClick={() => setStep("root")} className="-ml-1 flex min-h-[40px] items-center gap-1 text-left font-display text-[26px] leading-tight">
+              <ChevronLeft className="h-6 w-6 shrink-0 text-primary" />
+              {step === "practice" ? "Where are you practicing?" : "Play"}
             </button>
           )}
-          <button type="button" onClick={onClose} aria-label="Close" className="p-1 -mr-1 text-muted-foreground">
+          <button type="button" onClick={onClose} aria-label="Close" className="-mr-2 flex h-10 w-10 shrink-0 items-center justify-center text-muted-foreground">
             <X className="h-5 w-5" />
           </button>
         </div>
 
         {step === "root" && (
           <div className="grid grid-cols-2 gap-2.5">
-            <BigChoice Icon={Target} title="Practice" sub="Range, tests and yardages" onClick={() => setStep("practice")} />
+            <BigChoice Icon={Target} title="Practice" sub="Range, putting, chipping or a test" onClick={() => setStep("practice")} />
             <BigChoice Icon={Flag} title="Play" sub="Log a round you played" onClick={() => setStep("play")} />
           </div>
         )}
 
         {step === "practice" && (
           <div>
-            <p className="mb-2 text-[11px] font-bold uppercase tracking-[0.18em] text-muted-foreground">Start a session</p>
             {usual && (
               <button
                 type="button"
                 onClick={() => go("usual", () => navigate({ to: "/practice", search: { usual: true } }))}
-                className="mb-2 flex w-full items-center gap-3.5 rounded-[20px] bg-primary p-4 text-left shadow-[0_12px_30px_-14px_rgba(13,45,90,0.5)] active:opacity-90"
+                className="mb-2.5 flex w-full items-center gap-3.5 rounded-[20px] border-2 border-primary bg-card px-4 py-3.5 text-left transition active:scale-[0.99] active:bg-muted"
               >
-                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-white/[0.18] bg-white/10">
-                  <RotateCcw className="h-5 w-5 text-white" />
+                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-primary text-primary-foreground">
+                  <RotateCcw className="h-5 w-5" />
                 </span>
                 <span className="min-w-0 flex-1">
-                  <span className="block text-[12px] font-bold uppercase tracking-[0.16em] text-white/70">Your usual</span>
-                  <span className="mt-0.5 block truncate text-[17px] font-semibold text-white">{usual.label}</span>
+                  <span className="block text-[12px] font-bold uppercase tracking-[0.16em] text-muted-foreground">Your usual</span>
+                  <span className="mt-0.5 block truncate text-[16px] font-semibold">{usual.label}</span>
                 </span>
-                <ChevronRight className="h-5 w-5 shrink-0 text-white/70" />
+                <ChevronRight className="h-5 w-5 shrink-0 text-muted-foreground" />
               </button>
             )}
             <div className="overflow-hidden rounded-[20px] border border-border bg-card">
-              <Row Icon={Plus} title="Build a new one" sub="Pick a plan and your ball count" onClick={() => go("build", () => navigate({ to: "/practice", search: { open: "build" } }))} />
-              <Row Icon={FolderOpen} title="Pick a saved one" sub="Your saved and custom sessions" onClick={() => go("saved", () => navigate({ to: "/practice", search: { open: "mine" } }))} first={false} />
+              {PRACTICE_AREAS.map(({ key, Icon, label, sub }, i) => (
+                <Row
+                  key={key}
+                  Icon={Icon}
+                  title={label}
+                  sub={sub}
+                  first={i === 0}
+                  onClick={() => go(key, () => key === "chipping"
+                    ? navigate({ to: "/chipping" })
+                    : navigate({ to: "/practice", search: { open: key } }))}
+                />
+              ))}
+              <Row
+                Icon={Star}
+                title={YOUR_SESSIONS.label}
+                sub={YOUR_SESSIONS.sub(sessionCount)}
+                first={false}
+                onClick={() => go("sessions", () => navigate({ to: "/practice", search: { open: "sessions" } }))}
+              />
             </div>
 
-            <p className="mt-5 mb-2 text-[11px] font-bold uppercase tracking-[0.18em] text-muted-foreground">Or</p>
+            <p className="mt-5 mb-2 text-[11px] font-bold uppercase tracking-[0.18em] text-muted-foreground">Or test your game</p>
             <div className="overflow-hidden rounded-[20px] border border-border bg-card">
-              <Row Icon={Crosshair} title="Take a test" sub="Get a real number for your game" onClick={() => go("test", () => navigate({ to: "/tests" }))} />
-              <Row Icon={Ruler} title="Dial in yardages" sub="Find your real carry, club by club" onClick={() => go("dial_in", () => navigate({ to: "/dial-in" }))} first={false} />
-              <Row Icon={Flag} title="Range games" sub="Closest to the pin and more" onClick={() => go("games", () => navigate({ to: "/games" }))} first={false} />
+              <Row Icon={Crosshair} title="Take a test" sub="Stock tests, putting tests and the Combine" onClick={() => go("test", () => navigate({ to: "/tests" }))} />
             </div>
           </div>
         )}
