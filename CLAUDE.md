@@ -89,6 +89,13 @@ Pro is checked with `isPro` from `src/context/AuthContext.tsx` (reads `profiles.
 - Done screen: "Passed X of Y scored blocks" with each block. Saved to `sessions.block_scores` (jsonb, `supabase-migration-block-scores.sql`; saves fall back without it). My Sessions and Saved cards show Last and Best for that session; the calendar day detail adds the pass line. Not on the Test tab.
 - Shared links carry the score settings, so a receiver takes the same test. Access follows the builder (free keeps 1 custom session, Pro unlimited).
 
+## Sim mode in custom sessions (2026-12-09)
+
+- Builder (`/custom-session`, not Build a test) has a Range / Sim / launch monitor switch at the top (Range default, `ModeSwitch`). Sim stores `sim: true` on every full swing block (`SessionDrill.sim`, `PracticeBlock.sim`), so saved sessions, shared links and `/s/<code>` ("Sim mode") keep it. Scored full swing blocks show a Sim tag; the score fields say a target yardage is needed.
+- Runner: scored full swing blocks with a target (fixed `yards` or a random block's number, as displayed) show `SimShotEntry` (`src/components/SimEntry.tsx`, same fields as the Stock Club Test monitor entry) instead of Hit and Miss. `classifySimShot` (`src/lib/simShots.ts`) uses `classifyMonitorShot` with the block's circle (default 5 yds). Each logged ball also adds "h" or "m" to taps, so ball boxes, pass marks, Undo and auto-advance work as before. No target: Hit and Miss stay. Logged balls live on the run as `shots`; a typed Checklist score clears them.
+- Done screen adds `SimReport`: long, short, left, right, in grid, "Most misses went short (5 of 9).", one tip, carry vs target and offline spread. Range mode is unchanged.
+- Saved per ball (target, carry, offline, result) as `sim` on each block in `sessions.block_scores`, with `mode: "sim"`. No SQL. `session_completed` adds `sim_mode: 1`. Free for everyone; miss patterns over time are for the January Stats tab (Pro). Custom tests do not have Sim mode yet.
+
 ## Session builder layout (2026-12-02)
 
 - `/custom-session` works like a food ordering app: "+ Add block" opens a sheet (club grid from the bag only, longest first via `sortLongestFirst` in `src/lib/clubOrder.ts`; balls with - / + and 5, 10, 15 chips; Score this block; More for cue, tip, target note, drills, aid). "Add to session" closes the sheet and a golf ball arcs into the top counter (`flyBall` in `src/lib/flyBall.ts`, skipped with reduced motion). No templates, no preview step: Save or Start session from the footer.
