@@ -19,6 +19,9 @@ import { loadRunMode, saveRunMode, type RunMode } from "@/lib/runMode";
 import { mixShotAt, targetAt, targetsFor } from "@/lib/randomTargets";
 import { useYardRounding } from "@/lib/yardRounding";
 import { breakLabel, distUnit, hitRule, hitWord, ruleTag, shortGuide, shortTag } from "@/lib/shortGame";
+import { isSimBlock, shotLine, simRadius, type BlockShots, type SimShot } from "@/lib/simShots";
+import { SimShotEntry } from "@/components/SimEntry";
+import { RESULT_LABELS } from "@/lib/tests";
 
 const HINT_KEY = "range-rat:seen-block-hint";
 
@@ -28,6 +31,10 @@ interface BlockSessionViewProps {
   onIndexChange: (i: number) => void;
   taps?: BlockTaps;                               // scored blocks: Hit / Miss taps so far
   onTapsChange?: (blockId: string, taps: string) => void;
+  // Sim mode: carry and offline per ball on scored full swing blocks. Without
+  // onShotsChange the runner keeps Hit and Miss buttons.
+  shots?: BlockShots;
+  onShotsChange?: (blockId: string, shots: SimShot[]) => void;
   checked?: string[];                             // Checklist mode: blocks checked off
   onCheckedChange?: (ids: string[]) => void;
   onPickWedge?: (index: number, club: string) => void; // "Wedge" blocks: which wedge from the bag
@@ -86,7 +93,7 @@ function ModeToggle({ mode, onChange }: { mode: RunMode; onChange: (m: RunMode) 
   );
 }
 
-export function BlockSessionView({ blocks, index, onIndexChange, taps, onTapsChange, checked, onCheckedChange, onPickWedge, onFinish, onDiscard }: BlockSessionViewProps) {
+export function BlockSessionView({ blocks, index, onIndexChange, taps, onTapsChange, shots, onShotsChange, checked, onCheckedChange, onPickWedge, onFinish, onDiscard }: BlockSessionViewProps) {
   useWakeLock();
   const [mode, setMode] = useState<RunMode>(loadRunMode);
   const [tipOpen, setTipOpen] = useState(false);
@@ -128,6 +135,12 @@ export function BlockSessionView({ blocks, index, onIndexChange, taps, onTapsCha
   const moreShots = !!random && !tally && shotIndex < block.balls - 1;
   // Club and yardage: the club for this ball comes with the number.
   const mixClub = random ? mixShotAt(random, shotIndex)?.club : undefined;
+  // Sim mode: type carry and offline; hit or miss comes from the target and
+  // the block's circle. Needs a target number, else Hit and Miss stay.
+  const sim = !!onShotsChange && isSimBlock(block) && shownYards !== undefined;
+  const simShots = block && sim ? shots?.[block.id] ?? [] : [];
+  const lastSim = sim && simShots.length > 0 && simShots.length === blockTaps.length ? simShots[simShots.length - 1] : null;
+  const shownRule = rule ?? (sim ? `Hit = inside ${simRadius(block)} yds` : null);
   // The last ball of a block (or a one shot) moves on by itself after a
   // short beat, so the box can be seen filling. Not on the final block.
   const advanceTimer = useRef<number | null>(null);
@@ -146,9 +159,19 @@ export function BlockSessionView({ blocks, index, onIndexChange, taps, onTapsCha
       advanceTimer.current = window.setTimeout(() => { advanceTimer.current = null; next(); }, 650);
     }
   };
+  const logSim = (shot: SimShot) => {
+    if (!block || !tally || tallyFull) return;
+    // Keep shots lined up with taps (a typed Checklist score has no shots).
+    const base = simShots.length === blockTaps.length ? simShots : [];
+    onShotsChange?.(block.id, [...base, shot]);
+    tap(shot.result === "in" ? "h" : "m");
+  };
   const undoTap = () => {
     cancelAdvance();
-    if (block && blockTaps) onTapsChange?.(block.id, blockTaps.slice(0, -1));
+    if (block && blockTaps) {
+      onTapsChange?.(block.id, blockTaps.slice(0, -1));
+      if (sim && simShots.length === blockTaps.length) onShotsChange?.(block.id, simShots.slice(0, -1));
+    }
   };
 
   const checkedIds = checked ?? [];
@@ -199,6 +222,7 @@ export function BlockSessionView({ blocks, index, onIndexChange, taps, onTapsCha
         blocks={blocks}
         taps={taps}
         onTapsChange={onTapsChange}
+        onShotsChange={onShotsChange}
         checked={checkedIds}
         onCheckedChange={(ids) => onCheckedChange?.(ids)}
         onFinish={onFinish}
@@ -304,8 +328,8 @@ export function BlockSessionView({ blocks, index, onIndexChange, taps, onTapsCha
             <p className="mt-2 text-[13px] font-bold uppercase tracking-[0.12em] text-muted-foreground">Aid: {block.aid}</p>
           )}
 
-          {rule ? (
-            <p className="mt-3 text-[20px] font-extrabold text-foreground">{rule}</p>
+          {shownRule ? (
+            <p className="mt-3 text-[20px] font-extrabold text-foreground">{shownRule}</p>
           ) : null}
 
           {tally && oneShot ? (
@@ -344,6 +368,11 @@ export function BlockSessionView({ blocks, index, onIndexChange, taps, onTapsCha
               >
                 {tally.status === "passed" ? <><Check className="h-3.5 w-3.5" /> Passed</> : tally.status === "missed" ? "Missed" : block.score?.streak ? `${tally.need - tally.hits} to go` : `Need ${tally.need}`}
               </p>
+              {lastSim && (
+                <p className="mt-2 text-[13px] font-semibold tabular-nums text-muted-foreground">
+                  Last ball: {shotLine(lastSim)} · {RESULT_LABELS[lastSim.result]}
+                </p>
+              )}
             </>
           ) : random ? null : (
             <>
@@ -396,14 +425,17 @@ export function BlockSessionView({ blocks, index, onIndexChange, taps, onTapsCha
 
           {showHint && safeIndex === 0 && (
             <p className="mt-5 text-[13px] text-muted-foreground">
-              {oneShot ? "Tap Make or Miss, then tap Next." : tally ? "Tap Hit or Miss after each ball, then tap Next." : random ? "Hit to the number, then tap Next shot." : "Hit your balls, then tap Next."}
+              {sim ? "Type carry and offline from your sim after each ball, then tap Log ball." : oneShot ? "Tap Make or Miss, then tap Next." : tally ? "Tap Hit or Miss after each ball, then tap Next." : random ? "Hit to the number, then tap Next shot." : "Hit your balls, then tap Next."}
             </p>
           )}
         </div>
 
         {/* Controls, in thumb reach */}
         <div className="space-y-2 pb-[max(1rem,env(safe-area-inset-bottom))]">
-          {tally && (
+          {tally && sim && shownYards !== undefined && (
+            <SimShotEntry key={block.id} target={shownYards} radius={simRadius(block)} disabled={tallyFull} onLog={logSim} />
+          )}
+          {tally && !sim && (
             <div className="grid grid-cols-2 gap-2">
               <button
                 type="button"
@@ -520,6 +552,7 @@ function ChecklistView({
   blocks,
   taps,
   onTapsChange,
+  onShotsChange,
   checked,
   onCheckedChange,
   onFinish,
@@ -529,6 +562,7 @@ function ChecklistView({
   blocks: PracticeBlock[];
   taps?: BlockTaps;
   onTapsChange?: (blockId: string, taps: string) => void;
+  onShotsChange?: (blockId: string, shots: SimShot[]) => void;
   checked: string[];
   onCheckedChange: (ids: string[]) => void;
   onFinish: (blocksDone: number, doneIds?: string[]) => void;
@@ -551,6 +585,8 @@ function ChecklistView({
 
   const setScore = (b: PracticeBlock, raw: string) => {
     const balls = Math.max(1, b.balls);
+    // A typed score replaces any logged Sim balls for this block.
+    if (isSimBlock(b)) onShotsChange?.(b.id, []);
     if (raw.trim() === "") {
       onTapsChange?.(b.id, "");
       return;

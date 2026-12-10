@@ -64,6 +64,7 @@ export interface SessionDrill {
   yards?: number;     // target carry in yards (custom sessions), filled from the club's saved yardage
   random?: RandomSpec; // random block: a new target yardage every ball
   short?: ShortSpec;   // putting or chipping block (custom sessions)
+  sim?: boolean;       // Sim mode session: scored full swing blocks take carry and offline
 }
 
 // A putting or chipping block. `dist` is feet for a putt and yards for a
