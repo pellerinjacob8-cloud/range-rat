@@ -396,30 +396,49 @@ function LobbyView({ attempts, isPro, onPick, onRunAgain, custom }: {
             onToggle={toggle}
             Icon={Crosshair}
             title="Stock tests"
-            sub="Stock club, ladder, fairways and putting"
+            sub="Driving range and putting"
           >
-            <p className="mb-2 text-[12px] font-bold uppercase tracking-[0.16em] text-muted-foreground">Full swing</p>
-            <div className="space-y-3">
-              {TESTS.map((def) => (
-                <TestCard
-                  key={def.id}
-                  def={def}
-                  attempts={attempts.filter((a) => a.testId === def.id)}
-                  onPick={() => onPick(def.id)}
-                  onRunAgain={onRunAgain}
-                />
-              ))}
-            </div>
-            <p className="mt-5 mb-2 text-[12px] font-bold uppercase tracking-[0.16em] text-muted-foreground">Putting</p>
-            <div className="space-y-3">
-              {PUTTING_TESTS.map((t) => (
-                <BuiltInTestCard
-                  key={t.id}
-                  test={t}
-                  attempts={custom.attempts.filter((a) => a.testId === t.id)}
-                  onStart={() => custom.onStart(t)}
-                />
-              ))}
+            {/* Two groups, each closed until tapped, so the row stays short. */}
+            <div className="space-y-2">
+              <SubRow
+                id="stock-range"
+                open={open}
+                onToggle={toggle}
+                Icon={Target}
+                title="Driving range"
+                sub="Stock club, distance ladder, fairway finder"
+              >
+                <div className="space-y-3">
+                  {TESTS.map((def) => (
+                    <TestCard
+                      key={def.id}
+                      def={def}
+                      attempts={attempts.filter((a) => a.testId === def.id)}
+                      onPick={() => onPick(def.id)}
+                      onRunAgain={onRunAgain}
+                    />
+                  ))}
+                </div>
+              </SubRow>
+              <SubRow
+                id="stock-putting"
+                open={open}
+                onToggle={toggle}
+                Icon={CircleDot}
+                title="Putting"
+                sub="Make, lag and pressure tests"
+              >
+                <div className="space-y-3">
+                  {PUTTING_TESTS.map((t) => (
+                    <BuiltInTestCard
+                      key={t.id}
+                      test={t}
+                      attempts={custom.attempts.filter((a) => a.testId === t.id)}
+                      onStart={() => custom.onStart(t)}
+                    />
+                  ))}
+                </div>
+              </SubRow>
             </div>
           </LobbyRow>
 
@@ -575,6 +594,35 @@ function LobbyRow({ id, open, onToggle, Icon, title, sub, children }: {
         <ChevronDown className={cn("h-5 w-5 shrink-0 text-muted-foreground transition-transform", isOpen && "rotate-180")} />
       </button>
       {isOpen && <div className="px-3 pb-3">{children}</div>}
+    </div>
+  );
+}
+
+// A smaller row inside a lobby row (Stock tests: Driving range, Putting).
+// Open state shares the lobby's list, so it stays open after a test too.
+function SubRow({ id, open, onToggle, Icon, title, sub, children }: {
+  id: string; open: string[]; onToggle: (id: string) => void;
+  Icon: React.ComponentType<{ className?: string }>; title: string; sub: string; children: React.ReactNode;
+}) {
+  const isOpen = open.includes(id);
+  return (
+    <div className={cn("rounded-[18px] border", isOpen ? "border-primary/30 bg-primary/[0.03]" : "border-border")}>
+      <button
+        type="button"
+        onClick={() => onToggle(id)}
+        aria-expanded={isOpen}
+        className="flex w-full items-center gap-3 p-3 text-left active:bg-muted/60 rounded-[18px]"
+      >
+        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[12px] bg-primary/10 text-primary">
+          <Icon className="h-4 w-4" />
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block font-display text-[20px] leading-none">{title}</span>
+          <span className="mt-1 block truncate text-[13px] text-muted-foreground">{sub}</span>
+        </span>
+        <ChevronDown className={cn("h-5 w-5 shrink-0 text-muted-foreground transition-transform", isOpen && "rotate-180")} />
+      </button>
+      {isOpen && <div className="px-2 pb-2">{children}</div>}
     </div>
   );
 }
@@ -1112,9 +1160,9 @@ function SetupView({ testId, onBack, onStart }: { testId: TestId; onBack: () => 
 
         {testId === "stock" && (
           <Section label="Target carry">
-            <Stepper value={effectiveTarget} unit="yds" step={5} min={30} max={320} onChange={setTarget} />
+            <Stepper value={effectiveTarget} unit="yds" step={1} min={30} max={320} onChange={setTarget} typeable typeLabel="What yardage do you want to carry to?" />
             <p className="mt-2 text-[13px] text-muted-foreground">
-              {club.id && yardages[club.id]?.fullSwing ? "From your saved full swing yardage." : "Set it to your stock carry with this club."}
+              {club.id && yardages[club.id]?.fullSwing ? "From your saved full swing yardage." : "Set it to your stock carry with this club."} Tap the number to type any yardage.
             </p>
           </Section>
         )}
@@ -1992,15 +2040,46 @@ function PillBtn({ active, onClick, children, block }: { active: boolean; onClic
   );
 }
 
-function Stepper({ value, unit, step, min, max, onChange }: { value: number; unit: string; step: number; min: number; max: number; onChange: (n: number) => void }) {
+function Stepper({ value, unit, step, min, max, onChange, typeable, typeLabel }: {
+  value: number; unit: string; step: number; min: number; max: number; onChange: (n: number) => void;
+  typeable?: boolean; typeLabel?: string;
+}) {
   const clamp = (n: number) => Math.min(max, Math.max(min, n));
+  // Typeable steppers: tap the number to type any value, kept in range on
+  // Enter or when the field loses focus.
+  const [draft, setDraft] = useState<string | null>(null);
+  const commit = () => {
+    if (draft === null) return;
+    const n = Math.round(Number(draft));
+    if (draft.trim() !== "" && Number.isFinite(n)) onChange(clamp(n));
+    setDraft(null);
+  };
   return (
     <div className="flex items-center gap-3">
       <button type="button" aria-label="Less" onClick={() => onChange(clamp(value - step))} className="flex h-12 w-12 items-center justify-center rounded-[14px] border border-border bg-card active:bg-muted">
         <Minus className="h-5 w-5" />
       </button>
       <div className="flex-1 text-center">
-        <span className="font-stats text-[40px] leading-none tabular-nums text-primary">{value}</span>
+        {typeable && draft !== null ? (
+          <input
+            autoFocus
+            type="text"
+            inputMode="numeric"
+            pattern="[0-9]*"
+            aria-label={typeLabel ?? unit}
+            value={draft}
+            onChange={(e) => setDraft(e.target.value.replace(/[^0-9]/g, "").slice(0, 3))}
+            onBlur={commit}
+            onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); }}
+            className="w-24 rounded-[12px] border border-primary/50 bg-card text-center font-stats text-[40px] leading-none tabular-nums text-primary outline-none"
+          />
+        ) : typeable ? (
+          <button type="button" aria-label={typeLabel ?? `Type ${unit}`} onClick={() => setDraft(String(value))} className="rounded-[12px] px-2 active:bg-muted">
+            <span className="font-stats text-[40px] leading-none tabular-nums text-primary underline decoration-primary/30 decoration-2 underline-offset-4">{value}</span>
+          </button>
+        ) : (
+          <span className="font-stats text-[40px] leading-none tabular-nums text-primary">{value}</span>
+        )}
         <span className="ml-1.5 text-[13px] font-bold uppercase tracking-[0.08em] text-muted-foreground">{unit}</span>
       </div>
       <button type="button" aria-label="More" onClick={() => onChange(clamp(value + step))} className="flex h-12 w-12 items-center justify-center rounded-[14px] border border-border bg-card active:bg-muted">
