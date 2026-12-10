@@ -74,6 +74,7 @@ import { loadProfileName } from "@/lib/profile";
 import { cn } from "@/lib/utils";
 import { loadSharedSession, shareSession, SHARE_CODE_RE } from "@/lib/sessionShare";
 import { FOR_YOU_BUCKET, freePlanThisWeek, usedForYouThisWeek } from "@/lib/freeTaste";
+import { loadUsual, saveUsual } from "@/lib/usual";
 import { LibraryLink, LibrarySaveButton } from "@/components/library/LibraryButtons";
 import { holedLine, passed, passLine, scoredShotsLine, scoredResults, shortBallsOf, type BlockTaps, type SavedBlockScore, type SavedBlockScores } from "@/lib/blockScores";
 
@@ -84,7 +85,9 @@ export const Route = createFileRoute("/practice")({
     shared: typeof search.shared === "string" && SHARE_CODE_RE.test(search.shared) ? search.shared : undefined,
     // From the session builder: run a just-saved custom session, or open My Sessions
     run: typeof search.run === "string" && /^custom-[\w-]{1,40}$/.test(search.run) ? search.run : undefined,
-    open: search.open === "mine" ? ("mine" as const) : undefined,
+    open: search.open === "mine" || search.open === "build" ? (search.open as "mine" | "build") : undefined,
+    // From the Start button or Home: run "Your usual" (the last session started)
+    usual: search.usual === "1" || search.usual === 1 || search.usual === true ? true : undefined,
   }),
   head: () => ({
     meta: [
@@ -308,7 +311,7 @@ const FOCUS_LABEL: Record<PlanFocus, string> = {
 // ─── Page ────────────────────────────────────────────────────────────────────
 
 function PracticePage() {
-  const { upgraded, start, shared, run: runId, open } = Route.useSearch();
+  const { upgraded, start, shared, run: runId, open, usual } = Route.useSearch();
   const { isPro } = useAuth();
   const navigate = useNavigate();
   const [showUpgradedModal, setShowUpgradedModal] = useState(!!upgraded);
@@ -493,7 +496,7 @@ function PracticePage() {
     if (runId && !favoritesLoaded) return;
     builderHandled.current = true;
     setAreaView("range");
-    setPracticeTab("mine");
+    setPracticeTab(open === "build" ? "build" : "mine");
     if (runId) {
       const fav = favorites.find((f) => f.id === runId);
       if (fav && !run && !(puttingConfig && puttingStations.length > 0)) startFavorite(fav, "custom");
@@ -532,6 +535,10 @@ function PracticePage() {
     });
     const setTotal = targetBalls != null && plan_ !== "play-holes";
     track("session_started", { area: "range", goal: plan_, bucket: length, balls: totalBalls(plan), set_total: setTotal });
+    saveUsual({
+      kind: "plan",
+      label: isStandard ? (length === "quick" ? "Quick session" : "Full session") : PLANS.find((p) => p.value === plan_)?.label ?? "Practice",
+    });
     if (setTotal) setLastBalls(targetBalls);
     setBallsPick("plan");
   };
@@ -595,7 +602,33 @@ function PracticePage() {
     setDone(null);
     setRun({ blocks: drillsToBlocks(fav.session), index: 0, label: fav.name, source, goal: source, sourceId: fav.id });
     track("session_started", { area: "range", goal: source, bucket: null });
+    saveUsual({ kind: "favorite", id: fav.id, label: fav.name });
   };
+
+  // ?usual=1 (Start button, Home): run the last session started once the data
+  // it needs has loaded. A session in progress resumes instead. The param is
+  // cleared either way so a refresh doesn't start it again.
+  const usualHandled = useRef(false);
+  useEffect(() => {
+    if (!usual || usualHandled.current) return;
+    const u = loadUsual();
+    const busy = !!run || (!!puttingConfig && puttingStations.length > 0);
+    if (!busy && u?.kind === "favorite" && !favoritesLoaded) return;
+    if (!busy && u?.kind === "plan" && !(bagLoaded && profileLoaded)) return;
+    usualHandled.current = true;
+    navigate({ to: "/practice", search: {}, replace: true });
+    if (busy) return;
+    if (!u) { setAreaView("range"); return; }
+    if (u.kind === "plan") { setAreaView("range"); setPracticeTab("build"); startPlan(); return; }
+    const fav = favorites.find((f) => f.id === u.id);
+    if (fav) startFavorite(fav, fav.sessionInput === null ? "custom" : "saved");
+    else {
+      setAreaView("range");
+      setPracticeTab("mine");
+      toast("That session isn't saved anymore. Pick another one here.");
+    }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [usual, favoritesLoaded, bagLoaded, profileLoaded, run, puttingConfig, puttingStations]);
 
   const finishRun = (blocksDone: number, doneIds?: string[]) => {
     if (!run) return;
@@ -984,12 +1017,12 @@ function PracticePage() {
               ) : (
                 <button
                   type="button"
-                  onClick={() => navigate({ to: "/profile", search: { log: true } })}
+                  onClick={() => navigate({ to: "/stats", search: { log: true } })}
                   className="flex w-full items-center gap-2.5 rounded-[18px] border border-border bg-card p-4 text-left active:bg-muted"
                 >
                   <Sparkles className="h-4 w-4 shrink-0 text-gold" />
                   <span className="flex-1 text-[13.5px] leading-snug text-muted-foreground">
-                    Log a round on Profile and today's session gets built around it.
+                    Log a round in Stats and today's session gets built around it.
                   </span>
                   <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
                 </button>
