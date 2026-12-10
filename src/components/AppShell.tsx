@@ -45,8 +45,11 @@ export function AppShell({ children, showBack = false, onBack, hideTabBar = fals
   }
 
   return (
-    <div className="min-h-screen bg-background text-foreground flex flex-col pt-[env(safe-area-inset-top)]">
-      <header className="sticky top-0 z-30 border-b border-border bg-background/86 backdrop-blur-md">
+    <div className="min-h-screen bg-background text-foreground flex flex-col">
+      {/* The safe area padding lives on the sticky header, so its background
+          covers the iPhone status bar while scrolling instead of the page
+          showing through under the time and battery. */}
+      <header className="sticky top-0 z-30 border-b border-border bg-background/95 backdrop-blur-md pt-[env(safe-area-inset-top)]">
         <div className="mx-auto flex w-full max-w-[430px] items-center justify-between px-4 h-[52px]">
           {/* Left, back chevron or logo */}
           <div className="flex items-center">

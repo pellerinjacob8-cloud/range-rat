@@ -198,7 +198,7 @@ function Home() {
       {/* Two big choices, same as the Start button */}
       <div className="mt-4 grid grid-cols-2 gap-2.5">
         {([
-          { step: "practice", title: "Practice", sub: "Range, tests and yardages", Icon: Target },
+          { step: "practice", title: "Practice", sub: "Range, putting, chipping or a test", Icon: Target },
           { step: "play", title: "Play", sub: "Log a round you played", Icon: Flag },
         ] as const).map(({ step, title, sub, Icon }) => (
           <button
