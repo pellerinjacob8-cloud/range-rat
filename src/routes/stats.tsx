@@ -1,10 +1,10 @@
 import { createFileRoute, useNavigate, Link } from "@tanstack/react-router";
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { ChevronDown, ChevronLeft, ChevronRight, Pencil, Plus, Trash2, X } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { ProModal } from "@/components/ProModal";
-import { GolfCalendar } from "@/components/GolfCalendar";
+import { GolfCalendar, WeekStrip } from "@/components/GolfCalendar";
 import { streakLine } from "@/components/StreakSheet";
 import { ProgressSection, CustomTestProgress } from "@/routes/tests";
 import { useAuth } from "@/context/AuthContext";
@@ -326,6 +326,11 @@ function StatsPage() {
     [sessions, roundHistory, testsAndCombine],
   );
   const streak = useMemo(() => weeklyStreak(activity), [activity]);
+  // Balls hit in a calendar month (Eastern), same count as the Practice card
+  const ballsIn = useCallback((year: number, month: number) => {
+    const prefix = `${year}-${String(month + 1).padStart(2, "0")}`;
+    return sessions.reduce((a, s) => (dayKey(s.completedAt).startsWith(prefix) ? a + s.totalBalls : a), 0);
+  }, [sessions]);
   const misses = useMemo(() => missSources(testsAndCombine.tests, sessions), [testsAndCombine.tests, sessions]);
 
   // All-time strip numbers
@@ -353,6 +358,7 @@ function StatsPage() {
   const testsTaken = testsAndCombine.tests.length + testsAndCombine.combine.length + (testsAndCombine.customTests?.length ?? 0);
 
   const showPro = (reason: string, feature: string) => setProReason({ reason, feature });
+  const calendarLocked = () => showPro("Pro shows your whole golf year: past months, what you did each day, and your practice patterns.", "golf_calendar");
 
   // ── Round history sub-view
   if (historyOpen) {
@@ -496,15 +502,35 @@ function StatsPage() {
                 )}
               >
                 <p className={cn("text-[11px] font-bold uppercase tracking-[0.16em]", active ? "text-primary-foreground/70" : "text-muted-foreground")}>{c.label}</p>
-                <p className={cn("mt-1 font-stats text-[36px] leading-none tabular-nums", active ? "text-primary-foreground" : "text-primary")}>{c.value}</p>
-                <p className={cn("mt-1 text-[12px] font-semibold truncate", active ? "text-primary-foreground/70" : "text-muted-foreground")}>{c.sub}</p>
+                {c.key === "streak" ? (
+                  <>
+                    <p className="mt-1 flex items-baseline gap-1.5">
+                      <span className={cn("font-stats text-[36px] leading-none tabular-nums", active ? "text-primary-foreground" : "text-primary")}>{c.value}</span>
+                      <span className={cn("text-[12px] font-semibold", active ? "text-primary-foreground/70" : "text-muted-foreground")}>{c.sub}</span>
+                    </p>
+                    {/* This week, Monday to Sunday. A light backing keeps navy days visible on the picked card. */}
+                    <div className={cn("mt-2", active && "-mx-1.5 rounded-[10px] bg-background px-1.5 py-1")}>
+                      <WeekStrip events={activity} size="sm" />
+                    </div>
+                  </>
+                ) : (
+                  <>
+                    <p className={cn("mt-1 font-stats text-[36px] leading-none tabular-nums", active ? "text-primary-foreground" : "text-primary")}>{c.value}</p>
+                    <p className={cn("mt-1 text-[12px] font-semibold truncate", active ? "text-primary-foreground/70" : "text-muted-foreground")}>{c.sub}</p>
+                  </>
+                )}
               </button>
             );
           })}
         </div>
 
         {/* ── One chart for the picked card, one time filter for the page ── */}
+        {/* Streak shows the month calendar instead, with no time filter */}
         <div className="mt-3 rounded-[22px] border border-border bg-card p-4">
+          {card === "streak" ? (
+            <GolfCalendar events={activity} isPro={isPro} onLocked={calendarLocked} streak={streak.current} ballsIn={ballsIn} />
+          ) : (
+          <>
           <DashChart
             card={card}
             range={range}
@@ -532,6 +558,8 @@ function StatsPage() {
               </button>
             ))}
           </div>
+          </>
+          )}
         </div>
 
         {/* ── Detail tabs ── */}
@@ -587,8 +615,9 @@ function StatsPage() {
                 <GolfCalendar
                   events={activity}
                   isPro={isPro}
-                  onLocked={() => showPro("Pro shows your whole golf year: past months, what you did each day, and your practice patterns.", "golf_calendar")}
+                  onLocked={calendarLocked}
                   streak={streak.current}
+                  ballsIn={ballsIn}
                 />
               </div>
               <p className="mt-4 text-[12px] text-muted-foreground">Sessions, tests, short game and rounds (course or sim) all count.</p>
@@ -882,24 +911,8 @@ function DashChart({ card, range, indexHistory, rounds, sessions, activityDays, 
     );
   }
 
-  // Streak: days you golfed (practice or played) per bar
-  if (activityDays.length === 0) {
-    return <EmptyCard text="Practice, test or play once this week to start your streak." action="Start practicing" to="/practice" />;
-  }
-  const seen = new Set<string>();
-  const firstOfDay = activityDays.filter((at) => {
-    const k = dayKey(at);
-    if (seen.has(k)) return false;
-    seen.add(k);
-    return true;
-  });
-  const days = sumInBuckets(list, firstOfDay, (at) => at, () => 1);
-  return (
-    <>
-      <ChartTitle title="Days you golfed" />
-      <Bars labels={list.map((b) => b.label)} values={days} />
-    </>
-  );
+  // Streak shows the golf calendar instead (see the dashboard)
+  return null;
 }
 
 function ChartTitle({ title, note }: { title: string; note?: string }) {

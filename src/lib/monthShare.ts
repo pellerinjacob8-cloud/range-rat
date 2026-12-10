@@ -35,8 +35,9 @@ export function monthSummary(events: ActivityEvent[], year: number, month: numbe
   };
 }
 
-/** Draw the month card. `streak` is shown for the current month only. */
-export async function drawMonthCard(events: ActivityEvent[], year: number, month: number, streak: number | null): Promise<Blob | null> {
+/** Draw the month card. `streak` is shown for the current month only.
+ *  `balls` (balls hit that month) adds a fourth stat when given. */
+export async function drawMonthCard(events: ActivityEvent[], year: number, month: number, streak: number | null, balls: number | null = null): Promise<Blob | null> {
   await loadFonts();
   const logo = await loadImage("/brand/logo-white-solid.png");
   const canvas = document.createElement("canvas");
@@ -136,13 +137,16 @@ export async function drawMonthCard(events: ActivityEvent[], year: number, month
     streak !== null ? [streak, "week streak"] : [s.activeWeeks, s.activeWeeks === 1 ? "active week" : "active weeks"],
     [s.practiceDays, s.practiceDays === 1 ? "practice day" : "practice days"],
     [s.rounds, s.rounds === 1 ? "round played" : "rounds played"],
+    ...(balls !== null ? [[balls, balls === 1 ? "ball hit" : "balls hit"] as [number, string]] : []),
   ];
   const sy = 520 + ph + 150;
+  // Three stats 300 apart; four fit at 240 with slightly smaller numbers
+  const statGap = stats.length === 4 ? 240 : 300;
   stats.forEach(([value, label], i) => {
-    const cx = W / 2 + (i - 1) * 300;
+    const cx = W / 2 + (i - (stats.length - 1) / 2) * statGap;
     ctx.fillStyle = WHITE;
-    ctx.font = '700 120px "Barlow Condensed", Impact, sans-serif';
-    ctx.fillText(String(value), cx, sy);
+    ctx.font = stats.length === 4 ? '700 100px "Barlow Condensed", Impact, sans-serif' : '700 120px "Barlow Condensed", Impact, sans-serif';
+    ctx.fillText(value.toLocaleString("en-US"), cx, sy);
     ctx.fillStyle = SOFT;
     ctx.font = '600 30px "Inter Tight", system-ui, sans-serif';
     ctx.fillText(label, cx, sy + 50);
