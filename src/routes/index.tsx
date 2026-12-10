@@ -7,7 +7,8 @@ import { loadActiveMarker, clearActiveSession } from "@/lib/active-session";
 import { useAuth } from "@/context/AuthContext";
 import { ProModal } from "@/components/ProModal";
 import { fetchHandicapHistory, fetchPlayableBag, fetchSessions, fetchYardages } from "@/lib/db";
-import { buildEvents, fetchTestsAndCombine, weeklyStreak, type StreakInfo } from "@/lib/activity";
+import { buildEvents, fetchTestsAndCombine, weeklyStreak, type ActivityEvent, type StreakInfo } from "@/lib/activity";
+import { WeekStrip } from "@/components/GolfCalendar";
 import { StartSheet, type StartStep } from "@/components/StartSheet";
 import { loadUsual } from "@/lib/usual";
 import { fetchTrainingAids } from "@/lib/trainingAids";
@@ -79,6 +80,7 @@ function Home() {
   const [stats, setStats] = useState({ sessions: 0, balls: 0 });
   // Weekly streak: sessions, tests, Combines and logged rounds all count
   const [streak, setStreak] = useState<StreakInfo>({ current: 0, best: 0, thisWeekDone: false });
+  const [events, setEvents] = useState<ActivityEvent[]>([]);
   // hasHistory: a finished practice session. hasActivity: anything that counts
   // toward the streak (sessions, tests, Combines, rounds), which shows the stats row.
   const [hasHistory, setHasHistory] = useState(false);
@@ -95,6 +97,7 @@ function Home() {
       .then(([sessions, rounds, { tests, combine, customTests }]) => {
         const all = buildEvents({ sessions, tests, combine, rounds, customTests });
         setStreak(weeklyStreak(all));
+        setEvents(all);
         // Home is a "this week" snapshot; profile holds the all-time totals.
         // Same Monday to Sunday (Eastern) week as the streak and the emails.
         const thisWeekKey = weekKey();
@@ -313,6 +316,9 @@ function Home() {
             <p className="mt-0.5 text-[12px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
               {streak.current === 1 ? "week" : "weeks"}
             </p>
+            <div className="mt-1.5">
+              <WeekStrip events={events} size="xs" />
+            </div>
           </Link>
         </div>
       )}

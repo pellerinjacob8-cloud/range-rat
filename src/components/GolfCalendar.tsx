@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { ChevronLeft, ChevronRight, Crown, Share } from "lucide-react";
 import { toast } from "sonner";
-import { drawMonthCard, shareMonthCard } from "@/lib/monthShare";
+import { drawMonthCard, monthSummary, shareMonthCard } from "@/lib/monthShare";
 import { track } from "@/lib/trackEvent";
 import { cn } from "@/lib/utils";
 import {
@@ -49,28 +49,36 @@ function thisWeekKeys(today: string): string[] {
     new Date(Date.UTC(y, m - 1, d - mondayOffset + i)).toISOString().slice(0, 10));
 }
 
-/** Slim this-week row for the collapsed calendar on Profile: M to S, colored like the month. */
-export function WeekStrip({ events }: { events: ActivityEvent[] }) {
+/** Slim this-week row (M to S, Monday to Sunday Eastern), colored like the month.
+ *  `sm` is the Stats Streak card, `xs` is Home's narrow streak tile. */
+const STRIP = {
+  md: { grid: "gap-1.5", col: "gap-1", day: "text-[10px] tracking-[0.1em]", box: "h-7 rounded-[7px]", today: "ring-2 ring-offset-2 ring-offset-background ring-foreground/30", dot: "right-[3px] top-[3px] h-[5px] w-[5px]" },
+  sm: { grid: "gap-1", col: "gap-0.5", day: "text-[9px]", box: "h-[18px] rounded-[5px]", today: "ring-[1.5px] ring-foreground/40", dot: "right-[2px] top-[2px] h-[4px] w-[4px]" },
+  xs: { grid: "gap-[2px]", col: "gap-[1px]", day: "text-[8px] leading-none", box: "h-[11px] rounded-[3px]", today: "ring-1 ring-foreground/50", dot: "right-[1px] top-[1px] h-[3px] w-[3px]" },
+};
+export function WeekStrip({ events, size = "md" }: { events: ActivityEvent[]; size?: keyof typeof STRIP }) {
   const today = dayKey();
   const kinds = useMemo(() => dayKinds(events), [events]);
   const sims = useMemo(() => simDays(events), [events]);
+  const st = STRIP[size];
   return (
-    <div className="grid grid-cols-7 gap-1.5">
+    <div className={cn("grid grid-cols-7", st.grid)}>
       {thisWeekKeys(today).map((key, i) => {
         const kind = kinds.get(key);
         return (
-          <div key={key} className="flex flex-col items-center gap-1">
-            <span className="text-[10px] font-bold uppercase tracking-[0.1em] text-muted-foreground">{WEEKDAYS[i]}</span>
+          <div key={key} className={cn("flex flex-col items-center", st.col)}>
+            <span className={cn("font-bold uppercase text-muted-foreground", st.day)}>{WEEKDAYS[i]}</span>
             <span
               aria-label={dayLabel(key)}
               className={cn(
-                "relative h-7 w-full rounded-[7px]",
+                "relative w-full",
+                st.box,
                 kind ? KIND_BG[kind] : "bg-muted",
                 key > today && "opacity-40",
-                key === today && "ring-2 ring-offset-2 ring-offset-background ring-foreground/30",
+                key === today && st.today,
               )}
             >
-              {sims.has(key) && <span className="absolute right-[3px] top-[3px] h-[5px] w-[5px] rounded-full bg-white" aria-hidden />}
+              {sims.has(key) && <span className={cn("absolute rounded-full bg-white", st.dot)} aria-hidden />}
             </span>
           </div>
         );
@@ -84,9 +92,11 @@ interface GolfCalendarProps {
   isPro: boolean;
   onLocked: () => void;
   streak?: number; // current weekly streak, shown on the shared image for this month
+  // Balls hit in a month (Eastern), for the summary line and the shared image
+  ballsIn?: (year: number, month: number) => number;
 }
 
-export function GolfCalendar({ events, isPro, onLocked, streak }: GolfCalendarProps) {
+export function GolfCalendar({ events, isPro, onLocked, streak, ballsIn }: GolfCalendarProps) {
   const today = dayKey();
   const now = currentMonth();
   const [view, setView] = useState<"month" | "year">("month");
@@ -121,11 +131,20 @@ export function GolfCalendar({ events, isPro, onLocked, streak }: GolfCalendarPr
     if (view !== "month") return;
     let live = true;
     setCard(null);
-    drawMonthCard(events, shown.year, shown.month, isCurrent && streak !== undefined ? streak : null)
+    drawMonthCard(events, shown.year, shown.month, isCurrent && streak !== undefined ? streak : null, ballsIn ? ballsIn(shown.year, shown.month) : null)
       .then((b) => { if (live) setCard(b); })
       .catch(() => {});
     return () => { live = false; };
-  }, [events, shown.year, shown.month, view, isCurrent, streak]);
+  }, [events, shown.year, shown.month, view, isCurrent, streak, ballsIn]);
+
+  // "December: 412 balls · 7 practice days · 1 round" for the month on screen
+  const summary = useMemo(() => {
+    if (!ballsIn || view !== "month") return null;
+    const s = monthSummary(events, shown.year, shown.month);
+    const balls = ballsIn(shown.year, shown.month);
+    const n = (v: number, one: string, many: string) => `${v.toLocaleString()} ${v === 1 ? one : many}`;
+    return `${MONTHS[shown.month]}: ${n(balls, "ball", "balls")} · ${n(s.practiceDays, "practice day", "practice days")} · ${n(s.rounds, "round", "rounds")}`;
+  }, [ballsIn, view, events, shown.year, shown.month]);
 
   const shareMonth = async () => {
     if (!card) return;
@@ -248,6 +267,8 @@ export function GolfCalendar({ events, isPro, onLocked, streak }: GolfCalendarPr
       )}
 
       <CalendarLegend className="mt-3" />
+
+      {summary && <p className="mt-3 text-[13.5px] font-semibold tabular-nums">{summary}</p>}
 
       {view === "month" && (
         <button type="button" onClick={shareMonth} disabled={!card || sharing}
