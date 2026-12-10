@@ -1,6 +1,9 @@
+import { useState } from "react";
 import { Link, useRouter, useLocation } from "@tanstack/react-router";
-import { ChevronLeft, Crosshair, Flag, Home, Target, User } from "lucide-react";
+import { BarChart3, ChevronLeft, Crosshair, Home, Plus, Target } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { loadProfileName } from "@/lib/profile";
+import { StartSheet } from "@/components/StartSheet";
 
 function RRLogo({ className }: { className?: string }) {
   const cls = className ?? "h-8 w-auto";
@@ -19,19 +22,22 @@ interface AppShellProps {
   hideTabBar?: boolean;
 }
 
-// `also`: other screens that belong to the tab (the Combine lives under Test,
-// Random Practice under Games)
+// `also`: other screens that belong to the tab (the Combine lives under Test;
+// Games and Random Practice sit under Practice). The center Start button sits
+// between Practice and Test; Profile is the avatar at the top right.
 const tabs = [
   { href: "/", label: "Home", Icon: Home, also: [] },
-  { href: "/practice", label: "Practice", Icon: Target, also: ["/chipping", "/round-warmup"] },
+  { href: "/practice", label: "Practice", Icon: Target, also: ["/chipping", "/round-warmup", "/games", "/play", "/custom-session", "/dial-in"] },
   { href: "/tests", label: "Test", Icon: Crosshair, also: ["/combine"] },
-  { href: "/games", label: "Games", Icon: Flag, also: ["/play"] },
-  { href: "/profile", label: "Profile", Icon: User, also: [] },
+  { href: "/stats", label: "Stats", Icon: BarChart3, also: [] },
 ] as const;
 
 export function AppShell({ children, showBack = false, onBack, hideTabBar = false }: AppShellProps) {
   const router = useRouter();
   const location = useLocation();
+  const [startOpen, setStartOpen] = useState(false);
+  const initial = (loadProfileName()[0] ?? "").toUpperCase();
+  const onProfile = location.pathname.startsWith("/profile");
 
   function isActive(href: string, also: readonly string[]) {
     if (href === "/") return location.pathname === "/";
@@ -57,6 +63,17 @@ export function AppShell({ children, showBack = false, onBack, hideTabBar = fals
             )}
           </div>
 
+          {/* Right, Profile */}
+          <Link
+            to="/profile"
+            aria-label="Profile"
+            className={cn(
+              "inline-flex h-9 w-9 items-center justify-center rounded-full font-display text-[17px] leading-none transition-opacity active:opacity-70",
+              onProfile ? "bg-primary text-primary-foreground ring-2 ring-primary/30 ring-offset-2 ring-offset-background" : "bg-primary/10 text-primary",
+            )}
+          >
+            {initial || <span className="text-[13px] font-bold">Me</span>}
+          </Link>
         </div>
       </header>
 
@@ -74,9 +91,9 @@ export function AppShell({ children, showBack = false, onBack, hideTabBar = fals
       {!hideTabBar && (
         <nav className="fixed bottom-0 left-0 right-0 z-40 bg-background/94 backdrop-blur-md border-t border-border">
           <div className="mx-auto flex w-full max-w-[430px] items-end justify-around pt-2 pb-[calc(18px+env(safe-area-inset-bottom))]">
-            {tabs.map(({ href, label, Icon, also }) => {
+            {tabs.map(({ href, label, Icon, also }, i) => {
               const active = isActive(href, also);
-              return (
+              const tab = (
                 <Link
                   key={href}
                   to={href}
@@ -97,10 +114,30 @@ export function AppShell({ children, showBack = false, onBack, hideTabBar = fals
                   </span>
                 </Link>
               );
+              // The big Start button goes between Practice and Test
+              return i !== 2 ? tab : (
+                <div key="start" className="contents">
+                  <div className="flex min-w-0 flex-1 justify-center">
+                    <button
+                      type="button"
+                      onClick={() => setStartOpen(true)}
+                      aria-label="Start practice or log a round"
+                      className="-mt-6 flex flex-col items-center gap-0.5 active:opacity-80"
+                    >
+                      <span className="flex h-14 w-14 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-[0_10px_24px_-8px_rgba(13,45,90,0.6)] ring-4 ring-background">
+                        <Plus className="h-7 w-7" strokeWidth={2.4} />
+                      </span>
+                      <span className="text-[11px] font-bold uppercase tracking-[0.05em] text-primary">Start</span>
+                    </button>
+                  </div>
+                  {tab}
+                </div>
+              );
             })}
           </div>
         </nav>
       )}
+      <StartSheet open={startOpen} onClose={() => setStartOpen(false)} />
     </div>
   );
 }

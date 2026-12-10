@@ -27,6 +27,15 @@ Pro is checked with `isPro` from `src/context/AuthContext.tsx` (reads `profiles.
 - `profiles.is_pro` can only be changed by the server: trigger `protect_is_pro` (`supabase-migration-protect-is-pro.sql`, run 2026-12-02) keeps it unchanged for app users. Pro gates in the app are otherwise UI only.
 - Only `profiles.is_pro` is stored from Stripe; the customer is found by email. Deleting an account (`api/delete-account.ts`) cancels every live Stripe subscription for that email first, and keeps the account if Stripe fails.
 
+## Stats tab and Start button (2026-12-10)
+
+- Tabs: Home, Practice, center Start button, Test, Stats (`AppShell.tsx`). Profile is the avatar at the top right. Games has no tab: it opens from the Start sheet (Range games) and highlights Practice.
+- Start sheet (`src/components/StartSheet.tsx`): Practice or Play. Practice: Your usual (last range session started, `src/lib/usual.ts`, localStorage `range-rat:usual`, runs via `/practice?usual=1`), Build a new one (`/practice?open=build`), Pick a saved one (`/practice?open=mine`), Take a test, Dial in yardages, Range games. Play: Log a round, Course or Sim (`/stats?log=1&where=sim`). No live tracking yet (January). Events: `start_sheet_choice`.
+- Home: Practice and Play buttons (open the sheet), Resume, Your usual or first session, this week plus streak (opens `/stats?tab=calendar`), Finish your setup, Yardages, upgrade nudge. One-time "We moved things around" card for golfers with activity (localStorage `range-rat:nav-moved-seen`). Up next card removed.
+- `/stats` (`src/routes/stats.tsx`, ranges in `src/lib/statsTime.ts`): four dashboard cards (Handicap, Streak, Rounds, Practice), tap one to chart it, one time filter (1M to All, default 3M) for the page; detail pills Rounds, Handicap, Tests, Misses, Calendar; All time strip. Log a round and Update index forms live here (`?log=1`, `?index=1`); old `/profile?log=1` redirects.
+- Free vs Pro on Stats: dashboard free. Latest course round stats are free (tiles, and the latest round in Round history); "vs last", stat detail and older rounds are Pro. Tests: latest score per test free, trends Pro (`ProgressSection` / `CustomTestProgress` from `tests.tsx`). Misses (tests plus Sim mode sessions): last session free, the pattern over the time range Pro. Locked parts show a blurred teaser with one line, tap opens `ProModal`.
+- Profile keeps: name and HCP chip (opens Stats), Get started, Bag and yardages, Settings, Pro card, sign out.
+
 ## Consistency tests (2026-11-28)
 
 - `/tests` is the Test tab in the bottom bar (Home, Practice, Test, Games, Profile). It holds the Combine card (Benchmark), the consistency tests, and Your progress (Combine trend plus test trends, Pro). Each test card has Run again with the last setup. Tests: Stock Club Test (30 balls, one club, pass 21), Distance Ladder (5 wedge rungs x 4 balls, pass 12), Fairway Finder (20 tee shots, pass 12). Engine and storage in `src/lib/tests.ts`, screen in `src/routes/tests.tsx`.

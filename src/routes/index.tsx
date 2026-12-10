@@ -1,17 +1,17 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useState, useEffect, useCallback } from "react";
-import { ArrowRight, Check, ChevronRight, ClipboardPen, Crosshair, Ruler, RotateCcw, Target, X, Zap, AlertCircle } from "lucide-react";
+import { Check, ChevronRight, Flag, Ruler, RotateCcw, Target, X, Zap, AlertCircle } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { loadProfileName } from "@/lib/profile";
 import { loadActiveMarker, clearActiveSession } from "@/lib/active-session";
 import { useAuth } from "@/context/AuthContext";
 import { ProModal } from "@/components/ProModal";
 import { fetchHandicapHistory, fetchPlayableBag, fetchSessions, fetchYardages } from "@/lib/db";
-import { buildEvents, fetchTestsAndCombine, weeklyStreak, type ActivityEvent, type StreakInfo } from "@/lib/activity";
-import { StreakSheet } from "@/components/StreakSheet";
+import { buildEvents, fetchTestsAndCombine, weeklyStreak, type StreakInfo } from "@/lib/activity";
+import { StartSheet, type StartStep } from "@/components/StartSheet";
+import { loadUsual } from "@/lib/usual";
 import { fetchTrainingAids } from "@/lib/trainingAids";
-import { loadTestAttempts, syncTestAttempts, passMark, testDef, type TestAttempt } from "@/lib/tests";
-import { pickUpNext } from "@/lib/upNext";
+import { loadTestAttempts, syncTestAttempts, type TestAttempt } from "@/lib/tests";
 import { queueInstallPrompt } from "@/lib/pwa";
 import { weekKey } from "@/lib/freeTaste";
 
@@ -34,7 +34,9 @@ export const Route = createFileRoute("/")({
   component: Home,
 });
 
-const CALENDAR_REASON = "Pro shows your whole golf year: past months, what you did each day, and your practice patterns.";
+// One-time note for golfers who used the app before the Stats tab and the
+// Start button (2026-12-10).
+const MOVED_KEY = "range-rat:nav-moved-seen";
 
 function StatNum({ value, size }: { value: number; size: number }) {
   return (
@@ -60,6 +62,15 @@ function Home() {
   const name = loadProfileName();
   const [activeSession, setActiveSession] = useState(() => loadActiveMarker());
   const { isPro } = useAuth();
+  const [startStep, setStartStep] = useState<StartStep | null>(null);
+  const [usual] = useState(() => loadUsual());
+  const [movedSeen, setMovedSeen] = useState(() => {
+    try { return localStorage.getItem(MOVED_KEY) === "1"; } catch { return true; }
+  });
+  const dismissMoved = () => {
+    setMovedSeen(true);
+    try { localStorage.setItem(MOVED_KEY, "1"); } catch {}
+  };
   const [proReason, setProReason] = useState<string | null>(null);
   // Last finished test: this device's copy first, then the database copy
   const latest = (all: TestAttempt[]) => all[all.length - 1] ?? null;
@@ -68,8 +79,6 @@ function Home() {
   const [stats, setStats] = useState({ sessions: 0, balls: 0 });
   // Weekly streak: sessions, tests, Combines and logged rounds all count
   const [streak, setStreak] = useState<StreakInfo>({ current: 0, best: 0, thisWeekDone: false });
-  const [events, setEvents] = useState<ActivityEvent[]>([]);
-  const [streakOpen, setStreakOpen] = useState(false);
   // hasHistory: a finished practice session. hasActivity: anything that counts
   // toward the streak (sessions, tests, Combines, rounds), which shows the stats row.
   const [hasHistory, setHasHistory] = useState(false);
@@ -85,7 +94,6 @@ function Home() {
     ])
       .then(([sessions, rounds, { tests, combine, customTests }]) => {
         const all = buildEvents({ sessions, tests, combine, rounds, customTests });
-        setEvents(all);
         setStreak(weeklyStreak(all));
         // Home is a "this week" snapshot; profile holds the all-time totals.
         // Same Monday to Sunday (Eastern) week as the streak and the emails.
@@ -137,9 +145,23 @@ function Home() {
           {name ? `Hey, ${name}.` : "Hey."}
         </p>
         <h1 className="mt-2 font-display text-[44px] leading-[0.98] tracking-[-0.01em] font-normal">
-          Make every bucket count.
+          What are we doing today?
         </h1>
       </section>
+
+      {/* We moved things around: once, for golfers who were here before */}
+      {statsStatus === "ready" && hasActivity && !movedSeen && (
+        <div className="mt-4 relative rounded-[22px] border border-gold-border bg-gold-bg p-4 pr-10">
+          <button type="button" onClick={dismissMoved} aria-label="Got it" className="absolute right-3 top-3 text-muted-foreground">
+            <X className="h-4 w-4" />
+          </button>
+          <p className="text-[15px] font-bold">We moved things around</p>
+          <p className="mt-1 text-[13px] leading-snug text-muted-foreground">
+            Your handicap, rounds, streak and calendar now live in the new Stats tab. Profile is the circle at the top right. The Start button in the middle gets you practicing or logging a round.
+          </p>
+          <button type="button" onClick={dismissMoved} className="mt-2 text-[13px] font-bold text-primary">Got it</button>
+        </div>
+      )}
 
       {/* Resume card, only shown when there's a saved in-progress session */}
       {activeSession && (
@@ -173,7 +195,27 @@ function Home() {
         </div>
       )}
 
-      {/* Quick stats: loading skeleton, error+retry, first-session CTA, or strip */}
+      {/* Two big choices, same as the Start button */}
+      <div className="mt-4 grid grid-cols-2 gap-2.5">
+        {([
+          { step: "practice", title: "Practice", sub: "Range, tests and yardages", Icon: Target },
+          { step: "play", title: "Play", sub: "Log a round you played", Icon: Flag },
+        ] as const).map(({ step, title, sub, Icon }) => (
+          <button
+            key={step}
+            type="button"
+            onClick={() => setStartStep(step)}
+            className="flex flex-col items-start rounded-[22px] bg-primary p-4 text-left shadow-[0_12px_30px_-14px_rgba(13,45,90,0.5)] transition active:scale-[0.98]"
+          >
+            <span className="flex h-11 w-11 items-center justify-center rounded-[13px] border border-white/[0.18] bg-white/10">
+              <Icon className="h-5 w-5 text-white" />
+            </span>
+            <span className="mt-3 font-display text-[28px] leading-none text-white">{title}</span>
+            <span className="mt-1 text-[13px] leading-snug text-white/70">{sub}</span>
+          </button>
+        ))}
+      </div>
+
       {statsStatus === "loading" && (
         <div className="mt-4 grid grid-cols-3 gap-2.5">
           {[0, 1, 2].map((i) => (
@@ -201,24 +243,43 @@ function Home() {
         </div>
       )}
 
+      {/* Your usual: the last session started, one tap to run it again */}
+      {statsStatus === "ready" && hasHistory && !activeSession && usual && (
+        <button
+          onClick={() => navigate({ to: "/practice", search: { usual: true } })}
+          className="mt-4 w-full rounded-[22px] border border-border bg-card p-4 flex items-center gap-3.5 text-left active:bg-muted transition-colors"
+        >
+          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-primary text-primary-foreground">
+            <RotateCcw className="h-5 w-5" />
+          </div>
+          <div className="flex-1 min-w-0">
+            <p className="text-[12px] font-bold uppercase tracking-[0.16em] text-muted-foreground">Your usual</p>
+            <p className="mt-0.5 text-[17px] font-semibold leading-tight truncate">{usual.label}</p>
+            <p className="text-[13px] text-muted-foreground mt-0.5">Tap to run it again</p>
+          </div>
+          <ChevronRight className="h-5 w-5 text-muted-foreground shrink-0" />
+        </button>
+      )}
+
       {/* First session card: hidden while a Resume card is showing */}
       {statsStatus === "ready" && !hasHistory && !activeSession && (
         <button
           onClick={() => navigate({ to: "/practice", search: { start: "quick" } })}
-          className="mt-4 w-full rounded-[22px] bg-primary p-4 shadow-[0_12px_30px_-14px_rgba(13,45,90,0.5)] flex items-center gap-3.5 text-left active:opacity-90 transition-opacity"
+          className="mt-4 w-full rounded-[22px] border border-border bg-card p-4 flex items-center gap-3.5 text-left active:bg-muted transition-colors"
         >
-          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-white/10 border border-white/[0.18]">
-            <Target className="h-5 w-5 text-white" />
+          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-primary text-primary-foreground">
+            <Target className="h-5 w-5" />
           </div>
           <div className="flex-1 min-w-0">
-            <p className="text-[13px] font-bold uppercase tracking-[0.16em] text-white/70">Get started</p>
-            <p className="mt-0.5 text-[17px] font-semibold text-white leading-tight">Start your first session</p>
-            <p className="text-[13px] text-white/60 mt-0.5">One quick range session. Tap to start.</p>
+            <p className="text-[12px] font-bold uppercase tracking-[0.16em] text-muted-foreground">Get started</p>
+            <p className="mt-0.5 text-[17px] font-semibold leading-tight">Start your first session</p>
+            <p className="text-[13px] text-muted-foreground mt-0.5">One quick range session. Tap to start.</p>
           </div>
-          <ChevronRight className="h-5 w-5 text-white/70 shrink-0" />
+          <ChevronRight className="h-5 w-5 text-muted-foreground shrink-0" />
         </button>
       )}
 
+      {/* This week and the streak. The streak opens the calendar in Stats. */}
       {statsStatus === "ready" && hasActivity && (
         <div className="mt-4 grid grid-cols-3 gap-2.5">
           {[
@@ -238,14 +299,12 @@ function Home() {
               </p>
             </div>
           ))}
-          {/* Weekly streak: tap for this month's calendar */}
-          <button
-            type="button"
-            onClick={() => setStreakOpen(true)}
-            aria-label={`${streak.current} week streak. Open calendar`}
+          <Link
+            to="/stats"
+            search={{ tab: "calendar" }}
+            aria-label={`${streak.current} week streak. Open calendar in Stats`}
             className="relative rounded-[22px] border border-border bg-card p-3 text-center active:bg-muted transition-colors"
           >
-            {/* Same tap hint as the round stat tiles on Profile */}
             <ChevronRight className="absolute right-3 top-3.5 h-3 w-3 text-muted-foreground/60" aria-hidden />
             <Eyebrow>Streak</Eyebrow>
             <div className="mt-1">
@@ -254,7 +313,7 @@ function Home() {
             <p className="mt-0.5 text-[12px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
               {streak.current === 1 ? "week" : "weeks"}
             </p>
-          </button>
+          </Link>
         </div>
       )}
 
@@ -263,19 +322,20 @@ function Home() {
         <SetupCard setup={setup} />
       )}
 
-      {/* Up next: one suggested action, once there's a session and nothing to resume */}
-      {statsStatus === "ready" && hasHistory && !activeSession && (
-        <UpNextCard lastTest={lastTest} />
-      )}
-
-      {/* Quick tools: for during and after a round, which have no tab */}
-      <p className="mt-6 text-xs font-bold uppercase tracking-[0.2em] text-muted-foreground">
-        Quick tools
-      </p>
-      <div className="mt-3 grid grid-cols-2 gap-2.5">
-        <ToolTile to="/yardages" title="Yardages" subtitle="Your carries, ready for the course" Icon={Ruler} />
-        <ToolTile to="/profile" search={{ log: true }} title="Log a round" subtitle="Handicap and stats in a minute" Icon={ClipboardPen} />
-      </div>
+      {/* Yardages: the on-course quick view */}
+      <Link
+        to="/yardages"
+        className="mt-4 flex items-center gap-3.5 rounded-[22px] border border-border bg-card p-3.5 transition active:bg-muted"
+      >
+        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[12px] bg-primary text-primary-foreground">
+          <Ruler className="h-[18px] w-[18px]" />
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block font-display text-[20px] leading-none">Yardages</span>
+          <span className="mt-1 block text-[13px] leading-snug text-muted-foreground">Your carries, ready for the course</span>
+        </span>
+        <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
+      </Link>
 
       {/* Upgrade nudge, free users only */}
       {!isPro && (
@@ -295,80 +355,14 @@ function Home() {
         </button>
       )}
 
-      <StreakSheet
-        open={streakOpen}
-        onClose={() => setStreakOpen(false)}
-        streak={streak}
-        events={events}
-        isPro={isPro}
-        onLocked={() => { setStreakOpen(false); setProReason(CALENDAR_REASON); }}
-      />
+      <StartSheet open={startStep !== null} step={startStep ?? "root"} onClose={() => setStartStep(null)} />
 
       <ProModal
         open={proReason !== null}
         onClose={() => setProReason(null)}
         reason={proReason ?? undefined}
-        feature={proReason === CALENDAR_REASON ? "golf_calendar" : undefined}
       />
     </AppShell>
-  );
-}
-
-function UpNextCard({ lastTest }: { lastTest: TestAttempt | null }) {
-  const next = pickUpNext({
-    now: new Date(),
-    lastTest: lastTest && {
-      completedAt: lastTest.completedAt,
-      hits: lastTest.hits,
-      total: lastTest.total,
-      testName: testDef(lastTest.testId).name,
-      passed: lastTest.hits >= passMark(testDef(lastTest.testId), lastTest.total),
-    },
-  });
-  const Icon = next.kind === "test" ? Crosshair : Target;
-  return (
-    <Link
-      to={next.to}
-      className="mt-4 block rounded-[22px] bg-primary p-4 shadow-[0_12px_30px_-14px_rgba(13,45,90,0.5)] transition active:scale-[0.99]"
-    >
-      <div className="flex items-center gap-3.5">
-        <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-white/[0.18] bg-white/10">
-          <Icon className="h-5 w-5 text-white" />
-        </div>
-        <div className="min-w-0 flex-1">
-          <p className="text-[13px] font-bold uppercase tracking-[0.16em] text-white/70">Up next</p>
-          <p className="mt-0.5 font-display text-[24px] leading-none text-white">{next.title}</p>
-          <p className="mt-1 text-[13.5px] leading-snug text-white/70">{next.sub}</p>
-        </div>
-        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white text-primary">
-          <ArrowRight className="h-4 w-4" />
-        </span>
-      </div>
-    </Link>
-  );
-}
-
-function ToolTile({ to, search, title, subtitle, Icon }: {
-  to: "/yardages" | "/profile";
-  search?: { log: true };
-  title: string;
-  subtitle: string;
-  Icon: React.ComponentType<{ className?: string }>;
-}) {
-  return (
-    <Link
-      to={to}
-      search={search}
-      className="relative block rounded-[22px] border border-border bg-card p-3.5 transition active:scale-[0.98]"
-    >
-      {/* Same tap hint as the Streak tile */}
-      <ChevronRight className="absolute right-3.5 top-3.5 h-4 w-4 text-muted-foreground/60" aria-hidden />
-      <div className="flex h-10 w-10 items-center justify-center rounded-[12px] bg-primary text-primary-foreground">
-        <Icon className="h-[18px] w-[18px]" />
-      </div>
-      <p className="mt-3 font-display text-[20px] leading-none">{title}</p>
-      <p className="mt-1 text-[13px] leading-snug text-muted-foreground">{subtitle}</p>
-    </Link>
   );
 }
 

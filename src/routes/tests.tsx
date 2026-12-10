@@ -991,7 +991,7 @@ function CustomResultsView({ attempt, run, attempts, isPro, onAgain, onDone }: {
 }
 
 // Pro: trend per custom test, % of balls hit, one point per run.
-function CustomTestProgress({ attempts }: { attempts: CustomTestAttempt[] }) {
+export function CustomTestProgress({ attempts }: { attempts: CustomTestAttempt[] }) {
   const groups = useMemo(() => {
     const map = new Map<string, CustomTestAttempt[]>();
     for (const a of attempts) map.set(a.testId, [...(map.get(a.testId) ?? []), a]);
@@ -1776,7 +1776,7 @@ function ShareButton({ attempt }: { attempt: TestAttempt }) {
 
 // ─── Progress (Pro) ───────────────────────────────────────────────────────────
 
-function ProgressSection({ attempts, combine, isPro }: { attempts: TestAttempt[]; combine: CombineAttempt[]; isPro: boolean }) {
+export function ProgressSection({ attempts, combine, isPro }: { attempts: TestAttempt[]; combine: CombineAttempt[]; isPro: boolean }) {
   const [showPro, setShowPro] = useState(false);
   // One line per test and club: "Stock Club Test · 7 Iron"
   const groups = useMemo(() => {
