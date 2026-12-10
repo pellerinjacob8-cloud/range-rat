@@ -20,6 +20,7 @@ import { Route as TakeRouteImport } from './routes/take'
 import { Route as SCodeRouteImport } from './routes/s.$code'
 import { Route as RoundWarmupRouteImport } from './routes/round-warmup'
 import { Route as ProfileRouteImport } from './routes/profile'
+import { Route as StatsRouteImport } from './routes/stats'
 import { Route as PracticeRouteImport } from './routes/practice'
 import { Route as PlayRouteImport } from './routes/play'
 import { Route as LoginRouteImport } from './routes/login'
@@ -96,6 +97,11 @@ const RoundWarmupRoute = RoundWarmupRouteImport.update({
 const ProfileRoute = ProfileRouteImport.update({
   id: '/profile',
   path: '/profile',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const StatsRoute = StatsRouteImport.update({
+  id: '/stats',
+  path: '/stats',
   getParentRoute: () => rootRouteImport,
 } as any)
 const PracticeRoute = PracticeRouteImport.update({
@@ -226,6 +232,7 @@ export interface FileRoutesByFullPath {
   '/play': typeof PlayRouteWithChildren
   '/practice': typeof PracticeRoute
   '/profile': typeof ProfileRoute
+  '/stats': typeof StatsRoute
   '/reset-password': typeof ResetPasswordRoute
   '/upgrade': typeof UpgradeRoute
   '/round-warmup': typeof RoundWarmupRoute
@@ -260,6 +267,7 @@ export interface FileRoutesByTo {
   '/play': typeof PlayRouteWithChildren
   '/practice': typeof PracticeRoute
   '/profile': typeof ProfileRoute
+  '/stats': typeof StatsRoute
   '/reset-password': typeof ResetPasswordRoute
   '/upgrade': typeof UpgradeRoute
   '/round-warmup': typeof RoundWarmupRoute
@@ -295,6 +303,7 @@ export interface FileRoutesById {
   '/play': typeof PlayRouteWithChildren
   '/practice': typeof PracticeRoute
   '/profile': typeof ProfileRoute
+  '/stats': typeof StatsRoute
   '/reset-password': typeof ResetPasswordRoute
   '/upgrade': typeof UpgradeRoute
   '/round-warmup': typeof RoundWarmupRoute
@@ -331,6 +340,7 @@ export interface FileRouteTypes {
     | '/play'
     | '/practice'
     | '/profile'
+    | '/stats'
     | '/reset-password'
     | '/upgrade'
     | '/round-warmup'
@@ -365,6 +375,7 @@ export interface FileRouteTypes {
     | '/play'
     | '/practice'
     | '/profile'
+    | '/stats'
     | '/reset-password'
     | '/upgrade'
     | '/round-warmup'
@@ -399,6 +410,7 @@ export interface FileRouteTypes {
     | '/play'
     | '/practice'
     | '/profile'
+    | '/stats'
     | '/reset-password'
     | '/upgrade'
     | '/round-warmup'
@@ -433,6 +445,7 @@ export interface RootRouteChildren {
   PlayRoute: typeof PlayRouteWithChildren
   PracticeRoute: typeof PracticeRoute
   ProfileRoute: typeof ProfileRoute
+  StatsRoute: typeof StatsRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
   UpgradeRoute: typeof UpgradeRoute
   RoundWarmupRoute: typeof RoundWarmupRoute
@@ -524,6 +537,13 @@ declare module '@tanstack/react-router' {
       path: '/profile'
       fullPath: '/profile'
       preLoaderRoute: typeof ProfileRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/stats': {
+      id: '/stats'
+      path: '/stats'
+      fullPath: '/stats'
+      preLoaderRoute: typeof StatsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/practice': {
@@ -725,6 +745,7 @@ const rootRouteChildren: RootRouteChildren = {
   PlayRoute: PlayRouteWithChildren,
   PracticeRoute: PracticeRoute,
   ProfileRoute: ProfileRoute,
+  StatsRoute: StatsRoute,
   ResetPasswordRoute: ResetPasswordRoute,
   UpgradeRoute: UpgradeRoute,
   ProWelcomeRoute: ProWelcomeRoute,

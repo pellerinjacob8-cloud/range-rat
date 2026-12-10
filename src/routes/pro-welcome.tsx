@@ -61,7 +61,7 @@ const SLIDES = [
 const CTA_ROUTES: Record<string, { to: string; search?: Record<string, string> }> = {
   "Play": { to: "/play" },
   "Combine": { to: "/combine" },
-  "Stats": { to: "/profile" },
+  "Stats": { to: "/stats" },
   "Games": { to: "/games" },
 };
 
