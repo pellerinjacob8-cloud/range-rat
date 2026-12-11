@@ -36,7 +36,9 @@ export function LibraryLink() {
   );
 }
 
-export function LibrarySaveButton({ fav }: { fav: Favorite }) {
+// Library save logic shared by the icon button and the session card menu.
+// The form is returned as an element so it stays mounted after a menu closes.
+export function useLibrarySave(fav: Favorite) {
   const admin = useIsAdmin();
   const [inLibrary, setInLibrary] = useState(false);
   const [open, setOpen] = useState(false);
@@ -48,42 +50,51 @@ export function LibrarySaveButton({ fav }: { fav: Favorite }) {
     return () => { live = false; };
   }, [admin, fav.id]);
 
+  const start = () => {
+    if (inLibrary) { toast("Already in your library. Edit it from the library page."); return; }
+    setOpen(true);
+  };
+
+  const form = admin && open ? (
+    <LibraryForm
+      open
+      title="Save to library"
+      initial={{ name: fav.name, description: "", skills: suggestedSkills(fav.session), level: "intermediate" }}
+      balls={ballsIn(fav.session)}
+      saveLabel="Save to library"
+      onClose={() => setOpen(false)}
+      onSave={async (fields) => {
+        try {
+          await addToLibrary(fields, fav.session, fav.id);
+          savedIds = null;
+          setInLibrary(true);
+          setOpen(false);
+          toast.success("Saved to your library.");
+        } catch {
+          toast.error("Couldn't save to the library. Check your connection and try again.");
+        }
+      }}
+    />
+  ) : null;
+
+  return { admin, inLibrary, start, form };
+}
+
+export function LibrarySaveButton({ fav }: { fav: Favorite }) {
+  const { admin, inLibrary, start, form } = useLibrarySave(fav);
   if (!admin) return null;
 
   return (
     <>
       <button
         type="button"
-        onClick={() => {
-          if (inLibrary) { toast("Already in your library. Edit it from the library page."); return; }
-          setOpen(true);
-        }}
+        onClick={start}
         aria-label={inLibrary ? "In library" : "Save to library"}
         className={inLibrary ? "rounded-full p-2 text-primary" : "rounded-full p-2 text-muted-foreground active:text-primary"}
       >
         <Library className="h-4 w-4" />
       </button>
-      {open && (
-        <LibraryForm
-          open
-          title="Save to library"
-          initial={{ name: fav.name, description: "", skills: suggestedSkills(fav.session), level: "intermediate" }}
-          balls={ballsIn(fav.session)}
-          saveLabel="Save to library"
-          onClose={() => setOpen(false)}
-          onSave={async (fields) => {
-            try {
-              await addToLibrary(fields, fav.session, fav.id);
-              savedIds = null;
-              setInLibrary(true);
-              setOpen(false);
-              toast.success("Saved to your library.");
-            } catch {
-              toast.error("Couldn't save to the library. Check your connection and try again.");
-            }
-          }}
-        />
-      )}
+      {form}
     </>
   );
 }

@@ -209,27 +209,29 @@ function Home() {
       {/* Two big choices, same as the Start button */}
       <div className="mt-4 grid grid-cols-2 gap-2.5">
         {([
-          { step: "practice", title: "Practice", sub: "Range, putting, chipping or a test", Icon: Target },
+          { step: "practice", title: "Practice", sub: "Range, green or a test", Icon: Target },
           { step: "play", title: "Play", sub: "Log a round you played", Icon: Flag },
         ] as const).map(({ step, title, sub, Icon }) => (
           <button
             key={step}
             type="button"
             onClick={() => setStartStep(step)}
-            className="flex flex-col items-start rounded-[22px] bg-primary p-4 text-left shadow-[0_12px_30px_-14px_rgba(13,45,90,0.5)] transition active:scale-[0.98]"
+            className="flex min-w-0 flex-col items-start rounded-[20px] bg-primary px-3.5 py-3 text-left shadow-[0_12px_30px_-14px_rgba(13,45,90,0.5)] transition active:scale-[0.98]"
           >
-            <span className="flex h-11 w-11 items-center justify-center rounded-[13px] border border-white/[0.18] bg-white/10">
-              <Icon className="h-5 w-5 text-white" />
+            <span className="flex items-center gap-2.5">
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px] border border-white/[0.18] bg-white/10">
+                <Icon className="h-4 w-4 text-white" />
+              </span>
+              <span className="font-display text-[24px] leading-none text-white">{title}</span>
             </span>
-            <span className="mt-3 font-display text-[28px] leading-none text-white">{title}</span>
-            <span className="mt-1 text-[13px] leading-snug text-white/70">{sub}</span>
+            <span className="mt-1.5 w-full truncate text-[12.5px] leading-snug text-white/70">{sub}</span>
           </button>
         ))}
       </div>
 
       {statsStatus === "loading" && (
-        <div className="mt-4 grid grid-cols-3 gap-2.5">
-          {[0, 1, 2].map((i) => (
+        <div className="mt-4 grid grid-cols-[2fr_3fr] gap-2.5">
+          {[0, 1].map((i) => (
             <div key={i} className="rounded-[22px] border border-border bg-card p-3 h-[92px] animate-pulse" />
           ))}
         </div>
@@ -254,7 +256,7 @@ function Home() {
         </div>
       )}
 
-      {/* Your sessions: Last session on top, then the 2 newest custom sessions */}
+      {/* Your sessions: Last session on top, then the newest custom session (2 rows) */}
       {statsStatus === "ready" && (
         <YourSessionsCard usual={activeSession || !hasHistory ? null : usual} sessions={customSessions} />
       )}
@@ -279,24 +281,19 @@ function Home() {
 
       {/* This week and the streak. The streak opens the calendar in Stats. */}
       {statsStatus === "ready" && hasActivity && (
-        <div className="mt-4 grid grid-cols-3 gap-2.5">
-          {[
-            { eyebrow: "Sessions", value: stats.sessions, sub: "this week" },
-            { eyebrow: "Balls", value: stats.balls, sub: "this week" },
-          ].map(({ eyebrow, value, sub }) => (
-            <div
-              key={eyebrow}
-              className="rounded-[22px] border border-border bg-card p-3 text-center"
-            >
-              <Eyebrow>{eyebrow}</Eyebrow>
-              <div className="mt-1">
-                <StatNum value={value} size={32} />
-              </div>
-              <p className="mt-0.5 text-[12px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
-                {sub}
-              </p>
-            </div>
-          ))}
+        <div className="mt-4 grid grid-cols-[2fr_3fr] gap-2.5">
+          <div className="rounded-[22px] border border-border bg-card p-3 text-center flex flex-col justify-center">
+            <Eyebrow>This week</Eyebrow>
+            <p className="mt-2 flex flex-wrap items-baseline justify-center gap-x-1.5 gap-y-1 text-[12px] font-semibold uppercase tracking-[0.06em] text-muted-foreground">
+              <span className="whitespace-nowrap">
+                <StatNum value={stats.sessions} size={26} /> {stats.sessions === 1 ? "session" : "sessions"}
+              </span>
+              <span aria-hidden>·</span>
+              <span className="whitespace-nowrap">
+                <StatNum value={stats.balls} size={26} /> {stats.balls === 1 ? "ball" : "balls"}
+              </span>
+            </p>
+          </div>
           <Link
             to="/stats"
             search={{ tab: "calendar" }}
@@ -305,11 +302,11 @@ function Home() {
           >
             <ChevronRight className="absolute right-3 top-3.5 h-3 w-3 text-muted-foreground/60" aria-hidden />
             <Eyebrow>Streak</Eyebrow>
-            <div className="mt-1">
+            <p className="mt-1 flex items-baseline justify-center gap-1.5">
               <StatNum value={streak.current} size={32} />
-            </div>
-            <p className="mt-0.5 text-[12px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
-              {streak.current === 1 ? "week" : "weeks"}
+              <span className="text-[12px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
+                {streak.current === 1 ? "week" : "weeks"}
+              </span>
             </p>
             <div className="mt-1.5">
               <WeekStrip events={events} size="xs" />
@@ -369,15 +366,16 @@ function Home() {
 
 // ─── Your sessions ───────────────────────────────────────────────────────────
 
-// Small Home card: the last session started (one tap to run it again), then
-// the two newest custom sessions with a Start button each, and See all. Shows
-// only when there is something to start.
+// Small Home card, two rows at most: the last session started (one tap to run
+// it again), then the newest custom session (the next newest when the last
+// session is that one), and See all. With no Last session row (a session is in
+// progress), the two newest custom sessions. Shows only when there is something to start.
 function YourSessionsCard({ usual, sessions }: { usual: Usual | null; sessions: Favorite[] }) {
   const navigate = useNavigate();
   const recent = sessions
     .filter((f) => /^custom-[\w-]{1,40}$/.test(f.id) && !(usual?.kind === "favorite" && usual.id === f.id))
     .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
-    .slice(0, 2);
+    .slice(0, usual ? 1 : 2);
   if (!usual && recent.length === 0) return null;
   const startBtn = "shrink-0 rounded-[10px] bg-primary px-3.5 py-[7px] text-[12px] font-bold uppercase tracking-[0.06em] text-primary-foreground active:opacity-80";
 

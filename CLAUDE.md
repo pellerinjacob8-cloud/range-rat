@@ -124,7 +124,8 @@ Pro is checked with `isPro` from `src/context/AuthContext.tsx` (reads `profiles.
 
 ## Rename, name step and edit (2026-12-11)
 
-- Home Your sessions card (`YourSessionsCard` in `src/routes/index.tsx`): Last session (Your usual, hidden while a session is in progress) on top, then the 2 newest custom sessions with name, balls and Start (`/practice?run=<id>`), See all opens `?open=sessions`. Hidden when there is nothing to start. My Sessions cards: name on its own row (wraps to 2 lines, tap to rename), action icons in a row under the chips. The Start sheet keeps its own Your usual row.
+- Home Your sessions card (`YourSessionsCard` in `src/routes/index.tsx`): two rows at most, Last session (Your usual, hidden while a session is in progress) on top, then the newest custom session (the next newest when Last session is that one; two custom sessions when Last session is hidden) with name, balls and Start (`/practice?run=<id>`), See all opens `?open=sessions`. Hidden when there is nothing to start. My Sessions cards: name on its own row next to a three dot menu (`SessionCardMenu` in `practice.tsx`: Edit, Share, Add to library for admins, Delete with the Remove / Keep confirm). Tap the name to rename. The Start sheet keeps its own Your usual row.
+- Home tighten (2026-12-11): Practice and Play cards are compact (icon and title on one row, one line subtitle). This week and Streak sit side by side (`2fr 3fr`): "2 sessions · 70 balls", and the streak weeks with the week boxes (opens the calendar).
 
 - My Sessions cards: tap the name to rename (name only, stats untouched, `renameFavoriteAsync`), pencil button opens `/custom-session?edit=<id>` with every block loaded (`fromDrill`; untouched blocks save back exactly as stored via `orig`).
 - Every session save (new or edit) ends on the Name your session sheet (`NameStepSheet`), auto name pre-filled, Save off while blank. Tests skip it.
