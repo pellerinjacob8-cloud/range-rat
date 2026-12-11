@@ -7,7 +7,7 @@ import { BlockSessionView } from "@/components/BlockSessionView";
 import { BlockPreview, StartButtons } from "@/components/SessionStart";
 import { SimReport } from "@/components/SimEntry";
 import { allSimShots, type BlockShots } from "@/lib/simShots";
-import { Bookmark, BookmarkCheck, Check, ChevronDown, ChevronRight, Flame, Gamepad2, Lock, Library, Pencil, Plus, RotateCcw, Ruler, Share, Sparkles, Star, Trash2, Trophy, Zap } from "lucide-react";
+import { Bookmark, BookmarkCheck, Check, ChevronDown, ChevronRight, Flame, Gamepad2, Lock, Library, MoreHorizontal, Pencil, Plus, RotateCcw, Ruler, Share, Sparkles, Star, Trash2, Trophy, Zap } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { Button } from "@/components/ui/button";
 import {
@@ -77,7 +77,8 @@ import { loadSharedSession, shareSession, SHARE_CODE_RE } from "@/lib/sessionSha
 import { FOR_YOU_BUCKET, freePlanThisWeek, usedForYouThisWeek } from "@/lib/freeTaste";
 import { loadUsual, saveUsual } from "@/lib/usual";
 import { PRACTICE_AREAS, YOUR_SESSIONS } from "@/components/PracticeAreas";
-import { LibraryLink, LibrarySaveButton } from "@/components/library/LibraryButtons";
+import { LibraryLink, useLibrarySave } from "@/components/library/LibraryButtons";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { useIsAdmin } from "@/lib/library";
 import { holedLine, passed, passLine, scoredShotsLine, scoredResults, shortBallsOf, type BlockTaps, type SavedBlockScore, type SavedBlockScores } from "@/lib/blockScores";
 
@@ -1993,7 +1994,17 @@ function CustomSessionsTab({
           return (
             <div key={fav.id} className="rounded-2xl border border-border bg-card px-4 py-4">
               {/* Name gets its own full row so long names wrap instead of cutting off */}
-              <SessionName fav={fav} onRenamed={(name) => onRenamed(fav.id, name)} />
+              <div className="flex items-start gap-1">
+                <div className="flex-1 min-w-0">
+                  <SessionName fav={fav} onRenamed={(name) => onRenamed(fav.id, name)} />
+                </div>
+                <SessionCardMenu
+                  fav={fav}
+                  onEdit={() => navigate({ to: "/custom-session", search: { edit: fav.id } })}
+                  onShare={() => onShare(fav)}
+                  onDelete={() => setConfirmDelete(fav.id)}
+                />
+              </div>
               <p className="mt-1 text-xs text-muted-foreground">
                 {new Date(fav.createdAt).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}
               </p>
@@ -2011,55 +2022,25 @@ function CustomSessionsTab({
                 )}
               </div>
               <ScoreHistoryLine favId={fav.id} history={scoreHistory} />
-              {/* Actions: a row of their own under the chips, right side */}
-              <div className="mt-1.5 -mr-2 flex items-center justify-end gap-1">
-                {confirmDelete === fav.id ? (
-                  <>
-                    <button
-                      type="button"
-                      onClick={() => { onDelete(fav.id); setConfirmDelete(null); }}
-                      className="rounded-full bg-destructive px-3 py-1 text-xs font-bold text-white active:opacity-80"
-                    >
-                      Remove
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setConfirmDelete(null)}
-                      className="mr-2 rounded-full border border-border px-3 py-1 text-xs font-bold text-muted-foreground active:bg-muted"
-                    >
-                      Keep
-                    </button>
-                  </>
-                ) : (
-                  <>
-                  <LibrarySaveButton fav={fav} />
+              {/* Delete keeps its confirm step, shown under the chips */}
+              {confirmDelete === fav.id && (
+                <div className="mt-2 flex items-center justify-end gap-2">
                   <button
                     type="button"
-                    onClick={() => navigate({ to: "/custom-session", search: { edit: fav.id } })}
-                    aria-label="Edit session"
-                    className="rounded-full p-2 text-muted-foreground active:text-primary"
+                    onClick={() => { onDelete(fav.id); setConfirmDelete(null); }}
+                    className="rounded-full bg-destructive px-3 py-1 text-xs font-bold text-white active:opacity-80"
                   >
-                    <Pencil className="h-4 w-4" />
+                    Remove
                   </button>
                   <button
                     type="button"
-                    onClick={() => onShare(fav)}
-                    aria-label="Share session"
-                    className="rounded-full p-2 text-muted-foreground active:text-primary"
+                    onClick={() => setConfirmDelete(null)}
+                    className="rounded-full border border-border px-3 py-1 text-xs font-bold text-muted-foreground active:bg-muted"
                   >
-                    <Share className="h-4 w-4" />
+                    Keep
                   </button>
-                  <button
-                    type="button"
-                    onClick={() => setConfirmDelete(fav.id)}
-                    aria-label="Remove session"
-                    className="rounded-full p-2 text-muted-foreground active:text-destructive"
-                  >
-                    <Trash2 className="h-4 w-4" />
-                  </button>
-                  </>
-                )}
-              </div>
+                </div>
+              )}
               <BlockPreview drills={fav.session} />
               <StartButtons onStart={() => onRun(fav)} className="mt-3" />
             </div>
@@ -2073,6 +2054,57 @@ function CustomSessionsTab({
         feature="Custom sessions"
       />
     </div>
+  );
+}
+
+// ─── Card menu ────────────────────────────────────────────────────────────────
+
+// Three dot menu at the top right of a My Sessions card. Add to library only
+// shows for admins; its form lives outside the menu so it stays open.
+function SessionCardMenu({
+  fav,
+  onEdit,
+  onShare,
+  onDelete,
+}: {
+  fav: Favorite;
+  onEdit: () => void;
+  onShare: () => void;
+  onDelete: () => void;
+}) {
+  const lib = useLibrarySave(fav);
+  return (
+    <>
+      <DropdownMenu modal={false}>
+        <DropdownMenuTrigger asChild>
+          <button
+            type="button"
+            aria-label="Session options"
+            className="-mr-2 -mt-1 shrink-0 rounded-full p-2 text-muted-foreground active:bg-muted"
+          >
+            <MoreHorizontal className="h-5 w-5" />
+          </button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end" className="min-w-[170px]">
+          <DropdownMenuItem onSelect={onEdit} className="gap-2.5 py-2 text-[14px]">
+            <Pencil className="h-4 w-4" /> Edit
+          </DropdownMenuItem>
+          <DropdownMenuItem onSelect={onShare} className="gap-2.5 py-2 text-[14px]">
+            <Share className="h-4 w-4" /> Share
+          </DropdownMenuItem>
+          {lib.admin && (
+            <DropdownMenuItem onSelect={lib.start} className="gap-2.5 py-2 text-[14px]">
+              <Library className={lib.inLibrary ? "h-4 w-4 text-primary" : "h-4 w-4"} />
+              {lib.inLibrary ? "In library" : "Add to library"}
+            </DropdownMenuItem>
+          )}
+          <DropdownMenuItem onSelect={onDelete} className="gap-2.5 py-2 text-[14px] text-destructive focus:text-destructive">
+            <Trash2 className="h-4 w-4" /> Delete
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+      {lib.form}
+    </>
   );
 }
 
