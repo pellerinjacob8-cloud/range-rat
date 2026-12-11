@@ -1,6 +1,6 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useState, useEffect, useCallback } from "react";
-import { Check, ChevronRight, Flag, Ruler, RotateCcw, Target, X, Zap, AlertCircle } from "lucide-react";
+import { Check, ChevronRight, Flag, Ruler, RotateCcw, Star, Target, X, Zap, AlertCircle } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { loadProfileName } from "@/lib/profile";
 import { loadActiveMarker, clearActiveSession } from "@/lib/active-session";
@@ -10,7 +10,8 @@ import { fetchHandicapHistory, fetchPlayableBag, fetchSessions, fetchYardages } 
 import { buildEvents, fetchTestsAndCombine, weeklyStreak, type ActivityEvent, type StreakInfo } from "@/lib/activity";
 import { WeekStrip } from "@/components/GolfCalendar";
 import { StartSheet, type StartStep } from "@/components/StartSheet";
-import { loadUsual } from "@/lib/usual";
+import { useUsual, type Usual } from "@/lib/usual";
+import { loadFavoritesAsync, type Favorite } from "@/lib/favorites";
 import { fetchTrainingAids } from "@/lib/trainingAids";
 import { loadTestAttempts, syncTestAttempts, type TestAttempt } from "@/lib/tests";
 import { queueInstallPrompt } from "@/lib/pwa";
@@ -64,7 +65,14 @@ function Home() {
   const [activeSession, setActiveSession] = useState(() => loadActiveMarker());
   const { isPro } = useAuth();
   const [startStep, setStartStep] = useState<StartStep | null>(null);
-  const [usual] = useState(() => loadUsual());
+  const usual = useUsual();
+  // Custom sessions (My Sessions) for the Your sessions card
+  const [customSessions, setCustomSessions] = useState<Favorite[]>([]);
+  useEffect(() => {
+    loadFavoritesAsync()
+      .then((all) => setCustomSessions(all.filter((f) => f.sessionInput === null)))
+      .catch(() => {});
+  }, []);
   const [movedSeen, setMovedSeen] = useState(() => {
     try { return localStorage.getItem(MOVED_KEY) === "1"; } catch { return true; }
   });
@@ -246,22 +254,9 @@ function Home() {
         </div>
       )}
 
-      {/* Your usual: the last session started, one tap to run it again */}
-      {statsStatus === "ready" && hasHistory && !activeSession && usual && (
-        <button
-          onClick={() => navigate({ to: "/practice", search: { usual: true } })}
-          className="mt-4 w-full rounded-[22px] border border-border bg-card p-4 flex items-center gap-3.5 text-left active:bg-muted transition-colors"
-        >
-          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-primary text-primary-foreground">
-            <RotateCcw className="h-5 w-5" />
-          </div>
-          <div className="flex-1 min-w-0">
-            <p className="text-[12px] font-bold uppercase tracking-[0.16em] text-muted-foreground">Your usual</p>
-            <p className="mt-0.5 text-[17px] font-semibold leading-tight truncate">{usual.label}</p>
-            <p className="text-[13px] text-muted-foreground mt-0.5">Tap to run it again</p>
-          </div>
-          <ChevronRight className="h-5 w-5 text-muted-foreground shrink-0" />
-        </button>
+      {/* Your sessions: Last session on top, then the 2 newest custom sessions */}
+      {statsStatus === "ready" && (
+        <YourSessionsCard usual={activeSession || !hasHistory ? null : usual} sessions={customSessions} />
       )}
 
       {/* First session card: hidden while a Resume card is showing */}
@@ -369,6 +364,69 @@ function Home() {
         reason={proReason ?? undefined}
       />
     </AppShell>
+  );
+}
+
+// ─── Your sessions ───────────────────────────────────────────────────────────
+
+// Small Home card: the last session started (one tap to run it again), then
+// the two newest custom sessions with a Start button each, and See all. Shows
+// only when there is something to start.
+function YourSessionsCard({ usual, sessions }: { usual: Usual | null; sessions: Favorite[] }) {
+  const navigate = useNavigate();
+  const recent = sessions
+    .filter((f) => /^custom-[\w-]{1,40}$/.test(f.id) && !(usual?.kind === "favorite" && usual.id === f.id))
+    .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
+    .slice(0, 2);
+  if (!usual && recent.length === 0) return null;
+  const startBtn = "shrink-0 rounded-[10px] bg-primary px-3.5 py-[7px] text-[12px] font-bold uppercase tracking-[0.06em] text-primary-foreground active:opacity-80";
+
+  return (
+    <div className="mt-4 rounded-[22px] border border-border bg-card overflow-hidden">
+      <div className="flex items-baseline justify-between px-4 pt-3.5 pb-2">
+        <p className="text-[15px] font-bold">Your sessions</p>
+        {sessions.length > 0 && (
+          <Link
+            to="/practice"
+            search={{ open: "sessions" }}
+            className="text-[12.5px] font-semibold text-primary active:opacity-70"
+          >
+            See all
+          </Link>
+        )}
+      </div>
+      {usual && (
+        <div className="flex items-center gap-3 px-4 py-2.5 border-t border-border">
+          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px] bg-primary/10">
+            <RotateCcw className="h-4 w-4 text-primary" />
+          </span>
+          <div className="min-w-0 flex-1">
+            <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-muted-foreground">Last session</p>
+            <p className="text-[14px] font-semibold leading-snug truncate">{usual.label}</p>
+          </div>
+          <button type="button" onClick={() => navigate({ to: "/practice", search: { usual: true } })} className={startBtn}>
+            Start
+          </button>
+        </div>
+      )}
+      {recent.map((fav) => {
+        const balls = fav.session.reduce((n, d) => n + d.balls, 0);
+        return (
+          <div key={fav.id} className="flex items-center gap-3 px-4 py-2.5 border-t border-border">
+            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px] bg-primary/10">
+              <Star className="h-4 w-4 text-primary" />
+            </span>
+            <div className="min-w-0 flex-1">
+              <p className="text-[14px] font-semibold leading-snug truncate">{fav.name}</p>
+              <p className="text-[12.5px] text-muted-foreground tabular-nums">{balls} balls</p>
+            </div>
+            <button type="button" onClick={() => navigate({ to: "/practice", search: { run: fav.id } })} className={startBtn}>
+              Start
+            </button>
+          </div>
+        );
+      })}
+    </div>
   );
 }
 
