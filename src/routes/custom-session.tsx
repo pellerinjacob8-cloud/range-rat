@@ -2,7 +2,10 @@ import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { ChevronDown, ChevronLeft, ChevronUp, Copy, Minus, Pencil, Plus, Search, Shuffle, Target, Trash2, X } from "lucide-react";
-import { FREE_CUSTOM_LIMIT, isAtCustomFreeLimit, loadFavoritesAsync, saveCustomSessionAsync } from "@/lib/favorites";
+import {
+  FREE_CUSTOM_LIMIT, isAtCustomFreeLimit, loadFavoritesAsync, renameFavoriteAsync, replaceCustomSessionAsync, saveCustomSessionAsync,
+  type Favorite,
+} from "@/lib/favorites";
 import { useAuth } from "@/context/AuthContext";
 import { ProModal } from "@/components/ProModal";
 import { CANONICAL_CLUBS, DRILLS_BY_GOAL, GOALS, type ClubGroup, type PuttBreak, type RandomClub, type SessionDrill } from "@/lib/drills";
@@ -29,6 +32,8 @@ export const Route = createFileRoute("/custom-session")({
   // ?mode=test builds a test for the Test tab: every block is scored.
   validateSearch: (search: Record<string, unknown>) => ({
     mode: search.mode === "test" ? ("test" as const) : undefined,
+    // ?edit=<id> opens a saved custom session with all its blocks loaded.
+    edit: typeof search.edit === "string" && /^custom-[\w-]{1,40}$/.test(search.edit) ? search.edit : undefined,
   }),
   component: CustomSessionBuilderPage,
 });
@@ -179,6 +184,9 @@ interface BlockValue {
 
 interface BuilderBlock extends BlockValue {
   key: string;
+  // Edit mode: the saved block this came from and its builder value when
+  // loaded. An untouched block is saved back exactly as it was.
+  orig?: { drill: SessionDrill; value: string };
 }
 
 function newKey() {
@@ -229,8 +237,23 @@ function ballsLabel(n: number) {
   return `${n} ${n === 1 ? "ball" : "balls"}`;
 }
 
+// The builder fields of a block, for spotting changes in edit mode.
+function valueKey(b: BlockValue): string {
+  const { key: _k, orig: _o, ...v } = b as BuilderBlock;
+  return JSON.stringify(v);
+}
+
 function toDrills(blocks: BuilderBlock[], clubs: ClubOption[], sim = false): SessionDrill[] {
   return blocks.map((b): SessionDrill => {
+    if (b.orig && valueKey(b) === b.orig.value) {
+      // Unchanged since it was loaded: keep the saved block, only following
+      // the Range or Sim switch on full swing blocks.
+      const drill = b.orig.drill;
+      if (sim === !!drill.sim || drill.short) return drill;
+      if (sim) return { ...drill, sim: true };
+      const { sim: _s, ...rangeDrill } = drill;
+      return rangeDrill;
+    }
     const base = {
       id: b.key,
       drillName: b.focus.trim() || defaultCue(b),
@@ -280,6 +303,46 @@ function randomSpecFor(b: BlockValue, clubs: ClubOption[]) {
   return mix.length ? { min, max, mode: "mix" as const, clubs: mix } : { min, max, mode: "yardage" as const };
 }
 
+// A saved block back into builder fields (edit mode). The reverse of toDrills.
+const GROUP_FOR_SECTION: Record<string, ClubGroup> = { Wedges: "wedges", Irons: "short-irons", Woods: "woods", "Tee shots": "driver" };
+
+function fromDrill(d: SessionDrill): BuilderBlock {
+  const score = d.score;
+  const short = d.short;
+  const random = !short && !!d.random;
+  const kind: BlockKind = short?.kind ?? "full";
+  const balls = clampBalls(d.balls || 1);
+  const value: BlockValue = {
+    club: kind === "putt" ? "" : random ? "" : d.club === ANY_CLUB ? ANY_CLUB : d.club || "",
+    group: kind === "full" && !random ? (canonicalFor(undefined, d.club)?.group ?? (d.section ? GROUP_FOR_SECTION[d.section] : undefined)) : undefined,
+    balls,
+    focus: "",
+    tip: d.description ?? "",
+    aid: d.aid ?? "",
+    scored: !!score,
+    need: score ? Math.max(1, Math.min(score.need, balls)) : defaultNeed(balls),
+    target: score?.target ?? "",
+    radius: kind === "full" ? (score ? score.radius : DEFAULT_RADIUS) : DEFAULT_RADIUS,
+    oneShot: !!score && balls === 1 && !random,
+    ...(kind === "full" && !random && d.yards ? { yards: d.yards } : {}),
+    random,
+    rmode: d.random && d.random.mode !== "yardage" ? "mix" : "yardage",
+    rmin: d.random?.min ?? 100,
+    rmax: d.random?.max ?? 150,
+    kind,
+    dist: short ? short.dist : DEFAULT_PUTT_FT,
+    brk: short?.brk ?? "straight",
+    lag: kind === "putt" && !!score?.radius,
+    chipCircle: kind === "chip" && score?.radius ? score.radius : DEFAULT_CHIP_CIRCLE,
+    updown: kind === "chip" && !!score?.updown,
+  };
+  // Putts keep "Putter" off the club picker; chips with Any club stay Any.
+  if (kind === "chip") value.club = d.club || ANY_CLUB;
+  // A typed cue stays; the automatic one is left blank so it keeps following the block.
+  if (d.drillName && d.drillName !== defaultCue(value)) value.focus = d.drillName;
+  return { ...value, key: d.id || newKey(), orig: { drill: d, value: valueKey(value) } };
+}
+
 // "Wedges · 30 balls", "Wedges and Irons · 40 balls", "Full bag · 60 balls".
 function autoName(blocks: BuilderBlock[], isTest: boolean): string {
   const balls = blocks.reduce((s, b) => s + ballsOf(b), 0);
@@ -297,8 +360,15 @@ function autoName(blocks: BuilderBlock[], isTest: boolean): string {
 
 export default function CustomSessionBuilderPage() {
   const navigate = useNavigate();
-  const isTest = Route.useSearch().mode === "test";
+  const search = Route.useSearch();
+  const isTest = search.mode === "test";
+  const editId = isTest ? undefined : search.edit;
   const backTo = isTest ? "/tests" : "/practice";
+  // Edit mode: the saved session being changed, and its blocks as saved.
+  const [editing, setEditing] = useState<Favorite | null>(null);
+  const [editLoading, setEditLoading] = useState(!!editId);
+  // Name your session: the last step of every save, never skipped.
+  const [nameStep, setNameStep] = useState<{ andRun: boolean; changed: boolean; canSaveNew: boolean } | null>(null);
   const [customName, setCustomName] = useState("");
   const [sim, setSim] = useState(false);
   const [blocks, setBlocks] = useState<BuilderBlock[]>([]);
@@ -337,6 +407,40 @@ export default function CustomSessionBuilderPage() {
     fetchYardages().then(setYardages).catch(() => {});
     fetchTrainingAids().then(setAids).catch(() => {});
   }, []);
+
+  // Edit: load the saved session's blocks, name and Range or Sim.
+  useEffect(() => {
+    if (!editId) return;
+    let live = true;
+    loadFavoritesAsync()
+      .then((favs) => {
+        if (!live) return;
+        const fav = favs.find((f) => f.id === editId && f.sessionInput === null);
+        if (!fav) {
+          toast.error("Couldn't find that session.");
+          navigate({ to: "/practice", search: { open: "mine" } });
+          return;
+        }
+        const seen = new Set<string>();
+        setBlocks(fav.session.map((d) => {
+          const b = fromDrill(d);
+          if (seen.has(b.key)) b.key = newKey();
+          seen.add(b.key);
+          return b;
+        }));
+        setCustomName(fav.name);
+        setSim(fav.session.some((d) => d.sim));
+        setEditing(fav);
+        setEditLoading(false);
+      })
+      .catch(() => {
+        if (!live) return;
+        toast.error("Couldn't load that session. Check your connection and try again.");
+        navigate({ to: "/practice", search: { open: "mine" } });
+      });
+    return () => { live = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [editId]);
 
   const totalBalls = blocks.reduce((s, b) => s + ballsOf(b), 0);
   const name = customName.trim() || autoName(blocks, isTest);
@@ -401,7 +505,8 @@ export default function CustomSessionBuilderPage() {
       const i = prev.findIndex((b) => b.key === key);
       if (i < 0) return prev;
       const next = [...prev];
-      next.splice(i + 1, 0, { ...prev[i], key: copyKey });
+      // The copy is a new block, so it never reuses the saved block it came from.
+      next.splice(i + 1, 0, { ...prev[i], key: copyKey, orig: undefined });
       return next;
     });
     setNewestKey(copyKey);
@@ -436,7 +541,8 @@ export default function CustomSessionBuilderPage() {
       return next;
     });
 
-  // Save lands on My Sessions with the new session there; Start runs it.
+  // Save and Start both end on the Name your session step. Save lands on My
+  // Sessions with the session there; Start runs it.
   const save = async (andRun: boolean) => {
     if (blocks.length === 0 || saving) return;
     setSaving(true);
@@ -445,18 +551,46 @@ export default function CustomSessionBuilderPage() {
       return;
     }
     try {
-      // Free accounts keep FREE_CUSTOM_LIMIT custom sessions. Checked at save
-      // so the blocks stay on screen if they hit the limit.
-      if (!isPro && isAtCustomFreeLimit(await loadFavoritesAsync())) {
-        setSaving(false);
+      // Free accounts keep FREE_CUSTOM_LIMIT custom sessions. Checked before
+      // the name step so the blocks stay on screen if they hit the limit.
+      const atLimit = !isPro && isAtCustomFreeLimit(await loadFavoritesAsync());
+      if (editing) {
+        const changed = JSON.stringify(toDrills(blocks, clubs, sim)) !== JSON.stringify(editing.session);
+        setNameStep({ andRun, changed, canSaveNew: !atLimit });
+      } else if (atLimit) {
         setProOpen(true);
-        return;
-      }
-      const fav = await saveCustomSessionAsync(name, toDrills(blocks, clubs, sim));
-      if (andRun) {
-        navigate({ to: "/practice", search: { run: fav.id } });
       } else {
-        toast.success("Session saved to My Sessions.");
+        setNameStep({ andRun, changed: true, canSaveNew: true });
+      }
+    } catch {
+      toast.error("Couldn't check your saved sessions. Your blocks are still here, so try again.");
+    }
+    setSaving(false);
+  };
+
+  // The name step's button. `how` is only asked when an edit changed blocks.
+  const finishSave = async (finalName: string, how: "new" | "replace") => {
+    if (!nameStep || saving) return;
+    const clean = finalName.trim();
+    if (!clean) return;
+    setSaving(true);
+    try {
+      const drills = toDrills(blocks, clubs, sim);
+      let id: string;
+      if (editing && !nameStep.changed) {
+        // Name only (or nothing): the session and its stats stay as they are.
+        if (clean !== editing.name) await renameFavoriteAsync(editing.id, clean);
+        id = editing.id;
+      } else if (editing && how === "replace") {
+        id = (await replaceCustomSessionAsync(editing, clean, drills)).id;
+      } else {
+        id = (await saveCustomSessionAsync(clean, drills)).id;
+      }
+      setNameStep(null);
+      if (nameStep.andRun) {
+        navigate({ to: "/practice", search: { run: id } });
+      } else {
+        toast.success(editing ? "Session saved." : "Session saved to My Sessions.");
         navigate({ to: "/practice", search: { open: "mine" } });
       }
     } catch {
@@ -508,13 +642,13 @@ export default function CustomSessionBuilderPage() {
         <div className="flex items-center justify-between px-4 pt-[max(1rem,env(safe-area-inset-top))] pb-2">
           <button
             type="button"
-            onClick={() => navigate({ to: backTo })}
+            onClick={() => (editId ? navigate({ to: "/practice", search: { open: "mine" } }) : navigate({ to: backTo }))}
             className="flex items-center gap-1 text-muted-foreground -ml-1 p-1"
           >
             <ChevronLeft className="h-5 w-5" />
             <span className="text-[14px] font-semibold">{isTest ? "Test" : "Practice"}</span>
           </button>
-          <p className="text-[14px] font-bold uppercase tracking-[0.12em]">{isTest ? "New Test" : "New Session"}</p>
+          <p className="text-[14px] font-bold uppercase tracking-[0.12em]">{isTest ? "New Test" : editId ? "Edit Session" : "New Session"}</p>
           <div className="w-16" />
         </div>
         <div className="flex items-center justify-center pb-2.5">
@@ -540,7 +674,11 @@ export default function CustomSessionBuilderPage() {
           <p className="mt-2 text-[13.5px] text-muted-foreground">Every block is scored. Pass every block to pass the test.</p>
         )}
 
-        {blocks.length === 0 ? (
+        {editLoading ? (
+          <div className="mt-10 flex justify-center">
+            <span className="h-6 w-6 rounded-full border-2 border-primary border-t-transparent animate-spin" />
+          </div>
+        ) : blocks.length === 0 ? (
           <div className="mt-8 rounded-[18px] border-2 border-dashed border-border px-6 py-10 text-center">
             <p className="font-display text-[26px] leading-tight">Build your first block</p>
             <p className="mt-2 text-[14px] text-muted-foreground">
@@ -629,6 +767,15 @@ export default function CustomSessionBuilderPage() {
         onAddAid={addAid}
         forceScored={isTest}
         isTest={isTest}
+      />
+
+      <NameStepSheet
+        step={nameStep}
+        initial={name}
+        editing={!!editing}
+        saving={saving}
+        onClose={() => { if (!saving) setNameStep(null); }}
+        onSave={finishSave}
       />
 
       <ProModal
@@ -721,6 +868,86 @@ function NameField({ value, auto, onChange }: { value: string; auto: string; onC
       <span className="min-w-0 truncate font-display text-[30px] leading-tight">{value || auto}</span>
       <Pencil className="h-4 w-4 shrink-0 text-muted-foreground" aria-label="Rename" />
     </button>
+  );
+}
+
+// ─── Name your session ────────────────────────────────────────────────────────
+
+// The last step of every save: the name is filled in (the auto name for a new
+// session) and Save stays off while it's blank. When an edit changed the
+// blocks it also asks once: Save as new (default) or Replace.
+function NameStepSheet({
+  step,
+  initial,
+  editing,
+  saving,
+  onClose,
+  onSave,
+}: {
+  step: { andRun: boolean; changed: boolean; canSaveNew: boolean } | null;
+  initial: string;
+  editing: boolean;
+  saving: boolean;
+  onClose: () => void;
+  onSave: (name: string, how: "new" | "replace") => void;
+}) {
+  const [text, setText] = useState(initial);
+  useEffect(() => { if (step) setText(initial); }, [step]); // eslint-disable-line react-hooks/exhaustive-deps
+  const blank = text.trim().length === 0;
+  const ask = editing && !!step?.changed;
+  const verb = step?.andRun ? "and start" : "";
+  const primary = "h-14 w-full rounded-[14px] bg-primary text-primary-foreground text-[15px] font-bold disabled:opacity-50 active:opacity-90";
+  const secondary = "h-14 w-full rounded-[14px] border-2 border-border bg-background text-[15px] font-bold disabled:opacity-50 active:bg-muted";
+  const spinner = <span className="inline-block h-4 w-4 rounded-full border-2 border-current border-t-transparent animate-spin align-middle" />;
+
+  return (
+    <Sheet open={!!step} onOpenChange={(o) => { if (!o) onClose(); }}>
+      <SheetContent side="bottom" className="mx-auto max-w-[430px] rounded-t-[24px] px-4 pt-5 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
+        <SheetTitle className="font-display text-[26px] leading-tight">Name your session</SheetTitle>
+        <SheetDescription className="mt-1 text-[13.5px] text-muted-foreground">
+          This is how it shows in My Sessions. You can rename it any time.
+        </SheetDescription>
+        <input
+          type="text"
+          aria-label="Session name"
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+          maxLength={80}
+          autoFocus
+          className="mt-4 h-14 w-full rounded-[14px] border-2 border-border bg-background px-4 text-[17px] font-semibold outline-none focus:border-primary"
+        />
+        {blank && <p className="mt-1.5 px-1 text-[12.5px] text-muted-foreground">Give it a name to save it.</p>}
+
+        <div className="mt-4 space-y-2">
+          {!ask ? (
+            <button type="button" disabled={blank || saving} onClick={() => onSave(text, "new")} className={primary}>
+              {saving ? spinner : `Save ${verb}`.trim()}
+            </button>
+          ) : step?.canSaveNew ? (
+            <>
+              <button type="button" disabled={blank || saving} onClick={() => onSave(text, "new")} className={primary}>
+                {saving ? spinner : `Save as new ${verb}`.trim()}
+              </button>
+              <p className="px-1 text-[12.5px] text-muted-foreground">Keeps the original and its stats. The copy starts with a clean history.</p>
+              <button type="button" disabled={blank || saving} onClick={() => onSave(text, "replace")} className={cn(secondary, "mt-2")}>
+                {`Replace ${verb}`.trim()}
+              </button>
+              <p className="px-1 text-[12.5px] text-muted-foreground">Replacing keeps your past runs saved but starts a new best.</p>
+            </>
+          ) : (
+            <>
+              <p className="px-1 text-[12.5px] text-muted-foreground">
+                Free accounts keep {FREE_CUSTOM_LIMIT} custom session, so your changes replace this one. Go Pro to keep both.
+              </p>
+              <button type="button" disabled={blank || saving} onClick={() => onSave(text, "replace")} className={primary}>
+                {saving ? spinner : `Replace ${verb}`.trim()}
+              </button>
+              <p className="px-1 text-[12.5px] text-muted-foreground">Replacing keeps your past runs saved but starts a new best.</p>
+            </>
+          )}
+        </div>
+      </SheetContent>
+    </Sheet>
   );
 }
 
