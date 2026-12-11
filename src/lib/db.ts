@@ -536,6 +536,37 @@ export async function insertFavorite(fav: Favorite): Promise<void> {
   if (error) throw new Error(error.message);
 }
 
+// Rename a saved session. Only the name changes, so its runs, Last and Best
+// stay as they are. Throws if nothing was updated.
+export async function updateFavoriteName(id: string, name: string): Promise<void> {
+  const user = await getLocalUser();
+  if (!user) throw new Error("Not signed in");
+  const { data, error } = await supabase
+    .from("favorites")
+    .update({ name })
+    .eq("id", id)
+    .eq("user_id", user.id)
+    .select("id");
+  if (error) throw new Error(error.message);
+  if (!data || data.length === 0) throw new Error("Session not found");
+}
+
+// Replace a custom session's blocks after an edit. The row takes a new id, so
+// runs saved under the old id stay in history (calendar, streak, balls) but no
+// longer count for this session's Last and Best. Throws if nothing was updated.
+export async function replaceFavorite(oldId: string, newId: string, name: string, session: SessionDrill[]): Promise<void> {
+  const user = await getLocalUser();
+  if (!user) throw new Error("Not signed in");
+  const { data, error } = await supabase
+    .from("favorites")
+    .update({ id: newId, name, session })
+    .eq("id", oldId)
+    .eq("user_id", user.id)
+    .select("id");
+  if (error) throw new Error(error.message);
+  if (!data || data.length === 0) throw new Error("Session not found");
+}
+
 export async function removeFavorite(id: string): Promise<void> {
   const user = await getLocalUser();
   if (!user) return;

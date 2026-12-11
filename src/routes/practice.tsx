@@ -7,7 +7,7 @@ import { BlockSessionView } from "@/components/BlockSessionView";
 import { BlockPreview, StartButtons } from "@/components/SessionStart";
 import { SimReport } from "@/components/SimEntry";
 import { allSimShots, type BlockShots } from "@/lib/simShots";
-import { Bookmark, BookmarkCheck, Check, ChevronDown, ChevronRight, Flame, Gamepad2, Lock, Library, Plus, RotateCcw, Ruler, Share, Sparkles, Star, Trash2, Trophy, Zap } from "lucide-react";
+import { Bookmark, BookmarkCheck, Check, ChevronDown, ChevronRight, Flame, Gamepad2, Lock, Library, Pencil, Plus, RotateCcw, Ruler, Share, Sparkles, Star, Trash2, Trophy, Zap } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { Button } from "@/components/ui/button";
 import {
@@ -20,6 +20,7 @@ import {
   loadFavoritesAsync,
   saveFavorite,
   deleteFavorite,
+  renameFavoriteAsync,
   isAtFreeLimit,
   FREE_LIMIT,
   FREE_CUSTOM_LIMIT,
@@ -918,6 +919,7 @@ function PracticePage() {
             onDelete={(id) => { deleteFavorite(id); reloadFavorites(); }}
             onRun={(fav) => startFavorite(fav, "custom")}
             onShare={(fav) => shareBlocks(fav.name, drillsToBlocks(fav.session), "custom")}
+            onRenamed={(id, name) => setFavorites((prev) => prev.map((f) => (f.id === id ? { ...f, name } : f)))}
             scoreHistory={scoreHistory}
           />
         )}
@@ -1961,12 +1963,14 @@ function CustomSessionsTab({
   onDelete,
   onRun,
   onShare,
+  onRenamed,
   scoreHistory,
 }: {
   sessions: Favorite[];
   onDelete: (id: string) => void;
   onRun: (fav: Favorite) => void;
   onShare: (fav: Favorite) => void;
+  onRenamed: (id: string, name: string) => void;
   scoreHistory: ScoreHistory;
 }) {
   const navigate = useNavigate();
@@ -2009,7 +2013,7 @@ function CustomSessionsTab({
             <div key={fav.id} className="rounded-2xl border border-border bg-card px-4 py-4">
               <div className="flex items-start gap-3">
                 <div className="flex-1 min-w-0">
-                  <p className="font-semibold leading-none truncate">{fav.name}</p>
+                  <SessionName fav={fav} onRenamed={(name) => onRenamed(fav.id, name)} />
                   <p className="mt-1 text-xs text-muted-foreground">
                     {new Date(fav.createdAt).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}
                   </p>
@@ -2051,6 +2055,14 @@ function CustomSessionsTab({
                     <LibrarySaveButton fav={fav} />
                     <button
                       type="button"
+                      onClick={() => navigate({ to: "/custom-session", search: { edit: fav.id } })}
+                      aria-label="Edit session"
+                      className="rounded-full p-2 text-muted-foreground active:text-primary"
+                    >
+                      <Pencil className="h-4 w-4" />
+                    </button>
+                    <button
+                      type="button"
                       onClick={() => onShare(fav)}
                       aria-label="Share session"
                       className="rounded-full p-2 text-muted-foreground active:text-primary"
@@ -2080,6 +2092,78 @@ function CustomSessionsTab({
         reason={`Free accounts can keep ${FREE_CUSTOM_LIMIT} custom session. Go Pro to build and save as many as you want.`}
         feature="Custom sessions"
       />
+    </div>
+  );
+}
+
+// ─── Rename ───────────────────────────────────────────────────────────────────
+
+// Tap a session's name to rename it. Only the name changes, so Last, Best and
+// past runs stay as they are. Save is off while the name is blank.
+function SessionName({ fav, onRenamed }: { fav: Favorite; onRenamed: (name: string) => void }) {
+  const [editing, setEditing] = useState(false);
+  const [text, setText] = useState(fav.name);
+  const [saving, setSaving] = useState(false);
+  const blank = text.trim().length === 0;
+
+  const save = async () => {
+    const clean = text.trim();
+    if (!clean || saving) return;
+    if (clean === fav.name) { setEditing(false); return; }
+    setSaving(true);
+    try {
+      await renameFavoriteAsync(fav.id, clean);
+      onRenamed(clean);
+      setEditing(false);
+    } catch {
+      toast.error("Couldn't rename the session. Check your connection and try again.");
+    }
+    setSaving(false);
+  };
+
+  if (!editing) {
+    return (
+      <button
+        type="button"
+        onClick={() => { setText(fav.name); setEditing(true); }}
+        aria-label={`Rename ${fav.name}`}
+        className="flex max-w-full items-center gap-1.5 text-left"
+      >
+        <span className="font-semibold leading-none truncate">{fav.name}</span>
+        <Pencil className="h-3 w-3 shrink-0 text-muted-foreground" aria-hidden />
+      </button>
+    );
+  }
+  return (
+    <div>
+      <input
+        type="text"
+        aria-label="Session name"
+        value={text}
+        onChange={(e) => setText(e.target.value)}
+        onKeyDown={(e) => { if (e.key === "Enter") save(); if (e.key === "Escape") setEditing(false); }}
+        maxLength={80}
+        autoFocus
+        className="h-10 w-full rounded-[10px] border-2 border-primary bg-background px-3 text-[15px] font-semibold outline-none"
+      />
+      <div className="mt-2 flex gap-2">
+        <button
+          type="button"
+          onClick={save}
+          disabled={blank || saving}
+          className="rounded-full bg-primary px-3.5 py-1 text-xs font-bold text-primary-foreground disabled:opacity-50 active:opacity-80"
+        >
+          Save
+        </button>
+        <button
+          type="button"
+          onClick={() => setEditing(false)}
+          disabled={saving}
+          className="rounded-full border border-border px-3.5 py-1 text-xs font-bold text-muted-foreground active:bg-muted"
+        >
+          Cancel
+        </button>
+      </div>
     </div>
   );
 }
