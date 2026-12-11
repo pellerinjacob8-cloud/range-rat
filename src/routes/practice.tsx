@@ -75,7 +75,7 @@ import { loadProfileName } from "@/lib/profile";
 import { cn } from "@/lib/utils";
 import { loadSharedSession, shareSession, SHARE_CODE_RE } from "@/lib/sessionShare";
 import { FOR_YOU_BUCKET, freePlanThisWeek, usedForYouThisWeek } from "@/lib/freeTaste";
-import { loadUsual, saveUsual, useUsual } from "@/lib/usual";
+import { loadUsual, saveUsual } from "@/lib/usual";
 import { PRACTICE_AREAS, YOUR_SESSIONS } from "@/components/PracticeAreas";
 import { LibraryLink, LibrarySaveButton } from "@/components/library/LibraryButtons";
 import { useIsAdmin } from "@/lib/library";
@@ -1527,7 +1527,6 @@ function AreaPickerView({ onPick, sessionCount, onSessions }: {
   onSessions: () => void;
 }) {
   const navigate = useNavigate();
-  const usual = useUsual();
   const isAdmin = useIsAdmin();
   return (
     <AppShell>
@@ -1537,25 +1536,7 @@ function AreaPickerView({ onPick, sessionCount, onSessions }: {
           <h1 className="mt-1.5 font-display text-[38px] leading-[0.98] tracking-[-0.01em]">Where are you<br />practicing?</h1>
         </div>
 
-        {/* Your usual: the last range session started, one tap to run it again */}
-        {usual && (
-          <button
-            type="button"
-            onClick={() => navigate({ to: "/practice", search: { usual: true } })}
-            className="mt-5 w-full flex items-center gap-3.5 rounded-[18px] border-2 border-primary bg-card px-4 py-3 text-left transition active:scale-[0.99] active:bg-muted"
-          >
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary text-primary-foreground">
-              <RotateCcw className="h-4 w-4" />
-            </div>
-            <p className="min-w-0 flex-1 truncate text-[15px]">
-              <span className="text-[11px] font-bold uppercase tracking-[0.16em] text-muted-foreground">Your usual</span>
-              <span className="ml-2 font-semibold">{usual.label}</span>
-            </p>
-            <ChevronRight className="h-5 w-5 shrink-0 text-muted-foreground" />
-          </button>
-        )}
-
-        <div className={cn("space-y-3", usual ? "mt-3" : "mt-5")}>
+        <div className="mt-5 space-y-3">
           {PRACTICE_AREAS.map(({ key, Icon, label, sub }) => (
             <button
               key={key}
@@ -2011,74 +1992,73 @@ function CustomSessionsTab({
           const totalBalls = fav.session.reduce((s, d) => s + d.balls, 0);
           return (
             <div key={fav.id} className="rounded-2xl border border-border bg-card px-4 py-4">
-              <div className="flex items-start gap-3">
-                <div className="flex-1 min-w-0">
-                  <SessionName fav={fav} onRenamed={(name) => onRenamed(fav.id, name)} />
-                  <p className="mt-1 text-xs text-muted-foreground">
-                    {new Date(fav.createdAt).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}
-                  </p>
-                  <div className="mt-2 flex flex-wrap gap-1.5">
-                    <span className="rounded-full bg-muted px-2.5 py-0.5 text-xs font-bold uppercase tracking-wide text-muted-foreground">
-                      {fav.session.length} block{fav.session.length !== 1 ? "s" : ""}
-                    </span>
-                    <span className="rounded-full bg-muted px-2.5 py-0.5 text-xs font-bold uppercase tracking-wide text-muted-foreground">
-                      {totalBalls} balls
-                    </span>
-                    {fav.session.some((d) => d.score) && (
-                      <span className="rounded-full bg-gold-bg px-2.5 py-0.5 text-xs font-bold uppercase tracking-wide text-gold">
-                        Scored
-                      </span>
-                    )}
-                  </div>
-                  <ScoreHistoryLine favId={fav.id} history={scoreHistory} />
-                </div>
-                <div className="flex items-center gap-1 shrink-0">
-                  {confirmDelete === fav.id ? (
-                    <>
-                      <button
-                        type="button"
-                        onClick={() => { onDelete(fav.id); setConfirmDelete(null); }}
-                        className="rounded-full bg-destructive px-3 py-1 text-xs font-bold text-white active:opacity-80"
-                      >
-                        Remove
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setConfirmDelete(null)}
-                        className="rounded-full border border-border px-3 py-1 text-xs font-bold text-muted-foreground active:bg-muted"
-                      >
-                        Keep
-                      </button>
-                    </>
-                  ) : (
-                    <>
-                    <LibrarySaveButton fav={fav} />
+              {/* Name gets its own full row so long names wrap instead of cutting off */}
+              <SessionName fav={fav} onRenamed={(name) => onRenamed(fav.id, name)} />
+              <p className="mt-1 text-xs text-muted-foreground">
+                {new Date(fav.createdAt).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}
+              </p>
+              <div className="mt-2 flex flex-wrap gap-1.5">
+                <span className="rounded-full bg-muted px-2.5 py-0.5 text-xs font-bold uppercase tracking-wide text-muted-foreground">
+                  {fav.session.length} block{fav.session.length !== 1 ? "s" : ""}
+                </span>
+                <span className="rounded-full bg-muted px-2.5 py-0.5 text-xs font-bold uppercase tracking-wide text-muted-foreground">
+                  {totalBalls} balls
+                </span>
+                {fav.session.some((d) => d.score) && (
+                  <span className="rounded-full bg-gold-bg px-2.5 py-0.5 text-xs font-bold uppercase tracking-wide text-gold">
+                    Scored
+                  </span>
+                )}
+              </div>
+              <ScoreHistoryLine favId={fav.id} history={scoreHistory} />
+              {/* Actions: a row of their own under the chips, right side */}
+              <div className="mt-1.5 -mr-2 flex items-center justify-end gap-1">
+                {confirmDelete === fav.id ? (
+                  <>
                     <button
                       type="button"
-                      onClick={() => navigate({ to: "/custom-session", search: { edit: fav.id } })}
-                      aria-label="Edit session"
-                      className="rounded-full p-2 text-muted-foreground active:text-primary"
+                      onClick={() => { onDelete(fav.id); setConfirmDelete(null); }}
+                      className="rounded-full bg-destructive px-3 py-1 text-xs font-bold text-white active:opacity-80"
                     >
-                      <Pencil className="h-4 w-4" />
+                      Remove
                     </button>
                     <button
                       type="button"
-                      onClick={() => onShare(fav)}
-                      aria-label="Share session"
-                      className="rounded-full p-2 text-muted-foreground active:text-primary"
+                      onClick={() => setConfirmDelete(null)}
+                      className="mr-2 rounded-full border border-border px-3 py-1 text-xs font-bold text-muted-foreground active:bg-muted"
                     >
-                      <Share className="h-4 w-4" />
+                      Keep
                     </button>
-                    <button
-                      type="button"
-                      onClick={() => setConfirmDelete(fav.id)}
-                      className="rounded-full p-2 text-muted-foreground active:text-destructive"
-                    >
-                      <Trash2 className="h-4 w-4" />
-                    </button>
-                    </>
-                  )}
-                </div>
+                  </>
+                ) : (
+                  <>
+                  <LibrarySaveButton fav={fav} />
+                  <button
+                    type="button"
+                    onClick={() => navigate({ to: "/custom-session", search: { edit: fav.id } })}
+                    aria-label="Edit session"
+                    className="rounded-full p-2 text-muted-foreground active:text-primary"
+                  >
+                    <Pencil className="h-4 w-4" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onShare(fav)}
+                    aria-label="Share session"
+                    className="rounded-full p-2 text-muted-foreground active:text-primary"
+                  >
+                    <Share className="h-4 w-4" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setConfirmDelete(fav.id)}
+                    aria-label="Remove session"
+                    className="rounded-full p-2 text-muted-foreground active:text-destructive"
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </button>
+                  </>
+                )}
               </div>
               <BlockPreview drills={fav.session} />
               <StartButtons onStart={() => onRun(fav)} className="mt-3" />
@@ -2127,10 +2107,9 @@ function SessionName({ fav, onRenamed }: { fav: Favorite; onRenamed: (name: stri
         type="button"
         onClick={() => { setText(fav.name); setEditing(true); }}
         aria-label={`Rename ${fav.name}`}
-        className="flex max-w-full items-center gap-1.5 text-left"
+        className="block w-full text-left"
       >
-        <span className="font-semibold leading-none truncate">{fav.name}</span>
-        <Pencil className="h-3 w-3 shrink-0 text-muted-foreground" aria-hidden />
+        <span className="font-semibold leading-snug line-clamp-2 break-words">{fav.name}</span>
       </button>
     );
   }
