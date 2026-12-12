@@ -646,9 +646,9 @@ export default function CustomSessionBuilderPage() {
             className="flex items-center gap-1 text-muted-foreground -ml-1 p-1"
           >
             <ChevronLeft className="h-5 w-5" />
-            <span className="text-[14px] font-semibold">{isTest ? "Test" : "Practice"}</span>
+            <span className="text-[15px] font-semibold">{isTest ? "Test" : "Practice"}</span>
           </button>
-          <p className="text-[14px] font-bold uppercase tracking-[0.12em]">{isTest ? "New Test" : editId ? "Edit Session" : "New Session"}</p>
+          <p className="type-label">{isTest ? "New Test" : editId ? "Edit Session" : "New Session"}</p>
           <div className="w-16" />
         </div>
         <div className="flex items-center justify-center pb-2.5">
@@ -658,7 +658,7 @@ export default function CustomSessionBuilderPage() {
               className={cn("h-3.5 w-3.5 rounded-full border border-black/10 bg-white shadow-sm", bump > 0 && "rr-bump")}
               aria-hidden
             />
-            <span key={`n-${bump}`} className={cn("text-[14px] font-bold", bump > 0 && "rr-bump")}>
+            <span key={`n-${bump}`} className={cn("text-[15px] font-bold", bump > 0 && "rr-bump")}>
               {shown.blocks} {shown.blocks === 1 ? "block" : "blocks"} · {ballsLabel(shown.balls)}
             </span>
           </div>
@@ -671,7 +671,7 @@ export default function CustomSessionBuilderPage() {
         <NameField value={customName} auto={autoName(blocks, isTest)} onChange={setCustomName} />
 
         {isTest && (
-          <p className="mt-2 text-[13.5px] text-muted-foreground">Every block is scored. Pass every block to pass the test.</p>
+          <p className="mt-2 text-[13px] text-muted-foreground">Every block is scored. Pass every block to pass the test.</p>
         )}
 
         {editLoading ? (
@@ -680,8 +680,8 @@ export default function CustomSessionBuilderPage() {
           </div>
         ) : blocks.length === 0 ? (
           <div className="mt-8 rounded-[18px] border-2 border-dashed border-border px-6 py-10 text-center">
-            <p className="font-display text-[26px] leading-tight">Build your first block</p>
-            <p className="mt-2 text-[14px] text-muted-foreground">
+            <p className="type-card">Build your first block</p>
+            <p className="mt-2 text-[15px] text-muted-foreground">
               Full swing, putting or chipping. Pick what to hit and how many balls, then add it to your {isTest ? "test" : "session"}. Up to {MAX_BLOCKS} blocks.
             </p>
           </div>
@@ -706,7 +706,7 @@ export default function CustomSessionBuilderPage() {
                 forceScored={isTest}
               />
             ))}
-            <p className="pt-1 text-center text-[12px] text-muted-foreground">Tap a block to change it. Swipe left to remove.</p>
+            <p className="pt-1 text-center text-[13px] text-muted-foreground">Tap a block to change it. Swipe left to remove.</p>
           </div>
         )}
       </div>
@@ -725,7 +725,7 @@ export default function CustomSessionBuilderPage() {
             setSheetOpen(true);
           }}
           className={cn(
-            "w-full rounded-[14px] font-bold text-[15px] flex items-center justify-center gap-2 active:opacity-90",
+            "type-button w-full rounded-[14px] flex items-center justify-center gap-2 active:opacity-90",
             blocks.length === 0
               ? "h-14 bg-primary text-primary-foreground"
               : "h-12 border-2 border-primary bg-background text-primary",
@@ -734,7 +734,7 @@ export default function CustomSessionBuilderPage() {
         >
           <Plus className="h-5 w-5" /> Add block
           {blocks.length >= MAX_BLOCKS - 3 && (
-            <span className="text-[12.5px] font-semibold tabular-nums opacity-70">{blocks.length} of {MAX_BLOCKS}</span>
+            <span className="text-[13px] font-semibold tabular-nums opacity-70">{blocks.length} of {MAX_BLOCKS}</span>
           )}
         </button>
         {blocks.length > 0 && (
@@ -743,7 +743,7 @@ export default function CustomSessionBuilderPage() {
               type="button"
               onClick={() => save(false)}
               disabled={saving}
-              className="h-14 rounded-[14px] border border-border bg-card text-[14px] font-bold uppercase tracking-[0.06em] disabled:opacity-60 active:bg-muted"
+              className="h-14 rounded-[14px] border border-border bg-card disabled:opacity-60 active:bg-muted type-button"
             >
               {saving ? (
                 <span className="flex items-center justify-center">
@@ -808,7 +808,7 @@ function ModeSwitch({ sim, onChange }: { sim: boolean; onChange: (on: boolean) =
             aria-selected={sim === on}
             onClick={() => onChange(on)}
             className={cn(
-              "h-9 rounded-full text-[13.5px] font-bold transition-colors",
+              "h-9 rounded-full text-[13px] font-bold transition-colors",
               sim === on ? "bg-primary text-primary-foreground shadow-sm" : "text-muted-foreground",
             )}
           >
@@ -816,7 +816,7 @@ function ModeSwitch({ sim, onChange }: { sim: boolean; onChange: (on: boolean) =
           </button>
         ))}
       </div>
-      <p className="mt-1.5 px-1 text-[12.5px] text-muted-foreground">
+      <p className="mt-1.5 px-1 text-[13px] text-muted-foreground">
         {sim
           ? "Scored full swing blocks ask for carry and offline from your sim. Hit or miss is worked out for you, and the end screen shows where your misses went."
           : "Tap Hit or Miss on scored blocks. Switch to Sim if you hit into a launch monitor."}
@@ -865,7 +865,7 @@ function NameField({ value, auto, onChange }: { value: string; auto: string; onC
       onClick={() => { setText(value || auto); setEditing(true); }}
       className="mt-5 flex w-full items-center gap-2 text-left"
     >
-      <span className="min-w-0 truncate font-display text-[30px] leading-tight">{value || auto}</span>
+      <span className="min-w-0 truncate type-card">{value || auto}</span>
       <Pencil className="h-4 w-4 shrink-0 text-muted-foreground" aria-label="Rename" />
     </button>
   );
@@ -903,8 +903,8 @@ function NameStepSheet({
   return (
     <Sheet open={!!step} onOpenChange={(o) => { if (!o) onClose(); }}>
       <SheetContent side="bottom" className="mx-auto max-w-[430px] rounded-t-[24px] px-4 pt-5 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
-        <SheetTitle className="font-display text-[26px] leading-tight">Name your session</SheetTitle>
-        <SheetDescription className="mt-1 text-[13.5px] text-muted-foreground">
+        <SheetTitle className="type-card">Name your session</SheetTitle>
+        <SheetDescription className="mt-1 text-[13px] text-muted-foreground">
           This is how it shows in My Sessions. You can rename it any time.
         </SheetDescription>
         <input
@@ -916,7 +916,7 @@ function NameStepSheet({
           autoFocus
           className="mt-4 h-14 w-full rounded-[14px] border-2 border-border bg-background px-4 text-[17px] font-semibold outline-none focus:border-primary"
         />
-        {blank && <p className="mt-1.5 px-1 text-[12.5px] text-muted-foreground">Give it a name to save it.</p>}
+        {blank && <p className="mt-1.5 px-1 text-[13px] text-muted-foreground">Give it a name to save it.</p>}
 
         <div className="mt-4 space-y-2">
           {!ask ? (
@@ -928,21 +928,21 @@ function NameStepSheet({
               <button type="button" disabled={blank || saving} onClick={() => onSave(text, "new")} className={primary}>
                 {saving ? spinner : `Save as new ${verb}`.trim()}
               </button>
-              <p className="px-1 text-[12.5px] text-muted-foreground">Keeps the original and its stats. The copy starts with a clean history.</p>
+              <p className="px-1 text-[13px] text-muted-foreground">Keeps the original and its stats. The copy starts with a clean history.</p>
               <button type="button" disabled={blank || saving} onClick={() => onSave(text, "replace")} className={cn(secondary, "mt-2")}>
                 {`Replace ${verb}`.trim()}
               </button>
-              <p className="px-1 text-[12.5px] text-muted-foreground">Replacing keeps your past runs saved but starts a new best.</p>
+              <p className="px-1 text-[13px] text-muted-foreground">Replacing keeps your past runs saved but starts a new best.</p>
             </>
           ) : (
             <>
-              <p className="px-1 text-[12.5px] text-muted-foreground">
+              <p className="px-1 text-[13px] text-muted-foreground">
                 Free accounts keep {FREE_CUSTOM_LIMIT} custom session, so your changes replace this one. Go Pro to keep both.
               </p>
               <button type="button" disabled={blank || saving} onClick={() => onSave(text, "replace")} className={primary}>
                 {saving ? spinner : `Replace ${verb}`.trim()}
               </button>
-              <p className="px-1 text-[12.5px] text-muted-foreground">Replacing keeps your past runs saved but starts a new best.</p>
+              <p className="px-1 text-[13px] text-muted-foreground">Replacing keeps your past runs saved but starts a new best.</p>
             </>
           )}
         </div>
@@ -989,7 +989,7 @@ function AddBlockSheet({
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent side="bottom" className="mx-auto flex max-h-[92dvh] max-w-[430px] flex-col gap-0 rounded-t-[24px] p-0">
         <div className="px-5 pt-5 pb-2">
-          <SheetTitle className="font-display text-[26px] leading-tight">Add a block</SheetTitle>
+          <SheetTitle className="type-card">Add a block</SheetTitle>
           <SheetDescription className="sr-only">Pick full swing, putting or chipping, then add the block to your {isTest ? "test" : "session"}.</SheetDescription>
         </div>
         <div className="flex-1 overflow-y-auto px-5 pb-4">
@@ -1001,7 +1001,7 @@ function AddBlockSheet({
             type="button"
             disabled={!ready}
             onClick={() => onAdd(addRef.current?.getBoundingClientRect() ?? null)}
-            className="h-14 w-full rounded-[14px] bg-primary text-primary-foreground text-[15px] font-bold active:opacity-90 disabled:opacity-40"
+            className="type-button h-14 w-full rounded-[14px] bg-primary text-primary-foreground active:opacity-90 disabled:opacity-40"
           >
             {ready ? `Add to ${isTest ? "test" : "session"} · ${ballsLabel(balls)}` : "Pick a club"}
           </button>
@@ -1101,7 +1101,7 @@ function BlockCard({
   return (
     <div ref={ref} className={cn("relative overflow-hidden rounded-[14px]", isNew && "rr-drop-in")}>
       {/* Revealed while swiping */}
-      <div className="absolute inset-0 flex items-center justify-end gap-1.5 bg-destructive pr-5 text-[14px] font-bold text-white">
+      <div className="absolute inset-0 flex items-center justify-end gap-1.5 bg-destructive pr-5 text-[15px] font-bold text-white">
         <Trash2 className="h-4 w-4" /> Remove
       </div>
       <div
@@ -1116,7 +1116,7 @@ function BlockCard({
             <span className="w-5 shrink-0 text-center font-stats text-[17px] text-muted-foreground">{index + 1}</span>
             {block.kind !== "full" ? (
               <>
-                <span className="truncate text-[16px] font-bold">{block.kind === "putt" ? "Putt" : block.club || ANY_CLUB}</span>
+                <span className="truncate text-[15px] font-bold">{block.kind === "putt" ? "Putt" : block.club || ANY_CLUB}</span>
                 <span className="shrink-0 text-[13px] font-semibold tabular-nums text-muted-foreground">
                   {shortTag({ kind: block.kind, dist: block.dist, ...(block.kind === "putt" ? { brk: block.brk } : {}) })}
                 </span>
@@ -1124,24 +1124,24 @@ function BlockCard({
             ) : block.random ? (
               <>
                 <Shuffle className="h-4 w-4 shrink-0 text-primary" aria-label="Random" />
-                <span className="truncate text-[16px] font-bold">{block.rmode === "mix" ? "Club and yardage" : "Random"}</span>
+                <span className="truncate text-[15px] font-bold">{block.rmode === "mix" ? "Club and yardage" : "Random"}</span>
                 <span className="shrink-0 text-[13px] font-semibold tabular-nums text-muted-foreground">
                   {Math.min(block.rmin, block.rmax)} to {Math.max(block.rmin, block.rmax)}
                 </span>
               </>
             ) : (
-              <span className="truncate text-[16px] font-bold">{block.club || ANY_CLUB}</span>
+              <span className="truncate text-[15px] font-bold">{block.club || ANY_CLUB}</span>
             )}
             {block.kind === "full" && !block.random && block.yards && block.club !== ANY_CLUB && (
               <span className="shrink-0 text-[13px] font-semibold tabular-nums text-muted-foreground">{roundYds(block.yards)} yds</span>
             )}
             {scored && <Target className="h-4 w-4 shrink-0 text-gold" aria-label="Scored" />}
             {scored && simMode && block.kind === "full" && (
-              <span className="shrink-0 rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-bold uppercase tracking-[0.08em] text-primary">Sim</span>
+              <span className="shrink-0 rounded-full bg-primary/10 px-2 py-0.5 text-primary type-chip">Sim</span>
             )}
           </button>
           {block.oneShot && scored && !isRandom(block) ? (
-            <span className="shrink-0 rounded-full bg-gold-bg px-2.5 py-1 text-[12px] font-bold text-gold">1 shot</span>
+            <span className="shrink-0 rounded-full bg-gold-bg px-2.5 py-1 text-[13px] font-bold text-gold">1 shot</span>
           ) : (
             <MiniStepper value={block.balls} onChange={(n) => onChange(ballsPatch(block, n))} />
           )}
@@ -1158,7 +1158,7 @@ function BlockCard({
                 ref={copyRef}
                 type="button"
                 onClick={() => onDuplicate(copyRef.current?.getBoundingClientRect() ?? null)}
-                className="inline-flex h-10 flex-1 items-center justify-center gap-1.5 rounded-[12px] border border-border bg-background text-[14px] font-bold text-primary active:bg-muted"
+                className="type-button inline-flex h-10 flex-1 items-center justify-center gap-1.5 rounded-[12px] border border-border bg-background text-primary active:bg-muted"
               >
                 <Copy className="h-4 w-4" /> Add again
               </button>
@@ -1193,7 +1193,7 @@ function MiniStepper({ value, onChange }: { value: number; onChange: (n: number)
       <button type="button" aria-label="Fewer balls" onClick={() => onChange(value - 1)} className="h-8 w-8 flex items-center justify-center active:bg-muted rounded-l-full">
         <Minus className="h-3.5 w-3.5" />
       </button>
-      <span className="min-w-[2.2rem] text-center text-[14px] font-bold tabular-nums">{value}</span>
+      <span className="min-w-[2.2rem] text-center text-[15px] font-bold tabular-nums">{value}</span>
       <button type="button" aria-label="More balls" onClick={() => onChange(value + 1)} className="h-8 w-8 flex items-center justify-center active:bg-muted rounded-r-full">
         <Plus className="h-3.5 w-3.5" />
       </button>
@@ -1252,7 +1252,7 @@ function Chip({ active, onClick, children, label, className }: { active: boolean
 }
 
 function Label({ children }: { children: React.ReactNode }) {
-  return <p className="mt-4 mb-2 text-[11px] font-bold uppercase tracking-[0.14em] text-muted-foreground">{children}</p>;
+  return <p className="mt-4 mb-2 text-muted-foreground type-label">{children}</p>;
 }
 
 // ─── Block editor (Add block sheet and an open block card) ───────────────────
@@ -1314,7 +1314,7 @@ function BlockEditor({
             aria-selected={value.kind === k.value}
             onClick={() => setKind(k.value)}
             className={cn(
-              "h-9 rounded-full text-[13.5px] font-bold transition-colors",
+              "h-9 rounded-full text-[13px] font-bold transition-colors",
               value.kind === k.value ? "bg-primary text-primary-foreground shadow-sm" : "text-muted-foreground",
             )}
           >
@@ -1339,7 +1339,7 @@ function BlockEditor({
             aria-selected={value.random === r}
             onClick={() => setRandom(r)}
             className={cn(
-              "inline-flex h-9 items-center justify-center gap-1.5 rounded-full text-[13.5px] font-bold transition-colors",
+              "inline-flex h-9 items-center justify-center gap-1.5 rounded-full text-[13px] font-bold transition-colors",
               value.random === r ? "bg-background text-foreground shadow-sm" : "text-muted-foreground",
             )}
           >
@@ -1376,7 +1376,7 @@ function BlockEditor({
               aria-pressed={value.club === c.name}
               aria-label={c.name}
               className={cn(
-                "h-12 truncate rounded-[12px] border px-1 text-[14px] font-bold transition-colors",
+                "h-12 truncate rounded-[12px] border px-1 text-[15px] font-bold transition-colors",
                 value.club === c.name ? "border-primary bg-primary text-primary-foreground" : "border-border bg-background active:bg-muted",
               )}
             >
@@ -1424,7 +1424,7 @@ function BlockEditor({
           <label className="flex items-center justify-between gap-3">
             <span>
               <span className="block text-[15px] font-bold">Score this block</span>
-              <span className="block text-[12.5px] text-muted-foreground">
+              <span className="block text-[13px] text-muted-foreground">
                 {value.kind === "putt" ? "Tap Made or Miss on each putt." : "Tap Hit or Miss on each ball."}
               </span>
             </span>
@@ -1514,7 +1514,7 @@ function ChipFields({ value, onChange, clubs, compact }: {
               aria-pressed={value.club === c.name}
               aria-label={c.name}
               className={cn(
-                "h-12 truncate rounded-[12px] border px-1 text-[14px] font-bold transition-colors",
+                "h-12 truncate rounded-[12px] border px-1 text-[15px] font-bold transition-colors",
                 value.club === c.name ? "border-primary bg-primary text-primary-foreground" : "border-border bg-background active:bg-muted",
               )}
             >
@@ -1552,7 +1552,7 @@ function ShortScoreFields({ value, onChange }: { value: BlockValue; onChange: (p
     : value.updown ? "Hit = chip and one putt. Play each ball out." : `Hit = finishes inside ${value.chipCircle} ft.`;
   return (
     <div className="mt-3 border-t border-border pt-3">
-      <p className="mb-2 text-[14px] font-bold">Counts as a hit</p>
+      <p className="mb-2 text-[15px] font-bold">Counts as a hit</p>
       <div className={cn("grid gap-1.5", value.kind === "putt" ? "grid-cols-2" : "grid-cols-4")}>
         {opts.map((o) => (
           <Chip key={o.key} active={o.active} onClick={() => onChange(o.patch)} className="w-full px-1">{o.label}</Chip>
@@ -1604,13 +1604,13 @@ function RandomFields({
               value.rmode === m ? "border-primary bg-primary/5" : "border-border bg-background active:bg-muted",
             )}
           >
-            <span className={cn("block text-[14px] font-bold", value.rmode === m && "text-primary")}>{title}</span>
-            <span className="block text-[12px] leading-snug text-muted-foreground">{sub}</span>
+            <span className={cn("block text-[15px] font-bold", value.rmode === m && "text-primary")}>{title}</span>
+            <span className="block text-[13px] leading-snug text-muted-foreground">{sub}</span>
           </button>
         ))}
       </div>
       {estimated && (
-        <button type="button" onClick={openDialIn} className="mt-2 block w-full text-center text-[12.5px] leading-snug text-muted-foreground active:text-foreground">
+        <button type="button" onClick={openDialIn} className="mt-2 block w-full text-center text-[13px] leading-snug text-muted-foreground active:text-foreground">
           Using estimated yardages. <span className="font-semibold text-primary">Dial in yours</span> for a better fit.
         </button>
       )}
@@ -1642,7 +1642,7 @@ function RandomFields({
         Every ball gets {mix ? "a club and " : ""}a new target between <span className="text-foreground">{min}</span> and <span className="text-foreground">{max}</span> yds.
       </p>
       {mixList.length > 0 && (
-        <p className="mt-1 text-center text-[12.5px] leading-snug text-muted-foreground">
+        <p className="mt-1 text-center text-[13px] leading-snug text-muted-foreground">
           Clubs: {mixList.map((c) => shortOf(c.name)).join(", ")}
         </p>
       )}
@@ -1737,7 +1737,7 @@ function TargetField({
         )}
       </div>
       {carry === undefined && (
-        <p className="mt-2 text-[12.5px] leading-snug text-muted-foreground">
+        <p className="mt-2 text-[13px] leading-snug text-muted-foreground">
           {yards === undefined && <>No yardage saved for {club}. Type your carry above. </>}
           Save your carries in <span className="font-semibold text-foreground">Yardages</span> on Home and every block fills in by itself.
         </p>
@@ -1756,7 +1756,7 @@ function ScoreFields({ value, onChange, yards }: { value: BlockValue; onChange: 
   return (
     <div className="animate-in fade-in duration-200">
       {simMode && value.kind === "full" && (
-        <p className="mt-3 rounded-[12px] bg-primary/5 px-3 py-2 text-[12.5px] font-semibold text-primary">
+        <p className="mt-3 rounded-[12px] bg-primary/5 px-3 py-2 text-[13px] font-semibold text-primary">
           {simTarget
             ? "Sim: you type carry and offline for each ball. Inside the circle counts as a hit."
             : "Sim needs a target yardage. Without one, this block uses Hit and Miss."}
@@ -1765,8 +1765,8 @@ function ScoreFields({ value, onChange, yards }: { value: BlockValue; onChange: 
       {!isRandom(value) && (
         <label className="mt-3 flex items-center justify-between gap-3 border-t border-border pt-3">
           <span>
-            <span className="block text-[14px] font-bold">One shot</span>
-            <span className="block text-[12.5px] text-muted-foreground">One ball, Make or Miss. A pressure shot.</span>
+            <span className="block text-[15px] font-bold">One shot</span>
+            <span className="block text-[13px] text-muted-foreground">One ball, Make or Miss. A pressure shot.</span>
           </span>
           <Switch checked={value.oneShot} onCheckedChange={(on) => onChange({ oneShot: on })} aria-label="One shot" />
         </label>
@@ -1774,7 +1774,7 @@ function ScoreFields({ value, onChange, yards }: { value: BlockValue; onChange: 
 
       {!oneShot && (
         <div className="mt-3 flex items-center justify-between gap-2 border-t border-border pt-3">
-          <span className="text-[14px] font-bold">Pass</span>
+          <span className="text-[15px] font-bold">Pass</span>
           <div className="flex items-center gap-1.5">
             <BigStepper value={Math.min(value.need, value.balls)} onChange={(n) => onChange({ need: n })} label="hits to pass" max={value.balls} />
             <span className="text-[15px] font-bold tabular-nums text-muted-foreground">of {value.balls}</span>
@@ -1834,7 +1834,7 @@ function MoreFields({
         type="button"
         onClick={() => setOpen((o) => !o)}
         aria-expanded={open}
-        className="flex w-full items-center justify-between py-2 text-[14px] font-bold text-primary"
+        className="flex w-full items-center justify-between py-2 text-[15px] font-bold text-primary"
       >
         <span>More{!open && <span className="font-semibold text-muted-foreground">: cue, tip, drill, aid</span>}</span>
         {open ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
@@ -1858,7 +1858,7 @@ function MoreFields({
             placeholder="Tip: how to do it, or what to feel"
             rows={3}
             maxLength={600}
-            className={cn(input, "resize-y py-2 text-[14px] leading-snug")}
+            className={cn(input, "resize-y py-2 text-[15px] leading-snug")}
           />
           {scored && (
             <input
@@ -1868,7 +1868,7 @@ function MoreFields({
               onChange={(e) => onChange({ target: e.target.value })}
               placeholder="Target note, e.g. back left flag"
               maxLength={60}
-              className={cn(input, "h-11 text-[14px]")}
+              className={cn(input, "h-11 text-[15px]")}
             />
           )}
 
@@ -1924,7 +1924,7 @@ function MoreFields({
                   onKeyDown={(e) => { if (e.key === "Enter") saveNewAid(); }}
                   placeholder="New aid, e.g. Alignment sticks"
                   maxLength={MAX_AID_LENGTH}
-                  className="h-9 min-w-0 flex-1 rounded-[10px] border border-border bg-card px-3 text-[14px] outline-none focus:border-primary"
+                  className="h-9 min-w-0 flex-1 rounded-[10px] border border-border bg-card px-3 text-[15px] outline-none focus:border-primary"
                 />
                 <button
                   type="button"
@@ -1967,7 +1967,7 @@ function DrillBrowser({ onPick, onClose }: { onPick: (d: LibraryDrill) => void; 
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           placeholder="Search drills"
-          className="h-9 min-w-0 flex-1 bg-transparent text-[14px] outline-none"
+          className="h-9 min-w-0 flex-1 bg-transparent text-[15px] outline-none"
         />
         <button type="button" aria-label="Close drills" onClick={onClose} className="p-1 text-muted-foreground">
           <X className="h-4 w-4" />
@@ -1982,7 +1982,7 @@ function DrillBrowser({ onPick, onClose }: { onPick: (d: LibraryDrill) => void; 
             onClick={() => setCategory(c)}
             aria-pressed={category === c}
             className={cn(
-              "h-8 shrink-0 rounded-full border px-3 text-[12px] font-bold",
+              "h-8 shrink-0 rounded-full border px-3 text-[13px] font-bold",
               category === c ? "border-primary bg-primary text-primary-foreground" : "border-border text-muted-foreground",
             )}
           >
@@ -2000,9 +2000,9 @@ function DrillBrowser({ onPick, onClose }: { onPick: (d: LibraryDrill) => void; 
             onClick={() => onPick(d)}
             className="w-full rounded-[10px] border border-border bg-card px-3 py-2.5 text-left active:bg-muted"
           >
-            <p className="text-[14px] font-semibold leading-tight">{d.name}</p>
-            <p className="mt-0.5 text-[12px] text-muted-foreground leading-snug line-clamp-2">{d.tip}</p>
-            <p className="mt-1 text-[10.5px] font-bold uppercase tracking-[0.1em] text-primary">{d.category}</p>
+            <p className="text-[15px] font-semibold leading-tight">{d.name}</p>
+            <p className="mt-0.5 text-[13px] text-muted-foreground leading-snug line-clamp-2">{d.tip}</p>
+            <p className="mt-1 text-primary type-tag">{d.category}</p>
           </button>
         ))}
       </div>

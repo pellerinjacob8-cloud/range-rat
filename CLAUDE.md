@@ -175,6 +175,7 @@ Pro is checked with `isPro` from `src/context/AuthContext.tsx` (reads `profiles.
 ## Fonts and press feel (2026-12-12)
 
 - Two fonts, matching the TikTok brand: Barlow Condensed (headings in bold caps through `--font-display`, h1 to h3 and `.font-display`; numbers through `.font-stats`) and Inter Tight for everything else. Typed text in `.font-display` inputs keeps its case. Share images (Combine card, Share my month) use the same two. Instrument Serif and plain Inter are no longer loaded.
+- Type scale (2026-12-12, `styles.css` utilities): `type-hero` 56, `type-title` 40 (every page title, no period at the end), `type-card` 24 (card, sheet and dialog titles) in Barlow bold caps; `type-label` 12 caps (section labels), `type-tag` 10 caps (badges), `type-button` 15 caps (all buttons, also the shadcn `Button` default), `type-chip` 13 caps (small buttons and pills), `type-sentence` 17 (a cue or tip shown as a title, normal case). Body text is Inter Tight at 15, small text 13, tiny 11 (tab bar 11 caps). Numbers use `font-stats`. These classes sit after Tailwind's, so they win over any `text-[..]` on the same element. Use them instead of one-off sizes, weights or letter spacing. No italics.
 - Every button and link shrinks to 97% while pressed (base rule in `styles.css`, off with reduced motion). Don't add per-button `active:scale-*`; color tints like `active:bg-muted` are fine.
 
 ## Loading screen (2026-12-02)

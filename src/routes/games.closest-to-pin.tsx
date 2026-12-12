@@ -110,11 +110,11 @@ function ClosestToPin() {
       {/* Header */}
       <div className="py-2 flex items-end justify-between">
         <div>
-          <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-muted-foreground">Pin #</p>
+          <p className="text-muted-foreground type-label">Pin #</p>
           <span className="font-stats text-[44px] leading-none tabular-nums text-foreground">{round}</span>
         </div>
         <div className="text-right">
-          <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-muted-foreground">Race to</p>
+          <p className="text-muted-foreground type-label">Race to</p>
           <span className="font-stats text-[44px] leading-none tabular-nums text-primary">{config.target}</span>
         </div>
       </div>
@@ -136,10 +136,10 @@ function ClosestToPin() {
             >
               {/* Player info */}
               <div className="flex-1 min-w-0">
-                <p className={cn("text-[10.5px] font-bold uppercase tracking-[0.2em]", isLeading ? "text-white/65" : "text-muted-foreground")}>
+                <p className={cn("type-tag", isLeading ? "text-white/65" : "text-muted-foreground")}>
                   {isLeading ? "★ Leading" : "Player"}
                 </p>
-                <p className={cn("mt-1 font-display text-[26px] leading-none tracking-[-0.005em]", isLeading && "italic")}>
+                <p className="mt-1 type-card">
                   {player.name}
                 </p>
                 {/* Dots progress */}
@@ -202,7 +202,7 @@ function ClosestToPin() {
       </div>
 
       {/* Award round */}
-      <p className="text-center text-[10.5px] font-bold uppercase tracking-[0.22em] text-muted-foreground mt-5 mb-2.5">
+      <p className="text-center text-muted-foreground mt-5 mb-2.5 type-tag">
         Who won the round?
       </p>
       <div className="grid grid-cols-2 gap-2.5">
@@ -211,7 +211,7 @@ function ClosestToPin() {
             key={p.id}
             onClick={() => awardPoint(p.id)}
             disabled={celebrating !== null}
-            className="h-14 rounded-2xl border border-border bg-card font-bold text-[13px] uppercase tracking-[0.08em] disabled:opacity-50 active:bg-muted transition"
+            className="h-14 rounded-2xl border border-border bg-card disabled:opacity-50 active:bg-muted transition type-chip"
           >
             {p.name} won
           </button>
@@ -222,7 +222,7 @@ function ClosestToPin() {
       {history.length > 0 && celebrating === null ? (
         <button
           onClick={() => setHistory((h) => h.slice(0, -1))}
-          className="text-[12.5px] font-semibold text-muted-foreground flex items-center gap-1.5 justify-center mt-4"
+          className="text-[13px] font-semibold text-muted-foreground flex items-center gap-1.5 justify-center mt-4"
         >
           <Undo2 className="h-4 w-4" /> Undo last round
         </button>
@@ -251,38 +251,38 @@ function SetupView({ onStart }: { onStart: (c: MatchConfig) => void }) {
   return (
     <AppShell showBack>
       <div className="pt-2">
-        <h1 className="font-display text-3xl">Closest to Pin</h1>
-        <p className="mt-2 text-sm text-muted-foreground">
+        <h1 className="type-title">Closest to Pin</h1>
+        <p className="mt-2 text-[15px] text-muted-foreground">
           Enter names and pick a target score to start.
         </p>
       </div>
 
       <div className="mt-6 space-y-5">
         <div>
-          <label className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">
+          <label className="text-muted-foreground type-label">
             Player 1
           </label>
           <Input
             value={p1}
             onChange={(e) => setP1(e.target.value)}
-            className="mt-2 h-12 text-base"
+            className="mt-2 h-12 text-[17px]"
             placeholder="Player 1"
           />
         </div>
         <div>
-          <label className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">
+          <label className="text-muted-foreground type-label">
             Player 2
           </label>
           <Input
             value={p2}
             onChange={(e) => setP2(e.target.value)}
-            className="mt-2 h-12 text-base"
+            className="mt-2 h-12 text-[17px]"
             placeholder="Player 2"
           />
         </div>
 
         <div>
-          <p className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">
+          <p className="text-muted-foreground type-label">
             Winning score
           </p>
           <div className="mt-2 flex items-center gap-3">
@@ -295,7 +295,7 @@ function SetupView({ onStart }: { onStart: (c: MatchConfig) => void }) {
               <Minus className="h-5 w-5" />
             </button>
             <div className="flex-1 rounded-xl border border-border bg-card py-3 text-center">
-              <p className="font-display text-4xl leading-none tabular-nums">
+              <p className="font-stats text-4xl leading-none">
                 {target}
               </p>
             </div>
@@ -316,7 +316,7 @@ function SetupView({ onStart }: { onStart: (c: MatchConfig) => void }) {
           onClick={() =>
             onStart({ p1: p1.trim(), p2: p2.trim(), target })
           }
-          className="h-14 w-full rounded-xl text-base font-bold uppercase tracking-wide"
+          className="h-14 w-full rounded-xl"
         >
           Start Game
         </Button>
@@ -365,31 +365,31 @@ function WinnerView({
           />
         </div>
 
-        <p className="mt-6 text-xs font-bold uppercase tracking-[0.3em] text-muted-foreground">
+        <p className="mt-6 text-muted-foreground type-label">
           Winner
         </p>
-        <h1 className="mt-3 font-display text-6xl leading-[0.95] break-words">
+        <h1 className="mt-3 type-hero break-words">
           {winnerName}
         </h1>
 
         <div className="mt-8 w-full rounded-2xl border border-border bg-card p-5">
-          <p className="text-xs font-bold uppercase tracking-widest text-muted-foreground">
+          <p className="text-muted-foreground type-label">
             Final Score
           </p>
           <div className="mt-3 grid grid-cols-2 gap-4 text-left">
             <div>
-              <p className="truncate text-xs font-semibold uppercase tracking-wider text-primary">
+              <p className="truncate text-primary type-label">
                 {winnerName}
               </p>
-              <p className="mt-1 font-display text-4xl tabular-nums">
+              <p className="mt-1 font-stats text-4xl">
                 {winnerScore}
               </p>
             </div>
             <div>
-              <p className="truncate text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+              <p className="truncate text-muted-foreground type-label">
                 {loserName}
               </p>
-              <p className="mt-1 font-display text-4xl tabular-nums text-muted-foreground">
+              <p className="mt-1 font-stats text-4xl text-muted-foreground">
                 {loserScore}
               </p>
             </div>
@@ -399,14 +399,14 @@ function WinnerView({
         <div className="mt-8 w-full space-y-3">
           <Button
             onClick={onPlayAgain}
-            className="h-14 w-full rounded-xl text-base font-bold uppercase tracking-wide"
+            className="h-14 w-full rounded-xl"
           >
             Play Again
           </Button>
           <Button
             variant="outline"
             onClick={onNewMatch}
-            className="h-14 w-full rounded-xl text-base font-bold uppercase tracking-wide"
+            className="h-14 w-full rounded-xl"
           >
             New match
           </Button>

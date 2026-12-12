@@ -143,7 +143,7 @@ function GamePage() {
         <ScoreHeader name={config.p1} score={score[0]} leading={score[0] > score[1]} />
         <ScoreHeader name={config.p2} score={score[1]} leading={score[1] > score[0]} />
       </div>
-      <p className="mt-2 text-center text-xs font-semibold uppercase tracking-widest text-muted-foreground">
+      <p className="mt-2 text-center text-muted-foreground type-label">
         First to {config.target}
       </p>
 
@@ -189,13 +189,13 @@ function ScoreHeader({
     >
       <p
         className={cn(
-          "truncate text-[11px] font-bold uppercase tracking-widest",
+          "truncate type-label",
           leading ? "text-primary-foreground/80" : "text-muted-foreground",
         )}
       >
         {name}
       </p>
-      <p className="mt-1 font-display text-3xl leading-none tabular-nums">{score}</p>
+      <p className="mt-1 font-stats text-3xl leading-none">{score}</p>
     </div>
   );
 }
@@ -214,7 +214,7 @@ function PlayerPicker({
   const locked = pick !== null;
   return (
     <div className="rounded-2xl border border-border bg-card p-3">
-      <p className="truncate px-1 text-xs font-bold uppercase tracking-widest text-muted-foreground">
+      <p className="truncate px-1 text-muted-foreground type-chip">
         {name}
       </p>
       <div className="mt-2 grid grid-cols-2 gap-2">
@@ -222,7 +222,7 @@ function PlayerPicker({
           onClick={onYes}
           disabled={locked}
           className={cn(
-            "flex h-14 items-center justify-center gap-2 rounded-xl border text-base font-bold uppercase tracking-wide transition disabled:active:scale-100",
+            "flex h-14 items-center justify-center gap-2 rounded-xl border type-button transition disabled:active:scale-100",
             pick === "yes"
               ? "border-primary bg-primary text-primary-foreground"
               : "border-border bg-background",
@@ -235,7 +235,7 @@ function PlayerPicker({
           onClick={onNo}
           disabled={locked}
           className={cn(
-            "flex h-14 items-center justify-center gap-2 rounded-xl border text-base font-bold uppercase tracking-wide transition disabled:active:scale-100",
+            "flex h-14 items-center justify-center gap-2 rounded-xl border type-button transition disabled:active:scale-100",
             pick === "no" ? "border-foreground bg-muted" : "border-border bg-background",
             locked && pick !== "no" && "opacity-40",
           )}
@@ -257,38 +257,38 @@ function SetupView({ onStart }: { onStart: (c: MatchConfig) => void }) {
   return (
     <AppShell showBack>
       <div className="pt-2">
-        <h1 className="font-display text-3xl">Game Mode</h1>
-        <p className="mt-2 text-sm text-muted-foreground">
+        <h1 className="type-title">Game Mode</h1>
+        <p className="mt-2 text-[15px] text-muted-foreground">
           Same shot, both players. First to the target wins.
         </p>
       </div>
 
       <div className="mt-6 space-y-5">
         <div>
-          <label className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">
+          <label className="text-muted-foreground type-label">
             Player 1
           </label>
           <Input
             value={p1}
             onChange={(e) => setP1(e.target.value)}
-            className="mt-2 h-12 text-base"
+            className="mt-2 h-12 text-[17px]"
             placeholder="Player 1"
           />
         </div>
         <div>
-          <label className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">
+          <label className="text-muted-foreground type-label">
             Player 2
           </label>
           <Input
             value={p2}
             onChange={(e) => setP2(e.target.value)}
-            className="mt-2 h-12 text-base"
+            className="mt-2 h-12 text-[17px]"
             placeholder="Player 2"
           />
         </div>
 
         <div>
-          <p className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">
+          <p className="text-muted-foreground type-label">
             Winning score
           </p>
           <div className="mt-2 flex items-center gap-3">
@@ -301,7 +301,7 @@ function SetupView({ onStart }: { onStart: (c: MatchConfig) => void }) {
               <Minus className="h-5 w-5" />
             </button>
             <div className="flex-1 rounded-xl border border-border bg-card py-3 text-center">
-              <p className="font-display text-4xl leading-none tabular-nums">
+              <p className="font-stats text-4xl leading-none">
                 {target}
               </p>
             </div>
@@ -320,7 +320,7 @@ function SetupView({ onStart }: { onStart: (c: MatchConfig) => void }) {
           size="lg"
           disabled={!valid}
           onClick={() => onStart({ p1: p1.trim(), p2: p2.trim(), target })}
-          className="h-14 w-full rounded-xl text-base font-bold uppercase tracking-wide"
+          className="h-14 w-full rounded-xl"
         >
           Start Game
         </Button>
@@ -356,29 +356,29 @@ function WinnerView({
         <div className="flex h-28 w-28 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-lg animate-[scale-in_0.35s_ease-out]">
           <Trophy className="h-14 w-14" />
         </div>
-        <p className="mt-6 text-xs font-bold uppercase tracking-[0.3em] text-muted-foreground">
+        <p className="mt-6 text-muted-foreground type-label">
           Winner
         </p>
-        <h1 className="mt-3 font-display text-6xl leading-[0.95] break-words">
+        <h1 className="mt-3 type-hero break-words">
           {winnerName}
         </h1>
 
         <div className="mt-8 w-full rounded-2xl border border-border bg-card p-5">
-          <p className="text-xs font-bold uppercase tracking-widest text-muted-foreground">
+          <p className="text-muted-foreground type-label">
             Final Score
           </p>
           <div className="mt-3 grid grid-cols-2 gap-4 text-left">
             <div>
-              <p className="truncate text-xs font-semibold uppercase tracking-wider text-primary">
+              <p className="truncate text-primary type-label">
                 {winnerName}
               </p>
-              <p className="mt-1 font-display text-4xl tabular-nums">{winnerScore}</p>
+              <p className="mt-1 font-stats text-4xl">{winnerScore}</p>
             </div>
             <div>
-              <p className="truncate text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+              <p className="truncate text-muted-foreground type-label">
                 {loserName}
               </p>
-              <p className="mt-1 font-display text-4xl tabular-nums text-muted-foreground">
+              <p className="mt-1 font-stats text-4xl text-muted-foreground">
                 {loserScore}
               </p>
             </div>
@@ -388,14 +388,14 @@ function WinnerView({
         <div className="mt-8 w-full space-y-3">
           <Button
             onClick={onPlayAgain}
-            className="h-14 w-full rounded-xl text-base font-bold uppercase tracking-wide"
+            className="h-14 w-full rounded-xl"
           >
             Play Again
           </Button>
           <Button
             variant="outline"
             onClick={onNewMatch}
-            className="h-14 w-full rounded-xl text-base font-bold uppercase tracking-wide"
+            className="h-14 w-full rounded-xl"
           >
             New Match
           </Button>

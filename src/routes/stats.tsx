@@ -369,15 +369,15 @@ function StatsPage() {
     return (
       <AppShell>
         <div className="pb-8">
-          <button type="button" onClick={() => setHistoryOpen(false)} className="flex items-center gap-1 text-primary text-[14px] font-semibold mb-4 -ml-1">
+          <button type="button" onClick={() => setHistoryOpen(false)} className="flex items-center gap-1 text-primary text-[15px] font-semibold mb-4 -ml-1">
             <ChevronLeft className="h-5 w-5" /> Stats
           </button>
-          <h1 className="font-display text-[32px] mb-[3px]">Round History</h1>
+          <h1 className="type-title mb-[3px]">Round History</h1>
           <p className="text-[13px] text-muted-foreground mb-[18px]">
             {playedRounds.length} round{playedRounds.length === 1 ? "" : "s"} played, {indexHistory.length} index update{indexHistory.length === 1 ? "" : "s"}
           </p>
           {!isPro && playedRounds.length > 1 && (
-            <p className="mb-3 text-[12.5px] text-muted-foreground">Your latest round is open. Pro keeps the stats from every round.</p>
+            <p className="mb-3 text-[13px] text-muted-foreground">Your latest round is open. Pro keeps the stats from every round.</p>
           )}
           <div className="flex flex-col gap-[10px]">
             {sorted.map((entry, i) => {
@@ -386,7 +386,7 @@ function StatsPage() {
                 <div key={entry.id} className="rounded-[22px] border border-border bg-card p-[14px_16px]">
                   <div className="flex items-start justify-between mb-[11px]">
                     <div>
-                      <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-muted-foreground">{fmtDate(entry.recordedAt)}</p>
+                      <p className="text-muted-foreground type-tag">{fmtDate(entry.recordedAt)}</p>
                       {entry.kind === "round" ? (
                         <>
                           <p className="font-stats text-[32px] font-bold text-primary leading-none mt-[2px]">
@@ -406,15 +406,15 @@ function StatsPage() {
                     </div>
                     <div className="flex items-center gap-2">
                       {i === 0 && (
-                        <span className="bg-gold-bg border border-gold-border text-gold rounded-full px-[9px] py-[3px] text-[9.5px] font-bold uppercase tracking-[0.1em]">
+                        <span className="bg-gold-bg border border-gold-border text-gold rounded-full px-[9px] py-[3px] type-tag">
                           Latest
                         </span>
                       )}
                       {removingRound === entry.id ? (
                         <div className="flex items-center gap-2 shrink-0">
-                          <span className="text-xs font-semibold text-muted-foreground">Remove?</span>
-                          <button type="button" onClick={() => removeSnapshot(entry.id)} className="rounded-full bg-destructive px-3 py-1 text-xs font-bold text-white transition active:opacity-80">Yes</button>
-                          <button type="button" onClick={() => setRemovingRound(null)} className="rounded-full border border-border px-3 py-1 text-xs font-bold text-muted-foreground transition active:bg-muted">No</button>
+                          <span className="text-[13px] font-semibold text-muted-foreground">Remove?</span>
+                          <button type="button" onClick={() => removeSnapshot(entry.id)} className="rounded-full bg-destructive px-3 py-1 text-[13px] font-bold text-white transition active:opacity-80">Yes</button>
+                          <button type="button" onClick={() => setRemovingRound(null)} className="rounded-full border border-border px-3 py-1 text-[13px] font-bold text-muted-foreground transition active:bg-muted">No</button>
                         </div>
                       ) : (
                         <button type="button" onClick={() => setRemovingRound(entry.id)} aria-label={entry.kind === "round" ? "Delete round" : "Delete index update"} className="text-muted-foreground p-1 -m-1">
@@ -435,7 +435,7 @@ function StatsPage() {
                         { label: "U & D", value: entry.upAndDowns !== undefined ? String(entry.upAndDowns) : "–" },
                       ].map(({ label, value }) => (
                         <div key={label} className="text-center">
-                          <p className="text-[9px] font-bold uppercase tracking-[0.1em] text-muted-foreground">{label}</p>
+                          <p className="text-muted-foreground type-tag">{label}</p>
                           <p className={cn("mt-[3px] font-stats text-[20px] font-bold text-foreground leading-none", locked && value !== "–" && "blur-[5px] select-none")} aria-hidden={locked && value !== "–"}>{value}</p>
                         </div>
                       ))}
@@ -481,8 +481,8 @@ function StatsPage() {
       <div className="pb-24 pt-2">
         {/* Same heading style as the Practice tab */}
         <div className="pb-2">
-          <p className="text-[13px] font-bold uppercase tracking-[0.2em] text-muted-foreground">Stats</p>
-          <h1 className="mt-1.5 font-display text-[38px] leading-[0.98] tracking-[-0.01em]">Practice and play,<br />side by side.</h1>
+          <p className="text-muted-foreground type-label">Stats</p>
+          <h1 className="mt-1.5 type-title">Practice and play,<br />side by side</h1>
         </div>
 
         {/* ── Dashboard: four big numbers, tap one to chart it ── */}
@@ -501,12 +501,12 @@ function StatsPage() {
                   active ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card active:bg-muted",
                 )}
               >
-                <p className={cn("text-[11px] font-bold uppercase tracking-[0.16em]", active ? "text-primary-foreground/70" : "text-muted-foreground")}>{c.label}</p>
+                <p className={cn("type-label", active ? "text-primary-foreground/70" : "text-muted-foreground")}>{c.label}</p>
                 {c.key === "streak" ? (
                   <>
                     <p className="mt-1 flex items-baseline gap-1.5">
                       <span className={cn("font-stats text-[36px] leading-none tabular-nums", active ? "text-primary-foreground" : "text-primary")}>{c.value}</span>
-                      <span className={cn("text-[12px] font-semibold", active ? "text-primary-foreground/70" : "text-muted-foreground")}>{c.sub}</span>
+                      <span className={cn("text-[13px] font-semibold", active ? "text-primary-foreground/70" : "text-muted-foreground")}>{c.sub}</span>
                     </p>
                     {/* This week, Monday to Sunday. A light backing keeps navy days visible on the picked card. */}
                     <div className={cn("mt-2", active && "-mx-1.5 rounded-[10px] bg-background px-1.5 py-1")}>
@@ -516,7 +516,7 @@ function StatsPage() {
                 ) : (
                   <>
                     <p className={cn("mt-1 font-stats text-[36px] leading-none tabular-nums", active ? "text-primary-foreground" : "text-primary")}>{c.value}</p>
-                    <p className={cn("mt-1 text-[12px] font-semibold truncate", active ? "text-primary-foreground/70" : "text-muted-foreground")}>{c.sub}</p>
+                    <p className={cn("mt-1 text-[13px] font-semibold truncate", active ? "text-primary-foreground/70" : "text-muted-foreground")}>{c.sub}</p>
                   </>
                 )}
               </button>
@@ -550,7 +550,7 @@ function StatsPage() {
                 aria-selected={range === r}
                 onClick={() => setRange(r)}
                 className={cn(
-                  "h-9 rounded-full text-[12px] font-bold transition-colors",
+                  "h-9 rounded-full text-[13px] font-bold transition-colors",
                   range === r ? "bg-background text-foreground shadow-sm" : "text-muted-foreground",
                 )}
               >
@@ -563,7 +563,7 @@ function StatsPage() {
         </div>
 
         {/* ── Detail tabs ── */}
-        <p className="mt-7 text-[13px] font-bold uppercase tracking-[0.2em] text-muted-foreground">Details</p>
+        <p className="mt-7 text-muted-foreground type-label">Details</p>
         <div className="-mx-4 mt-3 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none]" role="tablist" aria-label="Details">
           {TABS.map((t) => (
             <button
@@ -607,7 +607,7 @@ function StatsPage() {
           )}
           {tab === "calendar" && (
             <div className="rounded-[22px] border border-border bg-card p-[18px]">
-              <p className="font-display text-[24px] leading-tight">{streak.current} week streak</p>
+              <p className="type-card">{streak.current} week streak</p>
               <p className="mt-1 text-[13px] text-muted-foreground leading-snug">
                 {streakLine(streak)}{streak.best > streak.current ? ` Best run: ${streak.best} weeks.` : ""}
               </p>
@@ -620,13 +620,13 @@ function StatsPage() {
                   ballsIn={ballsIn}
                 />
               </div>
-              <p className="mt-4 text-[12px] text-muted-foreground">Sessions, tests, short game and rounds (course or sim) all count.</p>
+              <p className="mt-4 text-[13px] text-muted-foreground">Sessions, tests, short game and rounds (course or sim) all count.</p>
             </div>
           )}
         </div>
 
         {/* ── All time: one compact strip. Balls hit opens a small breakdown by area. ── */}
-        <p className="mt-7 mb-3 text-[13px] font-bold uppercase tracking-[0.2em] text-muted-foreground">All time</p>
+        <p className="mt-7 mb-3 text-muted-foreground type-label">All time</p>
         <div className="rounded-[18px] border border-border bg-card py-3">
           <div className="grid grid-cols-4">
             {[
@@ -639,7 +639,7 @@ function StatsPage() {
               const inner = (
                 <>
                   <p className="font-stats text-[26px] leading-none text-primary tabular-nums">{value.toLocaleString()}</p>
-                  <p className="mt-1 inline-flex items-center gap-0.5 text-[10px] font-bold uppercase tracking-[0.12em] text-muted-foreground">
+                  <p className="mt-1 inline-flex items-center gap-0.5 text-muted-foreground type-tag">
                     {label}
                     {balls && <ChevronDown className={cn("h-3 w-3 transition-transform duration-200", ballsOpen && "rotate-180")} />}
                   </p>
@@ -684,7 +684,7 @@ function StatsPage() {
           <div className="relative w-full max-w-[430px] max-h-[90dvh] overflow-y-auto overflow-x-hidden rounded-[28px] bg-background p-6 shadow-2xl" onClick={e => e.stopPropagation()}>
             <div className="flex items-start justify-between mb-[18px]">
               <div>
-                <h2 className="font-display text-[26px] leading-none">Log a round</h2>
+                <h2 className="type-card">Log a round</h2>
               </div>
               <button type="button" onClick={() => setLogOpen(false)} aria-label="Close" className="text-muted-foreground mt-0.5">
                 <X className="h-5 w-5" />
@@ -693,12 +693,12 @@ function StatsPage() {
 
             {/* Date played: today by default, any past day to backlog a round */}
             <div className="mb-[18px]">
-              <p className="text-[9.5px] font-bold uppercase tracking-[0.18em] text-muted-foreground mb-[6px]">Date played</p>
+              <p className="text-muted-foreground mb-[6px] type-tag">Date played</p>
               <label className="relative flex h-[44px] items-center justify-between rounded-[13px] border-[1.5px] border-border bg-card px-3">
-                <span className="text-[14px] font-bold">
+                <span className="text-[15px] font-bold">
                   {roundInputs.date === localToday() ? "Today" : roundInputs.date ? fmtPickedDate(roundInputs.date) : "Pick a day"}
                 </span>
-                <span className="text-[12px] font-semibold text-primary">Change</span>
+                <span className="text-[13px] font-semibold text-primary">Change</span>
                 <input
                   type="date"
                   value={roundInputs.date}
@@ -709,7 +709,7 @@ function StatsPage() {
                 />
               </label>
               {roundInputs.date && roundInputs.date !== localToday() && weekKey(noonOf(roundInputs.date)) !== weekKey(new Date()) && (
-                <p className="mt-1.5 text-[12px] text-muted-foreground leading-snug">
+                <p className="mt-1.5 text-[13px] text-muted-foreground leading-snug">
                   Shows on your golf calendar. Only rounds from this week count toward your streak.
                 </p>
               )}
@@ -722,7 +722,7 @@ function StatsPage() {
                 { label: "Holes", key: "holes", options: [[9, "9"], [18, "18"]] },
               ] as const).map(({ label, key, options }) => (
                 <div key={key}>
-                  <p className="text-[9.5px] font-bold uppercase tracking-[0.18em] text-muted-foreground mb-[6px]">{label}</p>
+                  <p className="text-muted-foreground mb-[6px] type-tag">{label}</p>
                   <div className="flex h-[44px] rounded-[13px] border-[1.5px] border-border bg-card p-1 gap-1">
                     {options.map(([value, text]) => (
                       <button key={String(value)} type="button"
@@ -737,7 +737,7 @@ function StatsPage() {
               ))}
             </div>
             {isSim && (
-              <p className="-mt-2 mb-[18px] text-[12px] text-muted-foreground leading-snug">
+              <p className="-mt-2 mb-[18px] text-[13px] text-muted-foreground leading-snug">
                 Sim rounds count toward your streak and calendar. Their stats stay out of your round stats and practice plans.
               </p>
             )}
@@ -754,7 +754,7 @@ function StatsPage() {
                 const computed = percent && /[/]|of/i.test(raw) ? parsePercentEntry(raw) : null;
                 return (
                   <div key={key}>
-                    <p className="text-[9.5px] font-bold uppercase tracking-[0.18em] text-muted-foreground mb-[6px]">{label}</p>
+                    <p className="text-muted-foreground mb-[6px] type-tag">{label}</p>
                     <div className="h-[50px] rounded-[13px] border-[1.5px] border-border bg-card flex items-center px-3 transition-colors focus-within:border-2 focus-within:border-primary focus-within:bg-[rgba(13,45,90,.04)]">
                       <input
                         type="text" inputMode={percent ? "text" : "decimal"}
@@ -774,12 +774,12 @@ function StatsPage() {
 
             <div className="flex gap-[9px]">
               <button type="button" onClick={() => setLogOpen(false)}
-                className="flex-1 h-[50px] rounded-[14px] border border-border text-[13px] font-bold uppercase tracking-[0.06em] text-muted-foreground bg-transparent">
+                className="flex-1 h-[50px] rounded-[14px] border border-border text-muted-foreground bg-transparent type-chip">
                 Cancel
               </button>
               <button type="button" onMouseDown={e => { e.preventDefault(); saveRound(); }}
                 disabled={!roundValid}
-                className="flex-[2] h-[50px] rounded-[14px] bg-primary text-primary-foreground text-[13px] font-bold uppercase tracking-[0.06em] disabled:opacity-40">
+                className="flex-[2] h-[50px] rounded-[14px] bg-primary text-primary-foreground disabled:opacity-40 type-chip">
                 Save Round
               </button>
             </div>
@@ -794,20 +794,20 @@ function StatsPage() {
           <div className="relative w-full max-w-[430px] rounded-[28px] bg-background p-6 shadow-2xl" onClick={e => e.stopPropagation()}>
             <div className="flex items-start justify-between mb-[18px]">
               <div>
-                <h2 className="font-display text-[26px] leading-none">Update index</h2>
+                <h2 className="type-card">Update index</h2>
                 <input
                   type="date"
                   value={indexInputs.date}
                   max={localToday()}
                   onChange={e => setIndexInputs(p => ({ ...p, date: e.target.value }))}
-                  className="mt-1 text-[12px] text-muted-foreground bg-transparent outline-none"
+                  className="mt-1 text-[13px] text-muted-foreground bg-transparent outline-none"
                 />
               </div>
               <button type="button" onClick={() => setIndexOpen(false)} aria-label="Close" className="text-muted-foreground mt-0.5">
                 <X className="h-5 w-5" />
               </button>
             </div>
-            <p className="text-[9.5px] font-bold uppercase tracking-[0.18em] text-muted-foreground mb-[6px]">Handicap Index</p>
+            <p className="text-muted-foreground mb-[6px] type-tag">Handicap Index</p>
             <div className="flex items-center h-[62px] rounded-[16px] border-2 border-primary pl-2.5 pr-[18px] gap-2.5 bg-primary/[0.04]">
               <button
                 type="button"
@@ -835,17 +835,17 @@ function StatsPage() {
                 placeholder="22.8"
                 className="flex-1 min-w-0 bg-transparent outline-none font-stats text-[40px] font-bold leading-none text-primary placeholder:text-muted-foreground/30"
               />
-              <span className="text-[11px] font-bold uppercase tracking-[0.12em] text-muted-foreground mt-1">HDX</span>
+              <span className="text-muted-foreground mt-1 type-label">HDX</span>
             </div>
-            <p className="mt-2 mb-[18px] text-[12px] text-muted-foreground">Tap + for a plus handicap.</p>
+            <p className="mt-2 mb-[18px] text-[13px] text-muted-foreground">Tap + for a plus handicap.</p>
             <div className="flex gap-[9px]">
               <button type="button" onClick={() => setIndexOpen(false)}
-                className="flex-1 h-[50px] rounded-[14px] border border-border text-[13px] font-bold uppercase tracking-[0.06em] text-muted-foreground bg-transparent">
+                className="flex-1 h-[50px] rounded-[14px] border border-border text-muted-foreground bg-transparent type-chip">
                 Cancel
               </button>
               <button type="button" onMouseDown={e => { e.preventDefault(); saveIndex(); }}
                 disabled={!indexValid}
-                className="flex-[2] h-[50px] rounded-[14px] bg-primary text-primary-foreground text-[13px] font-bold uppercase tracking-[0.06em] disabled:opacity-40">
+                className="flex-[2] h-[50px] rounded-[14px] bg-primary text-primary-foreground disabled:opacity-40 type-chip">
                 Save Index
               </button>
             </div>
@@ -919,7 +919,7 @@ function ChartTitle({ title, note }: { title: string; note?: string }) {
   return (
     <div className="mb-2 flex items-baseline justify-between gap-2">
       <p className="text-[13px] font-bold">{title}</p>
-      {note && <p className="text-[11.5px] font-semibold text-muted-foreground">{note}</p>}
+      {note && <p className="text-[11px] font-semibold text-muted-foreground">{note}</p>}
     </div>
   );
 }
@@ -928,7 +928,7 @@ function EmptyCard({ text, action, onAction, to }: { text: string; action: strin
   const cls = "mt-3 inline-flex h-10 items-center justify-center gap-1.5 rounded-[12px] bg-primary px-4 text-[13px] font-bold text-primary-foreground active:opacity-90";
   return (
     <div className="py-4 text-center">
-      <p className="mx-auto max-w-[260px] text-[14px] text-muted-foreground leading-snug">{text}</p>
+      <p className="mx-auto max-w-[260px] text-[15px] text-muted-foreground leading-snug">{text}</p>
       {to ? (
         <Link to={to} className={cls}>{action}</Link>
       ) : (
@@ -961,7 +961,7 @@ function Bars({ labels, values, extra }: { labels: string[]; values: number[]; e
       </div>
       <div className="mt-1.5 flex justify-between">
         {showLabels.map((i) => (
-          <span key={i} className="text-[9.5px] font-semibold text-muted-foreground" style={{ letterSpacing: ".04em" }}>{labels[i]}</span>
+          <span key={i} className="text-[10px] font-semibold text-muted-foreground" style={{ letterSpacing: ".04em" }}>{labels[i]}</span>
         ))}
       </div>
     </div>
@@ -1048,7 +1048,7 @@ function HandicapChart({ history }: { history: HandicapSnapshot[] }) {
       <div className="flex justify-between mt-1.5">
         {/* Long ranges show only the first and last dates so they don't crowd */}
         {(labels.length > 5 ? [labels[0], labels[labels.length - 1]] : labels).map((l, i) => (
-          <span key={i} className="text-[9.5px] font-semibold text-muted-foreground" style={{ letterSpacing: ".04em" }}>{l}</span>
+          <span key={i} className="text-[10px] font-semibold text-muted-foreground" style={{ letterSpacing: ".04em" }}>{l}</span>
         ))}
       </div>
     </>
@@ -1070,7 +1070,7 @@ function OverTimeTeaser({ line, onTap }: { line: string; onTap: () => void }) {
         </div>
       </div>
       <span className="absolute inset-0 flex items-center justify-center px-6 text-center">
-        <span className="rounded-full border border-gold-border bg-gold-bg px-3.5 py-1.5 text-[12.5px] font-bold text-gold">{line}</span>
+        <span className="rounded-full border border-gold-border bg-gold-bg px-3.5 py-1.5 text-[13px] font-bold text-gold">{line}</span>
       </span>
     </button>
   );
@@ -1107,14 +1107,14 @@ function RoundsPane({ isPro, playedRounds, courseRounds, indexCount, onLog, onIn
       </div>
 
       {!latest ? (
-        <p className="mt-4 text-center text-[14px] text-muted-foreground leading-snug">
+        <p className="mt-4 text-center text-[15px] text-muted-foreground leading-snug">
           {lastPlayed
             ? "Sim rounds stay out of your round stats. Log a course round to see your GIR, fairways, putts and up and downs here."
             : "Log your first round to see your GIR, fairways, putts and up and downs here."}
         </p>
       ) : (
         <>
-          <p className="mt-4 mb-2 text-[11px] font-bold uppercase tracking-[0.16em] text-muted-foreground">
+          <p className="mt-4 mb-2 text-muted-foreground type-label">
             Latest course round, {fmtDay(latest.recordedAt)}
           </p>
           <div className="grid grid-cols-2 gap-2">
@@ -1130,13 +1130,13 @@ function RoundsPane({ isPro, playedRounds, courseRounds, indexCount, onLog, onIn
                   onClick={() => isPro ? onDetail(key) : onPro(`Pro charts your ${cfg.label.toLowerCase()} round after round, so you can see if practice is paying off.`, "round_stats")}
                   className="rounded-[13px] border border-border bg-muted p-[10px_12px] text-left active:bg-border/60 transition-colors">
                   <div className="flex items-center justify-between">
-                    <p className="text-[9.5px] font-bold uppercase tracking-[0.16em] text-muted-foreground">{cfg.short}</p>
+                    <p className="text-muted-foreground type-tag">{cfg.short}</p>
                     {isPro && <ChevronRight className="h-3 w-3 text-muted-foreground/60" />}
                   </div>
                   <p className="mt-1 font-stats text-[28px] font-bold text-primary leading-none">
                     {cur !== undefined ? cfg.fmt(cur) : "–"}
                   </p>
-                  <p className="mt-1 text-[9.5px] font-semibold h-[12px]">
+                  <p className="mt-1 text-[10px] font-semibold h-[12px]">
                     {delta !== null && delta !== 0 ? (
                       <span className={improved ? "text-[var(--ok)]" : "text-destructive"}>
                         {delta > 0 ? "▲" : "▼"} {Math.abs(delta)} vs last
@@ -1163,7 +1163,7 @@ function RoundsPane({ isPro, playedRounds, courseRounds, indexCount, onLog, onIn
       {(playedRounds.length > 0 || indexCount > 0) && (
         <button type="button" onClick={onHistory}
           className="-mx-[18px] -mb-[18px] mt-4 flex w-[calc(100%+36px)] items-center justify-between border-t border-border px-[18px] py-3.5 text-left active:bg-muted transition-colors">
-          <span className="text-[14px] font-semibold">Round history</span>
+          <span className="text-[15px] font-semibold">Round history</span>
           <span className="flex items-center gap-1.5 text-[13px] text-muted-foreground">
             {playedRounds.length > 0
               ? `${playedRounds.length} round${playedRounds.length === 1 ? "" : "s"}`
@@ -1182,10 +1182,10 @@ function HandicapPane({ handicap, indexHistory, onIndex }: { handicap?: number; 
   const recent = [...indexHistory].reverse().slice(0, 8);
   return (
     <div className="rounded-[22px] border border-border bg-card p-[18px]">
-      <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-muted-foreground">Handicap index</p>
+      <p className="text-muted-foreground type-label">Handicap index</p>
       <p className="mt-1 font-stats text-[44px] font-bold leading-none text-primary">{handicap !== undefined ? fmtHdx(handicap) : "--"}</p>
       {indexHistory.length === 0 && (
-        <p className="mt-2 text-[14px] text-muted-foreground leading-snug">Add your handicap index to see it here. Range Rat isn't a handicap tracker, so update it whenever it changes.</p>
+        <p className="mt-2 text-[15px] text-muted-foreground leading-snug">Add your handicap index to see it here. Range Rat isn't a handicap tracker, so update it whenever it changes.</p>
       )}
       <button type="button" onClick={onIndex}
         className="mt-4 h-11 w-full flex items-center justify-center gap-1.5 border border-border rounded-[12px] bg-muted text-[13px] font-bold text-primary active:bg-border/60">
@@ -1195,9 +1195,9 @@ function HandicapPane({ handicap, indexHistory, onIndex }: { handicap?: number; 
         <div className="-mx-[18px] -mb-[18px] mt-4">
           {recent.map((h, i) => (
             <div key={h.id} className="flex items-center justify-between border-t border-border px-[18px] py-2.5">
-              <span className="text-[13.5px] font-semibold">{new Date(h.recordedAt).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}</span>
+              <span className="text-[13px] font-semibold">{new Date(h.recordedAt).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}</span>
               <span className="flex items-center gap-2">
-                {i === 0 && <span className="text-[10px] font-bold uppercase tracking-[0.1em] text-gold">Current</span>}
+                {i === 0 && <span className="text-gold type-tag">Current</span>}
                 <span className="font-stats text-[22px] leading-none tabular-nums">{fmtHdx(h.handicap ?? 0)}</span>
               </span>
             </div>
@@ -1255,8 +1255,8 @@ function TestsPane({ isPro, data, onPro }: {
         {rows.map((r) => (
           <div key={r.key} className="flex items-center gap-3 border-t border-border px-4 py-2.5">
             <div className="min-w-0 flex-1">
-              <p className="truncate text-[14px] font-semibold">{r.title}</p>
-              <p className="text-[12px] text-muted-foreground">{fmtDay(r.when)}{r.passed !== undefined ? (r.passed ? ", passed" : ", missed the pass mark") : ""}</p>
+              <p className="truncate text-[15px] font-semibold">{r.title}</p>
+              <p className="text-[13px] text-muted-foreground">{fmtDay(r.when)}{r.passed !== undefined ? (r.passed ? ", passed" : ", missed the pass mark") : ""}</p>
             </div>
             <span className="font-stats text-[22px] leading-none tabular-nums">{r.score}</span>
           </div>
@@ -1299,21 +1299,21 @@ function MissesPane({ isPro, sources, range, onPro }: {
   return (
     <div className="space-y-3">
       <div className="rounded-[22px] border border-border bg-card p-4">
-        <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-muted-foreground">Last time, {fmtDay(latest.at)}</p>
+        <p className="text-muted-foreground type-label">Last time, {fmtDay(latest.at)}</p>
         <p className="mt-0.5 text-[15px] font-bold">{latest.label}</p>
         <MissGrid misses={latestSum.misses} hits={latestSum.hits} />
-        <p className="mt-3 text-[14px] font-semibold">{missPattern(latestSum.misses) ?? "Not enough misses to call a pattern yet."}</p>
+        <p className="mt-3 text-[15px] font-semibold">{missPattern(latestSum.misses) ?? "Not enough misses to call a pattern yet."}</p>
       </div>
       {isPro ? (
         <div className="rounded-[22px] border border-border bg-card p-4">
-          <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-muted-foreground">Over time, {rangeLabel(range)}</p>
+          <p className="text-muted-foreground type-label">Over time, {rangeLabel(range)}</p>
           {inR.length === 0 ? (
-            <p className="mt-2 text-[14px] text-muted-foreground">Nothing logged in this range. Try a longer one.</p>
+            <p className="mt-2 text-[15px] text-muted-foreground">Nothing logged in this range. Try a longer one.</p>
           ) : (
             <>
               <p className="mt-0.5 text-[15px] font-bold">{inR.length} {inR.length === 1 ? "session" : "sessions"}, {overall.total} balls</p>
               <MissGrid misses={overall.misses} hits={overall.hits} />
-              <p className="mt-3 text-[14px] font-semibold">{missPattern(overall.misses) ?? "Not enough misses to call a pattern yet."}</p>
+              <p className="mt-3 text-[15px] font-semibold">{missPattern(overall.misses) ?? "Not enough misses to call a pattern yet."}</p>
               {missTip(overall.misses) && <p className="mt-1 text-[13px] text-muted-foreground leading-snug">{missTip(overall.misses)}</p>}
             </>
           )}
@@ -1333,7 +1333,7 @@ function MissGrid({ misses, hits }: { misses: Record<Exclude<ShotResult, "in">, 
   const cell = (label: string, n: number, strong?: boolean) => (
     <div className={cn("rounded-[12px] py-2 text-center", strong ? "bg-primary text-primary-foreground" : "bg-muted")}>
       <p className="font-stats text-[22px] leading-none tabular-nums">{n}</p>
-      <p className={cn("mt-0.5 text-[10px] font-bold uppercase tracking-[0.1em]", strong ? "text-primary-foreground/70" : "text-muted-foreground")}>{label}</p>
+      <p className={cn("mt-0.5 type-tag", strong ? "text-primary-foreground/70" : "text-muted-foreground")}>{label}</p>
     </div>
   );
   return (
@@ -1382,8 +1382,8 @@ function StatDetailSheet({ statKey, history, onClose }: {
       <div className="relative w-full max-w-[430px] max-h-[90dvh] overflow-y-auto overflow-x-hidden rounded-[28px] bg-background p-6 shadow-2xl" onClick={e => e.stopPropagation()}>
         <div className="flex items-start justify-between mb-[18px]">
           <div>
-            <h2 className="font-display text-[26px] leading-none">{cfg.label}</h2>
-            <p className="text-[12px] text-muted-foreground mt-1">
+            <h2 className="type-card">{cfg.label}</h2>
+            <p className="text-[13px] text-muted-foreground mt-1">
               {points.length ? `Last ${points.length} round${points.length === 1 ? "" : "s"}` : "No rounds logged"}
             </p>
           </div>
@@ -1400,7 +1400,7 @@ function StatDetailSheet({ statKey, history, onClose }: {
             { label: "Best", value: best },
           ].map(({ label, value }) => (
             <div key={label} className="rounded-[13px] border border-border bg-muted p-[10px_12px] text-center">
-              <p className="text-[9.5px] font-bold uppercase tracking-[0.16em] text-muted-foreground">{label}</p>
+              <p className="text-muted-foreground type-tag">{label}</p>
               <p className="mt-1 font-stats text-[26px] font-bold text-primary leading-none">
                 {value !== undefined ? cfg.fmt(value) : "–"}
               </p>
@@ -1436,14 +1436,14 @@ function StatDetailSheet({ statKey, history, onClose }: {
             </svg>
             <div className="flex justify-between mt-1.5">
               {points.map((p, i) => (
-                <span key={i} className="text-[9.5px] font-semibold text-muted-foreground" style={{ letterSpacing: ".04em" }}>
+                <span key={i} className="text-[10px] font-semibold text-muted-foreground" style={{ letterSpacing: ".04em" }}>
                   {fmtDay(p.date)}
                 </span>
               ))}
             </div>
           </>
         ) : (
-          <p className="text-[12px] text-muted-foreground text-center py-6">
+          <p className="text-[13px] text-muted-foreground text-center py-6">
             Log at least two rounds with {cfg.label.toLowerCase()} to see your trend.
           </p>
         )}

@@ -53,8 +53,8 @@ function thisWeekKeys(today: string): string[] {
  *  `sm` is the Stats Streak card, `xs` is Home's narrow streak tile. */
 const STRIP = {
   md: { grid: "gap-1.5", col: "gap-1", day: "text-[10px] tracking-[0.1em]", box: "h-7 rounded-[7px]", today: "ring-2 ring-offset-2 ring-offset-background ring-foreground/30", dot: "right-[3px] top-[3px] h-[5px] w-[5px]" },
-  sm: { grid: "gap-1", col: "gap-0.5", day: "text-[9px]", box: "h-[18px] rounded-[5px]", today: "ring-[1.5px] ring-foreground/40", dot: "right-[2px] top-[2px] h-[4px] w-[4px]" },
-  xs: { grid: "gap-[2px]", col: "gap-[1px]", day: "text-[8px] leading-none", box: "h-[11px] rounded-[3px]", today: "ring-1 ring-foreground/50", dot: "right-[1px] top-[1px] h-[3px] w-[3px]" },
+  sm: { grid: "gap-1", col: "gap-0.5", day: "text-[10px]", box: "h-[18px] rounded-[5px]", today: "ring-[1.5px] ring-foreground/40", dot: "right-[2px] top-[2px] h-[4px] w-[4px]" },
+  xs: { grid: "gap-[2px]", col: "gap-[1px]", day: "text-[10px] leading-none", box: "h-[11px] rounded-[3px]", today: "ring-1 ring-foreground/50", dot: "right-[1px] top-[1px] h-[3px] w-[3px]" },
 };
 export function WeekStrip({ events, size = "md" }: { events: ActivityEvent[]; size?: keyof typeof STRIP }) {
   const today = dayKey();
@@ -181,7 +181,7 @@ export function GolfCalendar({ events, isPro, onLocked, streak, ballsIn }: GolfC
           )}
         </div>
         {isPro && (
-          <div className="flex rounded-[10px] border border-border p-0.5 text-[11px] font-bold uppercase tracking-[0.08em]">
+          <div className="flex rounded-[10px] border border-border p-0.5 type-chip">
             {(["month", "year"] as const).map((v) => (
               <button key={v} type="button" onClick={() => { setView(v); setSelected(null); }}
                 className={cn("rounded-[8px] px-2.5 py-1", view === v ? "bg-primary text-primary-foreground" : "text-muted-foreground")}>
@@ -196,7 +196,7 @@ export function GolfCalendar({ events, isPro, onLocked, streak, ballsIn }: GolfC
         <>
           <div className="mt-3 grid grid-cols-7 gap-1.5">
             {WEEKDAYS.map((d, i) => (
-              <p key={i} className="text-center text-[10px] font-bold uppercase tracking-[0.1em] text-muted-foreground">{d}</p>
+              <p key={i} className="text-center text-muted-foreground type-tag">{d}</p>
             ))}
             {monthGrid(shown.year, shown.month).flat().map((cell, i) => {
               if (!cell) return <span key={i} />;
@@ -207,7 +207,7 @@ export function GolfCalendar({ events, isPro, onLocked, streak, ballsIn }: GolfC
                 <span className="absolute right-[3px] top-[3px] h-[5px] w-[5px] rounded-full bg-white" aria-hidden />
               );
               const cls = cn(
-                "relative aspect-square w-full rounded-[8px] flex items-center justify-center text-[12px] font-semibold tabular-nums",
+                "relative aspect-square w-full rounded-[8px] flex items-center justify-center text-[13px] font-semibold tabular-nums",
                 kind ? KIND_BG[kind] : "bg-muted text-muted-foreground",
                 future && "opacity-40",
                 isToday && "ring-2 ring-offset-2 ring-offset-background ring-foreground/30",
@@ -226,7 +226,7 @@ export function GolfCalendar({ events, isPro, onLocked, streak, ballsIn }: GolfC
 
           {isPro && selected && (
             <div className="mt-3 rounded-[14px] border border-border bg-background p-3">
-              <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-muted-foreground">{dayLabel(selected)}</p>
+              <p className="text-muted-foreground type-label">{dayLabel(selected)}</p>
               {selectedEvents.length === 0 ? (
                 <p className="mt-1 text-[13px] text-muted-foreground">Nothing logged this day.</p>
               ) : (
@@ -251,7 +251,7 @@ export function GolfCalendar({ events, isPro, onLocked, streak, ballsIn }: GolfC
               <button key={name} type="button" disabled={future}
                 onClick={() => { setShown({ year: shown.year, month: m }); setView("month"); }}
                 className="text-left disabled:opacity-40">
-                <p className="mb-1 text-[10px] font-bold uppercase tracking-[0.12em] text-muted-foreground">{name.slice(0, 3)}</p>
+                <p className="mb-1 text-muted-foreground type-tag">{name.slice(0, 3)}</p>
                 <div className="grid grid-cols-7 gap-[2px]">
                   {monthGrid(shown.year, m).flat().map((cell, i) => {
                     const kind = cell ? kinds.get(cell.key) : undefined;
@@ -268,11 +268,11 @@ export function GolfCalendar({ events, isPro, onLocked, streak, ballsIn }: GolfC
 
       <CalendarLegend className="mt-3" />
 
-      {summary && <p className="mt-3 text-[13.5px] font-semibold tabular-nums">{summary}</p>}
+      {summary && <p className="mt-3 text-[13px] font-semibold tabular-nums">{summary}</p>}
 
       {view === "month" && (
         <button type="button" onClick={shareMonth} disabled={!card || sharing}
-          className="mt-3 w-full h-11 rounded-[12px] border border-border bg-background text-[13px] font-bold uppercase tracking-[0.06em] text-primary inline-flex items-center justify-center gap-2 active:bg-muted disabled:opacity-60">
+          className="mt-3 w-full h-11 rounded-[12px] border border-border bg-background text-primary inline-flex items-center justify-center gap-2 active:bg-muted disabled:opacity-60 type-chip">
           <Share className="h-4 w-4" /> Share my month
         </button>
       )}
@@ -280,7 +280,7 @@ export function GolfCalendar({ events, isPro, onLocked, streak, ballsIn }: GolfC
       {/* Pro insights for the year on screen */}
       {insights && (
         <div className="mt-4 rounded-[14px] border border-border bg-background p-3">
-          <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-muted-foreground">{shown.year} so far</p>
+          <p className="text-muted-foreground type-label">{shown.year} so far</p>
           <div className="mt-2 grid grid-cols-2 gap-y-2.5 gap-x-3">
             {[
               { label: "Practice days", value: insights.practiceDays },
@@ -312,7 +312,7 @@ export function GolfCalendar({ events, isPro, onLocked, streak, ballsIn }: GolfC
             <span className="font-semibold">See your whole year.</span>{" "}
             <span className="text-muted-foreground">Past months, tap any day, and your practice patterns.</span>
           </span>
-          <span className="shrink-0 text-[10px] font-bold uppercase tracking-[0.12em] text-gold">Pro</span>
+          <span className="shrink-0 text-gold type-tag">Pro</span>
         </button>
       )}
     </div>

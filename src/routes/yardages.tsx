@@ -74,14 +74,14 @@ function YardagesPage() {
       <div className="print:hidden">
         <AppShell showBack>
           <div className="pb-10">
-            <p className="pt-2 text-[13px] font-bold uppercase tracking-[0.2em] text-muted-foreground">On course</p>
-            <h1 className="mt-2 font-display text-[42px] leading-[0.98] tracking-[-0.01em]">Yardages.</h1>
+            <p className="pt-2 text-muted-foreground type-label">On course</p>
+            <h1 className="mt-2 type-title">Yardages</h1>
 
             {filled.length === 0 ? (
               <div className="mt-6 rounded-2xl border border-border bg-card p-6 text-center">
                 <Ruler className="mx-auto h-8 w-8 text-muted-foreground" />
-                <p className="mt-3 font-display text-[24px] leading-tight">No yardages yet</p>
-                <p className="mt-1 text-[14px] text-muted-foreground">
+                <p className="mt-3 type-card">No yardages yet</p>
+                <p className="mt-1 text-[15px] text-muted-foreground">
                   {noClubs
                     ? "Pick the clubs in your bag, then add how far you carry each one."
                     : "Add how far you carry each club and they'll show here, ready for the course."}
@@ -89,17 +89,17 @@ function YardagesPage() {
                 <button
                   type="button"
                   onClick={noClubs ? editBag : () => navigate({ to: "/dial-in" })}
-                  className="mt-5 h-12 w-full rounded-[14px] bg-primary text-primary-foreground font-bold text-[14px] uppercase tracking-[0.06em] active:opacity-90"
+                  className="mt-5 h-12 w-full rounded-[14px] bg-primary text-primary-foreground active:opacity-90 type-button"
                 >
                   {noClubs ? "Set up your bag" : "Dial in yardages"}
                 </button>
                 {!noClubs && (
-                  <button type="button" onClick={editYardages} className="mt-3 block w-full text-[14px] font-semibold text-primary p-2 -m-2">
+                  <button type="button" onClick={editYardages} className="mt-3 block w-full text-[15px] font-semibold text-primary p-2 -m-2">
                     Quick setup: type the numbers you know
                   </button>
                 )}
                 {!noClubs && (
-                  <button type="button" onClick={editBag} className="mt-3 text-[14px] font-semibold text-primary p-2 -m-2">
+                  <button type="button" onClick={editBag} className="mt-3 text-[15px] font-semibold text-primary p-2 -m-2">
                     Edit your bag
                   </button>
                 )}
@@ -107,14 +107,14 @@ function YardagesPage() {
             ) : (
               <>
                 <div className="mt-3 flex items-center justify-between gap-3">
-                  <p className="text-[14px] text-muted-foreground">Carry distance in yards.</p>
+                  <p className="text-[15px] text-muted-foreground">Carry distance in yards.</p>
                   <RoundingToggle />
                 </div>
                 <div className="mt-4 rounded-2xl border border-border bg-card overflow-hidden">
                   <div className="grid items-center px-4 py-2.5 border-b border-border bg-muted/40" style={{ gridTemplateColumns: `1fr repeat(${cols.length}, 4.25rem)` }}>
-                    <span className="text-[12px] font-bold uppercase tracking-widest text-muted-foreground">Club</span>
+                    <span className="text-muted-foreground type-label">Club</span>
                     {cols.map((col) => (
-                      <span key={col.key} className="text-right text-[12px] font-bold uppercase tracking-widest text-muted-foreground">{col.label}</span>
+                      <span key={col.key} className="text-right text-muted-foreground type-label">{col.label}</span>
                     ))}
                   </div>
                   {filled.map((c) => (
@@ -142,21 +142,21 @@ function YardagesPage() {
                   <button
                     type="button"
                     onClick={editYardages}
-                    className="h-12 rounded-[14px] border border-border bg-card text-[14px] font-bold uppercase tracking-[0.06em] inline-flex items-center justify-center gap-2 active:bg-muted"
+                    className="h-12 rounded-[14px] border border-border bg-card inline-flex items-center justify-center gap-2 active:bg-muted type-button"
                   >
                     <Pencil className="h-4 w-4" /> Yardages
                   </button>
                   <button
                     type="button"
                     onClick={editBag}
-                    className="h-12 rounded-[14px] border border-border bg-card text-[14px] font-bold uppercase tracking-[0.06em] inline-flex items-center justify-center gap-2 active:bg-muted"
+                    className="h-12 rounded-[14px] border border-border bg-card inline-flex items-center justify-center gap-2 active:bg-muted type-button"
                   >
                     <Briefcase className="h-4 w-4" /> Bag
                   </button>
                   <button
                     type="button"
                     onClick={print}
-                    className="col-span-2 h-12 rounded-[14px] bg-primary text-primary-foreground text-[14px] font-bold uppercase tracking-[0.06em] inline-flex items-center justify-center gap-2 active:opacity-90"
+                    className="col-span-2 h-12 rounded-[14px] bg-primary text-primary-foreground inline-flex items-center justify-center gap-2 active:opacity-90 type-button"
                   >
                     <Printer className="h-4 w-4" /> Print card
                   </button>
@@ -194,7 +194,7 @@ function PrintCard({ clubs, cols, value }: {
         style={{ width: `${CARD_W}in`, height: `${CARD_H}in`, padding: "0.2in", boxSizing: "border-box", border: "0.5pt dashed #999", color: "#000", fontFamily: "'Inter Tight', system-ui, sans-serif", display: "flex", flexDirection: "column" }}
       >
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", borderBottom: "1pt solid #000", paddingBottom: "4pt" }}>
-          <span style={{ fontSize: "12pt", fontWeight: 700 }}>{name || "Yardages"}</span>
+          <span style={{ fontFamily: "'Barlow Condensed', Impact, sans-serif", fontSize: "14pt", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.01em" }}>{name || "Yardages"}</span>
           <span style={{ fontSize: "8pt", color: "#555" }}>{date}</span>
         </div>
         <table style={{ width: "100%", borderCollapse: "collapse", marginTop: "4pt", fontSize: `${rowPt}pt` }}>

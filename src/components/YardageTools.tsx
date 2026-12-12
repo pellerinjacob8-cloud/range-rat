@@ -22,7 +22,7 @@ export function RoundingToggle({ className }: { className?: string }) {
           aria-checked={rounding === r}
           onClick={() => saveYardRounding(r)}
           className={cn(
-            "h-8 rounded-full px-3 text-[12.5px] font-bold transition-colors",
+            "h-8 rounded-full px-3 text-[13px] font-bold transition-colors",
             rounding === r ? "bg-background text-foreground shadow-sm" : "text-muted-foreground",
           )}
         >
@@ -44,13 +44,13 @@ export function DialInButton({ clubs, className }: { clubs: Club[]; className?: 
       type="button"
       onClick={() => navigate({ to: "/dial-in" })}
       className={cn(
-        "h-12 rounded-[14px] border border-border bg-card px-4 text-[14px] font-bold uppercase tracking-[0.06em] inline-flex items-center justify-center gap-2 active:bg-muted",
+        "h-12 rounded-[14px] border border-border bg-card px-4 inline-flex items-center justify-center gap-2 active:bg-muted type-button",
         className,
       )}
     >
       <Crosshair className="h-4 w-4" /> Dial in yardages
       {done > 0 && clubs.length > 0 && (
-        <span className="ml-1 text-[12px] font-semibold normal-case tracking-normal text-muted-foreground tabular-nums">
+        <span className="ml-1 text-[13px] font-semibold normal-case tracking-normal text-muted-foreground tabular-nums">
           {done} of {clubs.length}
         </span>
       )}

@@ -248,9 +248,9 @@ export function BlockSessionView({ blocks, index, onIndexChange, taps, onTapsCha
         {/* Block: club, balls, one line */}
         <div key={block.id} className="flex flex-1 flex-col items-center justify-center px-2 py-8 text-center animate-in fade-in duration-300">
           <div className="flex items-center gap-2">
-            <p className="text-[12px] font-bold uppercase tracking-[0.2em] text-gold">{block.section}</p>
+            <p className="text-gold type-label">{block.section}</p>
             {block.forYou && (
-              <span className="inline-flex items-center gap-1 rounded-full border border-gold-border bg-gold-bg px-2 py-0.5 text-[10px] font-bold uppercase tracking-[0.12em] text-gold">
+              <span className="inline-flex items-center gap-1 rounded-full border border-gold-border bg-gold-bg px-2 py-0.5 text-gold type-tag">
                 <Sparkles className="h-3 w-3" /> For you
               </span>
             )}
@@ -263,19 +263,19 @@ export function BlockSessionView({ blocks, index, onIndexChange, taps, onTapsCha
               <h1 className="mt-2 font-stats text-[96px] leading-none tabular-nums text-foreground">
                 {short.dist}<span className="ml-1.5 text-[40px] text-muted-foreground">{distUnit(short.kind)}</span>
               </h1>
-              <p className="mt-1 font-display text-[28px] leading-tight text-primary">
+              <p className="mt-1 type-card text-primary">
                 {short.kind === "putt" ? breakLabel(short.brk) : shownClub}
               </p>
             </>
           ) : random && shownYards !== undefined ? (
             <>
-              <p className="mt-2 inline-flex items-center gap-1.5 text-[13px] font-bold uppercase tracking-[0.16em] text-muted-foreground tabular-nums">
+              <p className="mt-2 inline-flex items-center gap-1.5 text-muted-foreground tabular-nums type-label">
                 <Shuffle className="h-3.5 w-3.5" /> Shot {shotIndex + 1} of {block.balls}
               </p>
               <h1 key={shotIndex} className="mt-1 font-stats text-[104px] leading-none tabular-nums text-foreground animate-in fade-in zoom-in-95 duration-300">
                 {shownYards}<span className="ml-1.5 text-[40px] text-muted-foreground">yds</span>
               </h1>
-              <p className="mt-1 font-display text-[28px] leading-tight text-primary">
+              <p className="mt-1 type-card text-primary">
                 {mixClub ?? (random.mode === "club" ? shownClub : "Pick your club")}
               </p>
               <p className="mt-1 text-[13px] font-semibold tabular-nums text-muted-foreground">
@@ -287,16 +287,16 @@ export function BlockSessionView({ blocks, index, onIndexChange, taps, onTapsCha
               <h1 className="mt-2 font-stats text-[96px] leading-none tabular-nums text-foreground">
                 {shownYards}<span className="ml-1.5 text-[40px] text-muted-foreground">yds</span>
               </h1>
-              <p className="mt-1 font-display text-[28px] leading-tight text-primary">{shownClub}</p>
+              <p className="mt-1 type-card text-primary">{shownClub}</p>
             </>
           ) : (
-            <h1 className="mt-3 font-display text-[40px] leading-[1.02] tracking-[-0.01em] text-primary">{shownClub}</h1>
+            <h1 className="mt-3 type-title text-primary">{shownClub}</h1>
           )}
           {block.altClub && (
             <button
               type="button"
               onClick={() => setSwappedId(swapped ? null : block.id)}
-              className="mt-2 inline-flex h-8 items-center gap-1.5 rounded-full border border-primary bg-primary/5 px-3 text-[12.5px] font-bold text-primary active:bg-primary/10"
+              className="mt-2 inline-flex h-8 items-center gap-1.5 rounded-full border border-primary bg-primary/5 px-3 text-[13px] font-bold text-primary active:bg-primary/10"
             >
               <ArrowLeftRight className="h-3.5 w-3.5" /> Swap to {swapped ? block.club : block.altClub}
             </button>
@@ -325,7 +325,7 @@ export function BlockSessionView({ blocks, index, onIndexChange, taps, onTapsCha
             </div>
           )}
           {block.aid && (
-            <p className="mt-2 text-[13px] font-bold uppercase tracking-[0.12em] text-muted-foreground">Aid: {block.aid}</p>
+            <p className="mt-2 text-muted-foreground type-label">Aid: {block.aid}</p>
           )}
 
           {shownRule ? (
@@ -334,11 +334,11 @@ export function BlockSessionView({ blocks, index, onIndexChange, taps, onTapsCha
 
           {tally && oneShot ? (
             <>
-              <p className="mt-4 text-[12px] font-bold uppercase tracking-[0.2em] text-muted-foreground">One shot</p>
+              <p className="mt-4 text-muted-foreground type-label">One shot</p>
               <div className="mt-3"><BallSlots taps={blockTaps} balls={1} need={1} /></div>
               <p
                 className={cn(
-                  "mt-3 font-display text-[40px] leading-none",
+                  "mt-3 type-title",
                   tally.status === "passed" ? "text-primary" : tally.status === "missed" ? "text-destructive" : "text-foreground",
                 )}
               >
@@ -360,7 +360,7 @@ export function BlockSessionView({ blocks, index, onIndexChange, taps, onTapsCha
               )}
               <p
                 className={cn(
-                  "mt-2 inline-flex items-center gap-1 rounded-full px-3 py-1 text-[13px] font-bold uppercase tracking-[0.12em]",
+                  "mt-2 inline-flex items-center gap-1 rounded-full px-3 py-1 type-chip",
                   tally.status === "passed" && "bg-primary text-primary-foreground",
                   tally.status === "missed" && "bg-destructive/10 text-destructive",
                   tally.status === "open" && "bg-muted text-muted-foreground",
@@ -379,15 +379,15 @@ export function BlockSessionView({ blocks, index, onIndexChange, taps, onTapsCha
               <p className={cn("font-stats leading-none tabular-nums text-foreground", block.yards ? "mt-5 text-[64px]" : "mt-6 text-[104px]")}>
                 {block.balls > 0 ? block.balls : "–"}
               </p>
-              <p className="mt-1 text-[14px] font-bold uppercase tracking-[0.16em] text-muted-foreground">
+              <p className="mt-1 text-muted-foreground type-label">
                 {block.unit === "balls" ? (block.balls === 1 ? "ball" : "balls") : block.unit}
               </p>
             </>
           )}
 
-          <p className={cn("max-w-[320px] text-[19px] font-semibold leading-snug text-foreground", tally ? "mt-5" : "mt-7")}>{block.cue}</p>
+          <p className={cn("max-w-[320px] text-[17px] font-semibold leading-snug text-foreground", tally ? "mt-5" : "mt-7")}>{block.cue}</p>
           {block.score?.target && (
-            <p className="mt-2 inline-flex items-center gap-1.5 text-[14px] font-semibold text-gold">
+            <p className="mt-2 inline-flex items-center gap-1.5 text-[15px] font-semibold text-gold">
               <Target className="h-4 w-4" /> {block.score.target}
             </p>
           )}
@@ -406,8 +406,8 @@ export function BlockSessionView({ blocks, index, onIndexChange, taps, onTapsCha
               </button>
               {detailsOpen && (
                 <div className="mt-1 rounded-[14px] border border-border bg-card px-4 py-3 text-left">
-                  <p className="text-[13.5px] leading-snug text-muted-foreground"><span className="font-bold text-foreground">Why: </span>{guide.why}</p>
-                  <p className="mt-1.5 text-[13.5px] leading-snug text-muted-foreground"><span className="font-bold text-foreground">Good: </span>{guide.good}</p>
+                  <p className="text-[13px] leading-snug text-muted-foreground"><span className="font-bold text-foreground">Why: </span>{guide.why}</p>
+                  <p className="mt-1.5 text-[13px] leading-snug text-muted-foreground"><span className="font-bold text-foreground">Good: </span>{guide.good}</p>
                 </div>
               )}
             </div>
@@ -441,7 +441,7 @@ export function BlockSessionView({ blocks, index, onIndexChange, taps, onTapsCha
                 type="button"
                 onClick={() => tap("h")}
                 disabled={tallyFull}
-                className="flex h-16 items-center justify-center gap-2 rounded-[16px] border-2 border-primary bg-primary/5 text-[17px] font-bold uppercase tracking-[0.06em] text-primary active:bg-primary/15 disabled:opacity-40"
+                className="flex h-16 items-center justify-center gap-2 rounded-[16px] border-2 border-primary bg-primary/5 text-primary active:bg-primary/15 disabled:opacity-40 type-button"
               >
                 <Check className="h-5 w-5" /> {oneShot && !short ? "Make" : hitWord(block.score, short)}
               </button>
@@ -449,7 +449,7 @@ export function BlockSessionView({ blocks, index, onIndexChange, taps, onTapsCha
                 type="button"
                 onClick={() => tap("m")}
                 disabled={tallyFull}
-                className="flex h-16 items-center justify-center gap-2 rounded-[16px] border-2 border-border bg-card text-[17px] font-bold uppercase tracking-[0.06em] text-foreground active:bg-muted disabled:opacity-40"
+                className="flex h-16 items-center justify-center gap-2 rounded-[16px] border-2 border-border bg-card text-foreground active:bg-muted disabled:opacity-40 type-button"
               >
                 <X className="h-5 w-5" /> Miss
               </button>
@@ -458,7 +458,7 @@ export function BlockSessionView({ blocks, index, onIndexChange, taps, onTapsCha
           <button
             type="button"
             onClick={moreShots ? nextShot : next}
-            className="h-16 w-full rounded-[16px] bg-primary text-[16px] font-bold uppercase tracking-[0.08em] text-primary-foreground transition-opacity active:opacity-90"
+            className="h-16 w-full rounded-[16px] bg-primary text-primary-foreground transition-opacity active:opacity-90 type-button"
           >
             {moreShots ? "Next shot" : isLast ? "Finish" : "Next"}
           </button>
@@ -468,7 +468,7 @@ export function BlockSessionView({ blocks, index, onIndexChange, taps, onTapsCha
               onClick={back}
               disabled={safeIndex === 0 && !(random && !tally && shotIndex > 0)}
               className={cn(
-                "inline-flex h-12 items-center gap-1 px-3 text-[14px] font-bold text-muted-foreground",
+                "inline-flex h-12 items-center gap-1 px-3 text-[15px] font-bold text-muted-foreground",
                 safeIndex === 0 && !(random && !tally && shotIndex > 0) ? "opacity-30" : "active:text-foreground",
               )}
             >
@@ -480,7 +480,7 @@ export function BlockSessionView({ blocks, index, onIndexChange, taps, onTapsCha
                 onClick={undoTap}
                 disabled={!blockTaps}
                 className={cn(
-                  "inline-flex h-12 items-center gap-1 px-3 text-[14px] font-bold text-muted-foreground",
+                  "inline-flex h-12 items-center gap-1 px-3 text-[15px] font-bold text-muted-foreground",
                   !blockTaps ? "opacity-30" : "active:text-foreground",
                 )}
               >
@@ -490,7 +490,7 @@ export function BlockSessionView({ blocks, index, onIndexChange, taps, onTapsCha
             <button
               type="button"
               onClick={() => setEndOpen(true)}
-              className="inline-flex h-12 items-center px-3 text-[14px] font-bold text-muted-foreground active:text-foreground"
+              className="inline-flex h-12 items-center px-3 text-[15px] font-bold text-muted-foreground active:text-foreground"
             >
               End
             </button>
@@ -502,7 +502,7 @@ export function BlockSessionView({ blocks, index, onIndexChange, taps, onTapsCha
       <Sheet open={tipOpen} onOpenChange={setTipOpen}>
         <SheetContent side="bottom" className="mx-auto max-w-[430px] rounded-t-[24px] pb-[calc(1.5rem+env(safe-area-inset-bottom))]">
           <SheetHeader className="text-left">
-            <SheetTitle className="font-display text-[26px] leading-tight">{block.cue}</SheetTitle>
+            <SheetTitle className="type-sentence">{block.cue}</SheetTitle>
             <SheetDescription className="text-[15px] leading-relaxed text-foreground/80">{block.detail}</SheetDescription>
           </SheetHeader>
         </SheetContent>
@@ -524,7 +524,7 @@ export function BlockSessionView({ blocks, index, onIndexChange, taps, onTapsCha
               <button
                 type="button"
                 onClick={() => { setEndOpen(false); onFinish(safeIndex); }}
-                className="h-11 rounded-xl bg-primary px-4 text-sm font-bold text-primary-foreground active:opacity-90"
+                className="type-button h-11 rounded-xl bg-primary px-4 text-primary-foreground active:opacity-90"
               >
                 Save and finish
               </button>
@@ -532,7 +532,7 @@ export function BlockSessionView({ blocks, index, onIndexChange, taps, onTapsCha
             <button
               type="button"
               onClick={() => { setEndOpen(false); onDiscard(); }}
-              className="h-11 rounded-xl border border-border px-4 text-sm font-bold text-muted-foreground active:bg-muted"
+              className="type-button h-11 rounded-xl border border-border px-4 text-muted-foreground active:bg-muted"
             >
               Discard
             </button>
@@ -645,7 +645,7 @@ function ChecklistView({
                   </span>
                   <span className="min-w-0 flex-1">
                     <span className="flex items-baseline gap-2">
-                      <span className={cn("truncate text-[16px] font-bold", isDone && "text-muted-foreground line-through decoration-2")}>
+                      <span className={cn("truncate text-[15px] font-bold", isDone && "text-muted-foreground line-through decoration-2")}>
                         {b.short ? shortTag(b.short) : b.random ? (b.random.mode === "mix" ? "Club and yardage" : b.random.mode === "club" ? `${b.club}, random` : "Random") : b.altClub ? `${b.club} or ${b.altClub}` : b.club}
                       </span>
                       <span className="shrink-0 text-[13px] font-semibold tabular-nums text-muted-foreground">
@@ -683,7 +683,7 @@ function ChecklistView({
                       aria-label={`Hits on block ${i + 1}`}
                       placeholder="-"
                       className={cn(
-                        "h-10 w-12 rounded-[10px] border bg-background text-center text-[16px] font-bold text-foreground outline-none focus:border-primary",
+                        "h-10 w-12 rounded-[10px] border bg-background text-center text-[15px] font-bold text-foreground outline-none focus:border-primary",
                         tally.status === "passed" ? "border-ok" : tally.status === "missed" ? "border-destructive/50" : "border-border",
                       )}
                     />
@@ -697,7 +697,7 @@ function ChecklistView({
 
         <div className="space-y-2 pb-[max(1rem,env(safe-area-inset-bottom))]">
           {blocks.some((b) => b.score) && (
-            <p className="text-center text-[12.5px] text-muted-foreground">
+            <p className="text-center text-[13px] text-muted-foreground">
               <ListChecks className="mr-1 inline h-3.5 w-3.5" />
               Type your hits on scored blocks. Switch to Guided to tap every ball.
             </p>
@@ -706,7 +706,7 @@ function ChecklistView({
             type="button"
             onClick={finish}
             disabled={doneCount === 0}
-            className="h-16 w-full rounded-[16px] bg-primary text-[16px] font-bold uppercase tracking-[0.08em] text-primary-foreground transition-opacity active:opacity-90 disabled:opacity-40"
+            className="h-16 w-full rounded-[16px] bg-primary text-primary-foreground transition-opacity active:opacity-90 disabled:opacity-40 type-button"
           >
             Finish
           </button>
@@ -714,7 +714,7 @@ function ChecklistView({
             <button
               type="button"
               onClick={() => setEndOpen(true)}
-              className="inline-flex h-12 items-center px-3 text-[14px] font-bold text-muted-foreground active:text-foreground"
+              className="inline-flex h-12 items-center px-3 text-[15px] font-bold text-muted-foreground active:text-foreground"
             >
               End
             </button>
@@ -725,7 +725,7 @@ function ChecklistView({
       <Sheet open={!!tipBlock} onOpenChange={(o) => { if (!o) setTipBlock(null); }}>
         <SheetContent side="bottom" className="mx-auto max-w-[430px] rounded-t-[24px] pb-[calc(1.5rem+env(safe-area-inset-bottom))]">
           <SheetHeader className="text-left">
-            <SheetTitle className="font-display text-[26px] leading-tight">{tipBlock?.cue}</SheetTitle>
+            <SheetTitle className="type-sentence">{tipBlock?.cue}</SheetTitle>
             <SheetDescription className="text-[15px] leading-relaxed text-foreground/80">{tipBlock?.detail}</SheetDescription>
           </SheetHeader>
         </SheetContent>
@@ -746,7 +746,7 @@ function ChecklistView({
               <button
                 type="button"
                 onClick={() => { setEndOpen(false); finish(); }}
-                className="h-11 rounded-xl bg-primary px-4 text-sm font-bold text-primary-foreground active:opacity-90"
+                className="type-button h-11 rounded-xl bg-primary px-4 text-primary-foreground active:opacity-90"
               >
                 Save and finish
               </button>
@@ -754,7 +754,7 @@ function ChecklistView({
             <button
               type="button"
               onClick={() => { setEndOpen(false); onDiscard(); }}
-              className="h-11 rounded-xl border border-border px-4 text-sm font-bold text-muted-foreground active:bg-muted"
+              className="type-button h-11 rounded-xl border border-border px-4 text-muted-foreground active:bg-muted"
             >
               Discard
             </button>

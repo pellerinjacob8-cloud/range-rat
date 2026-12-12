@@ -147,7 +147,7 @@ function OnboardingBag() {
         <button onClick={() => navigate({ to: "/onboarding/name" })} aria-label="Back" className="text-muted-foreground -ml-1 p-1">
           <ChevronLeft className="h-6 w-6" />
         </button>
-        <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-muted-foreground">Step 3 of 3</p>
+        <p className="text-muted-foreground type-label">Step 3 of 3</p>
         <button
           onClick={() => finish(true)}
           className="text-[13px] text-muted-foreground font-medium p-2 -m-2"
@@ -157,18 +157,18 @@ function OnboardingBag() {
       </div>
 
       <div className="mt-7">
-        <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-muted-foreground">Almost done</p>
-        <h1 className="mt-2 font-display text-[38px] leading-[1.0] tracking-[-0.01em]">
+        <p className="text-muted-foreground type-label">Almost done</p>
+        <h1 className="mt-2 type-title">
           What's in<br />your bag?
         </h1>
-        <p className="mt-3 text-[13.5px] text-muted-foreground">Select the clubs you carry. Add brands and models anytime in Profile, then Bag & training aids.</p>
+        <p className="mt-3 text-[13px] text-muted-foreground">Select the clubs you carry. Add brands and models anytime in Profile, then Bag & training aids.</p>
       </div>
 
       <div className="mt-6 space-y-5 overflow-y-auto pb-4">
         {groups.map(group => (
           <div key={group.label}>
             <div className="flex items-baseline justify-between mb-2">
-              <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-muted-foreground">{group.label}</p>
+              <p className="text-muted-foreground type-tag">{group.label}</p>
               {group.label === "Irons" && (
                 <p className="text-[10px] text-muted-foreground">Tap two to fill · tap one to remove</p>
               )}
@@ -182,7 +182,7 @@ function OnboardingBag() {
                     key={id}
                     onClick={() => toggle(id, club.type)}
                     aria-pressed={on}
-                    className={`h-12 rounded-[12px] flex items-center justify-between px-4 border text-[14px] font-semibold transition-colors ${
+                    className={`h-12 rounded-[12px] flex items-center justify-between px-4 border text-[15px] font-semibold transition-colors ${
                       on
                         ? "bg-primary text-white border-primary"
                         : "bg-card border-border text-foreground active:bg-muted"
@@ -204,7 +204,7 @@ function OnboardingBag() {
         <button
           onClick={() => finish(false)}
           disabled={saving}
-          className="h-14 w-full rounded-[14px] bg-primary text-white font-bold text-[14px] uppercase tracking-[0.06em] disabled:opacity-40 active:opacity-90 transition-opacity"
+          className="h-14 w-full rounded-[14px] bg-primary text-white disabled:opacity-40 active:opacity-90 transition-opacity type-button"
         >
           {saving ? (
             <span className="flex items-center justify-center gap-2">

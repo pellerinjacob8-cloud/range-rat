@@ -221,8 +221,8 @@ function ChippingHome({ history, loaded, onStart, onUpDown }: {
   return (
     <AppShell showBack onBack={() => navigate({ to: "/practice" })}>
       <div className="pb-36">
-        <p className="pt-2 text-[13px] font-bold uppercase tracking-[0.2em] text-muted-foreground">Around the green</p>
-        <h1 className="mt-1.5 font-display text-[40px] leading-[0.98] tracking-[-0.01em]">Chipping.</h1>
+        <p className="pt-2 text-muted-foreground type-label">Around the green</p>
+        <h1 className="mt-1.5 type-title">Chipping</h1>
         <p className="mt-2.5 text-[15px] text-muted-foreground">
           Drop a few balls, chip, rake them back. One tap per set, so the phone stays in your pocket.
         </p>
@@ -238,9 +238,9 @@ function ChippingHome({ history, loaded, onStart, onUpDown }: {
               <Flag className="h-5 w-5 text-white" />
             </div>
             <div className="min-w-0 flex-1">
-              <p className="text-[12px] font-bold uppercase tracking-[0.16em] text-white/70">Game · 1 to 4 players</p>
-              <h2 className="mt-0.5 font-display text-[24px] leading-none text-white">Up and Down</h2>
-              <p className="mt-1 text-[13.5px] leading-snug text-white/70">
+              <p className="text-white/70 type-label">Game · 1 to 4 players</p>
+              <h2 className="mt-0.5 type-card text-white">Up and Down</h2>
+              <p className="mt-1 text-[13px] leading-snug text-white/70">
                 {lastUpDown
                   ? `Last ${lastUpDown.makes ?? 0} of ${lastUpDown.attempts ?? 9}${bestUpDown > 0 ? ` · Best ${bestUpDown} of 9` : ""}. One ball per hole, par 2.`
                   : "Pick a spot, one ball, chip and putt out. Par 2. 9, 18 or keep going."}
@@ -250,7 +250,7 @@ function ChippingHome({ history, loaded, onStart, onUpDown }: {
           </div>
         </button>
 
-        <p className="mt-7 mb-2 text-[13px] font-bold uppercase tracking-[0.2em] text-muted-foreground">Practice</p>
+        <p className="mt-7 mb-2 text-muted-foreground type-label">Practice</p>
         <div className="space-y-2.5">
           {CHIP_MODES.map((m) => {
             const last = pctOf(lastFor(history, `chipping-${m.value}`));
@@ -270,10 +270,10 @@ function ChippingHome({ history, loaded, onStart, onUpDown }: {
                     {active && <Check className="h-3 w-3 text-primary-foreground" strokeWidth={3} />}
                   </span>
                   <div className="min-w-0 flex-1">
-                    <p className="text-[16px] font-bold">{m.label}</p>
-                    <p className="mt-0.5 text-[13.5px] leading-snug text-muted-foreground">{m.blurb}</p>
+                    <p className="text-[15px] font-bold">{m.label}</p>
+                    <p className="mt-0.5 text-[13px] leading-snug text-muted-foreground">{m.blurb}</p>
                     {loaded && last !== null && (
-                      <p className="mt-1.5 text-[12.5px] font-semibold text-primary">Last time: {last}% inside the circle. Beat it.</p>
+                      <p className="mt-1.5 text-[13px] font-semibold text-primary">Last time: {last}% inside the circle. Beat it.</p>
                     )}
                   </div>
                 </div>
@@ -282,7 +282,7 @@ function ChippingHome({ history, loaded, onStart, onUpDown }: {
           })}
         </div>
 
-        <p className="mt-6 mb-2 text-[13px] font-bold uppercase tracking-[0.2em] text-muted-foreground">Balls you drop</p>
+        <p className="mt-6 mb-2 text-muted-foreground type-label">Balls you drop</p>
         <div className="grid grid-cols-3 gap-2">
           {BALL_OPTIONS.map((n) => (
             <button
@@ -310,7 +310,7 @@ function ChippingHome({ history, loaded, onStart, onUpDown }: {
             </span>
             <span className="min-w-0 flex-1">
               <span className="block text-[15px] font-semibold">Add bunker shots</span>
-              <span className="block text-[12.5px] text-muted-foreground">Only if your practice area has a bunker</span>
+              <span className="block text-[13px] text-muted-foreground">Only if your practice area has a bunker</span>
             </span>
           </button>
         )}
@@ -318,7 +318,7 @@ function ChippingHome({ history, loaded, onStart, onUpDown }: {
         {/* Circle tip: how to mark it without a tape */}
         <div className="mt-5 flex items-start gap-3 rounded-2xl border border-primary/25 bg-primary/5 px-4 py-3.5">
           <CircleDot className="mt-0.5 h-5 w-5 shrink-0 text-primary" />
-          <p className="text-[13.5px] leading-relaxed">
+          <p className="text-[13px] leading-relaxed">
             <span className="font-bold">Mark your circle.</span> A club on the ground is about 3 ft. Chips count inside 6 ft (two club lengths from the hole), pitches and flops inside 10 ft.
           </p>
         </div>
@@ -327,7 +327,7 @@ function ChippingHome({ history, loaded, onStart, onUpDown }: {
         <div className="mt-5 rounded-2xl border border-border bg-card overflow-hidden">
           <div className="flex items-baseline justify-between px-4 pt-3.5 pb-2">
             <p className="text-[15px] font-bold">{stations.length} shots · {SETS_PER_STATION} sets each</p>
-            <p className="text-[12.5px] font-semibold text-muted-foreground tabular-nums">
+            <p className="text-[13px] font-semibold text-muted-foreground tabular-nums">
               {stations.length * SETS_PER_STATION * config.balls} balls · about {minutes} min
             </p>
           </div>
@@ -335,10 +335,10 @@ function ChippingHome({ history, loaded, onStart, onUpDown }: {
             <div key={s.id} className="flex items-center gap-3 border-t border-border px-4 py-2.5">
               <span className="w-5 text-[13px] font-bold text-muted-foreground tabular-nums">{i + 1}</span>
               <div className="min-w-0 flex-1">
-                <p className="text-[14px] font-semibold">{config.mode === "ladder" ? s.distance : s.name}</p>
-                <p className="text-[12px] text-muted-foreground">{config.mode === "ladder" ? s.lie : `${s.distance} · ${s.lie}`}</p>
+                <p className="text-[15px] font-semibold">{config.mode === "ladder" ? s.distance : s.name}</p>
+                <p className="text-[13px] text-muted-foreground">{config.mode === "ladder" ? s.lie : `${s.distance} · ${s.lie}`}</p>
               </div>
-              <span className="text-[12px] font-semibold text-muted-foreground">{s.circleFt} ft</span>
+              <span className="text-[13px] font-semibold text-muted-foreground">{s.circleFt} ft</span>
             </div>
           ))}
         </div>
@@ -348,7 +348,7 @@ function ChippingHome({ history, loaded, onStart, onUpDown }: {
         <button
           type="button"
           onClick={() => onStart(config)}
-          className="h-14 w-full rounded-[14px] bg-primary text-primary-foreground font-bold text-[15px] uppercase tracking-[0.06em] active:opacity-90"
+          className="h-14 w-full rounded-[14px] bg-primary text-primary-foreground active:opacity-90 type-button"
         >
           Start {modeLabel(config.mode)}
         </button>
@@ -400,10 +400,10 @@ function PracticeRunner({ active, onUpdate, onFinish, onQuit }: {
 
   const header = (
     <div className="flex items-center justify-between">
-      <p className="text-[13px] font-bold uppercase tracking-[0.2em] text-muted-foreground tabular-nums">
+      <p className="text-muted-foreground tabular-nums type-label">
         Shot {idx + 1} of {stations.length}
       </p>
-      <button type="button" onClick={() => setConfirmQuit(true)} className="text-[13px] font-bold uppercase tracking-[0.08em] text-muted-foreground">
+      <button type="button" onClick={() => setConfirmQuit(true)} className="text-muted-foreground type-label">
         End
       </button>
     </div>
@@ -427,15 +427,15 @@ function PracticeRunner({ active, onUpdate, onFinish, onQuit }: {
         <div className="flex min-h-[calc(100vh-10rem)] flex-col pt-4">
           {header}
           {prevStation && prevSummary && (
-            <div className="mt-3 flex items-center gap-2 rounded-xl bg-muted px-3.5 py-2.5 text-[13.5px]">
+            <div className="mt-3 flex items-center gap-2 rounded-xl bg-muted px-3.5 py-2.5 text-[13px]">
               <Check className="h-4 w-4 text-primary" />
               <span className="font-semibold">{config.mode === "ladder" ? prevStation.distance : prevStation.name}:</span>
               <span className="text-muted-foreground">{prevSummary.pct === null ? "reps only" : `${prevSummary.inside}/${prevSummary.scored} inside`}</span>
             </div>
           )}
           <div className="flex flex-1 flex-col items-center justify-center px-2 text-center">
-            <p className="text-[14px] font-bold uppercase tracking-[0.2em] text-primary">{station.lie}</p>
-            <h1 className="mt-2 font-display text-[clamp(44px,13vw,60px)] leading-none tracking-[-0.01em]">
+            <p className="text-primary type-label">{station.lie}</p>
+            <h1 className="mt-2 type-hero">
               {config.mode === "ladder" ? station.distance : station.name}
             </h1>
             {config.mode !== "ladder" && <p className="mt-2 font-stats text-[24px] leading-none text-muted-foreground">{station.distance}</p>}
@@ -444,7 +444,7 @@ function PracticeRunner({ active, onUpdate, onFinish, onQuit }: {
               <InfoRow Icon={MapPin} label="Drop here">{station.find}</InfoRow>
               <InfoRow Icon={Flag} label={`Club: ${station.club}`}>{station.cue}</InfoRow>
             </div>
-            <p className="mt-5 text-[14px] font-semibold text-muted-foreground">
+            <p className="mt-5 text-[15px] font-semibold text-muted-foreground">
               {SETS_PER_STATION} sets of {config.balls} · inside {station.circleFt} ft counts
             </p>
           </div>
@@ -452,7 +452,7 @@ function PracticeRunner({ active, onUpdate, onFinish, onQuit }: {
             <button
               type="button"
               onClick={() => onUpdate({ ...active, started: true })}
-              className="h-16 w-full rounded-[14px] bg-primary text-[15px] font-bold uppercase tracking-[0.06em] text-primary-foreground active:opacity-90"
+              className="h-16 w-full rounded-[14px] bg-primary text-primary-foreground active:opacity-90 type-button"
             >
               Balls down · Start
             </button>
@@ -469,10 +469,10 @@ function PracticeRunner({ active, onUpdate, onFinish, onQuit }: {
       <div className="flex min-h-[calc(100vh-10rem)] flex-col pt-4">
         {header}
         <div className="flex flex-1 flex-col items-center justify-center px-2 py-6 text-center">
-          <p className="text-[13px] font-bold uppercase tracking-[0.2em] text-primary">
+          <p className="text-primary type-label">
             {config.mode === "ladder" ? station.lie : `${station.name} · ${station.distance}`}
           </p>
-          {config.mode === "ladder" && <h1 className="mt-1 font-display text-[52px] leading-none">{station.distance}</h1>}
+          {config.mode === "ladder" && <h1 className="mt-1 font-stats text-[56px] leading-none">{station.distance}</h1>}
           <p className="mt-4 font-stats text-[34px] leading-none tabular-nums text-primary">
             Set {setNumber} <span className="text-muted-foreground">of {SETS_PER_STATION}</span>
           </p>
@@ -481,11 +481,11 @@ function PracticeRunner({ active, onUpdate, onFinish, onQuit }: {
               <div key={i} className={cn("h-2 w-8 rounded-full", i < sets.length ? "bg-primary" : i === sets.length ? "bg-primary/50" : "bg-muted")} />
             ))}
           </div>
-          <p className={cn("mt-2 text-[13px] font-bold uppercase tracking-[0.12em]", setNumber === SETS_PER_STATION ? "text-gold" : "text-muted-foreground")}>
+          <p className={cn("mt-2 type-label", setNumber === SETS_PER_STATION ? "text-gold" : "text-muted-foreground")}>
             {setPrompt(setNumber)}
           </p>
 
-          <p className="mt-6 max-w-[300px] text-[16px] font-semibold leading-snug">
+          <p className="mt-6 max-w-[300px] text-[15px] font-semibold leading-snug">
             Chip all {config.balls}. How many finished inside {station.circleFt} ft?
           </p>
 
@@ -505,7 +505,7 @@ function PracticeRunner({ active, onUpdate, onFinish, onQuit }: {
             <button
               type="button"
               onClick={() => record(null)}
-              className="h-12 w-full rounded-xl border-2 border-dashed border-border text-[13px] font-bold uppercase tracking-[0.1em] text-muted-foreground active:bg-muted"
+              className="h-12 w-full rounded-xl border-2 border-dashed border-border text-muted-foreground active:bg-muted type-chip"
             >
               Skip · just reps
             </button>
@@ -515,7 +515,7 @@ function PracticeRunner({ active, onUpdate, onFinish, onQuit }: {
       {flash && (
         <div className="fixed inset-x-0 z-40" style={{ bottom: "calc(84px + env(safe-area-inset-bottom))" }}>
           <div key={flash.key} role="status" className="mx-auto w-full max-w-[430px] px-4">
-            <div className="rounded-[14px] bg-foreground px-4 py-3 text-center text-[14px] font-semibold text-background shadow-lg motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-bottom-2 duration-200">
+            <div className="rounded-[14px] bg-foreground px-4 py-3 text-center text-[15px] font-semibold text-background shadow-lg motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-bottom-2 duration-200">
               {flash.text}
             </div>
           </div>
@@ -542,7 +542,7 @@ function PracticeResults({ config, stations, results, history, onAgain, onDone }
   return (
     <AppShell showBack onBack={onDone}>
       <div className="pb-36">
-        <p className="pt-2 text-[13px] font-bold uppercase tracking-[0.2em] text-muted-foreground">Chipping · {modeLabel(config.mode)}</p>
+        <p className="pt-2 text-muted-foreground type-label">Chipping · {modeLabel(config.mode)}</p>
         {total.pct !== null ? (
           <>
             <div className="mt-3 flex items-end gap-3">
@@ -571,10 +571,10 @@ function PracticeResults({ config, stations, results, history, onAgain, onDone }
                 <div className="flex items-center justify-between">
                   <div className="min-w-0">
                     <p className="text-[15px] font-bold">{config.mode === "ladder" ? st.distance : st.name}</p>
-                    <p className="text-[12px] text-muted-foreground">Inside {st.circleFt} ft</p>
+                    <p className="text-[13px] text-muted-foreground">Inside {st.circleFt} ft</p>
                   </div>
                   <p className="font-stats text-[26px] leading-none tabular-nums">
-                    {s.pct === null ? <span className="text-[14px] font-sans font-semibold text-muted-foreground">reps</span> : <>{s.inside}<span className="text-muted-foreground/60">/{s.scored}</span></>}
+                    {s.pct === null ? <span className="text-[15px] font-sans font-semibold text-muted-foreground">reps</span> : <>{s.inside}<span className="text-muted-foreground/60">/{s.scored}</span></>}
                   </p>
                 </div>
                 {s.pct !== null && (
@@ -589,17 +589,17 @@ function PracticeResults({ config, stations, results, history, onAgain, onDone }
 
         {weak && (
           <div className="mt-4 rounded-2xl border border-primary/25 bg-primary/5 px-4 py-3.5">
-            <p className="text-[14px] font-bold">Work on: {config.mode === "ladder" ? weak.distance : weak.name}</p>
-            <p className="mt-1 text-[13.5px] leading-relaxed text-muted-foreground">{weak.cue}</p>
+            <p className="text-[15px] font-bold">Work on: {config.mode === "ladder" ? weak.distance : weak.name}</p>
+            <p className="mt-1 text-[13px] leading-relaxed text-muted-foreground">{weak.cue}</p>
           </div>
         )}
       </div>
       <BottomBar>
         <div className="flex gap-2">
-          <button type="button" onClick={onAgain} className="flex flex-1 items-center justify-center gap-1.5 h-14 rounded-[14px] border border-border bg-card text-[14px] font-bold uppercase tracking-[0.06em] active:bg-muted">
+          <button type="button" onClick={onAgain} className="flex flex-1 items-center justify-center gap-1.5 h-14 rounded-[14px] border border-border bg-card active:bg-muted type-button">
             <RotateCcw className="h-4 w-4" /> Again
           </button>
-          <button type="button" onClick={onDone} className="flex-[2] h-14 rounded-[14px] bg-primary text-primary-foreground text-[15px] font-bold uppercase tracking-[0.06em] active:opacity-90">
+          <button type="button" onClick={onDone} className="flex-[2] h-14 rounded-[14px] bg-primary text-primary-foreground active:opacity-90 type-button">
             Done
           </button>
         </div>
@@ -626,13 +626,13 @@ function UpDownSetup({ initialPlayers, onBack, onStart }: { initialPlayers: numb
   return (
     <AppShell showBack onBack={onBack}>
       <div className="pb-36">
-        <p className="pt-2 text-[13px] font-bold uppercase tracking-[0.2em] text-muted-foreground">Chipping game</p>
-        <h1 className="mt-1.5 font-display text-[40px] leading-[0.98] tracking-[-0.01em]">Up and Down.</h1>
+        <p className="pt-2 text-muted-foreground type-label">Chipping game</p>
+        <h1 className="mt-1.5 type-title">Up and Down</h1>
         <p className="mt-2.5 text-[15px] text-muted-foreground">
           Drop one ball anywhere around the green, chip it, putt it out. Every hole is par 2.
         </p>
 
-        <p className="mt-6 mb-2 text-[13px] font-bold uppercase tracking-[0.2em] text-muted-foreground">Holes</p>
+        <p className="mt-6 mb-2 text-muted-foreground type-label">Holes</p>
         <div className="grid grid-cols-3 gap-2">
           {HOLE_CHOICES.map((c) => (
             <button
@@ -649,11 +649,11 @@ function UpDownSetup({ initialPlayers, onBack, onStart }: { initialPlayers: numb
           ))}
         </div>
 
-        <p className="mt-6 mb-2 text-[13px] font-bold uppercase tracking-[0.2em] text-muted-foreground">Players</p>
+        <p className="mt-6 mb-2 text-muted-foreground type-label">Players</p>
         <div className="space-y-2">
           <div className="flex h-12 items-center gap-2.5 rounded-[14px] border border-border bg-card px-4">
             <UserRound className="h-4 w-4 text-muted-foreground" />
-            <span className="text-[16px] font-semibold">{me}</span>
+            <span className="text-[15px] font-semibold">{me}</span>
           </div>
           {friends.map((f, i) => (
             <div key={i} className="flex items-center gap-2">
@@ -661,7 +661,7 @@ function UpDownSetup({ initialPlayers, onBack, onStart }: { initialPlayers: numb
                 value={f}
                 onChange={(e) => setFriends((fs) => fs.map((x, j) => (j === i ? e.target.value.slice(0, 20) : x)))}
                 placeholder={`Player ${i + 2} name`}
-                className="h-12 min-w-0 flex-1 rounded-[14px] border border-border bg-card px-4 text-[16px] outline-none focus:border-primary"
+                className="h-12 min-w-0 flex-1 rounded-[14px] border border-border bg-card px-4 text-[15px] outline-none focus:border-primary"
               />
               <button
                 type="button"
@@ -677,7 +677,7 @@ function UpDownSetup({ initialPlayers, onBack, onStart }: { initialPlayers: numb
             <button
               type="button"
               onClick={() => setFriends((fs) => [...fs, ""])}
-              className="flex h-12 w-full items-center justify-center gap-2 rounded-[14px] border-2 border-dashed border-border text-[14px] font-bold uppercase tracking-[0.06em] text-muted-foreground active:bg-muted"
+              className="flex h-12 w-full items-center justify-center gap-2 rounded-[14px] border-2 border-dashed border-border text-muted-foreground active:bg-muted type-button"
             >
               <Plus className="h-4 w-4" /> Add player
             </button>
@@ -686,7 +686,7 @@ function UpDownSetup({ initialPlayers, onBack, onStart }: { initialPlayers: numb
 
         <div className="mt-6 rounded-2xl border border-border bg-card px-4 py-3.5">
           <p className="text-[15px] font-bold">How it works</p>
-          <ul className="mt-2 list-disc space-y-1.5 pl-4 text-[14px] leading-snug text-muted-foreground">
+          <ul className="mt-2 list-disc space-y-1.5 pl-4 text-[15px] leading-snug text-muted-foreground">
             {multi ? (
               <>
                 <li>A tee flip picks who chooses the first spot.</li>
@@ -709,7 +709,7 @@ function UpDownSetup({ initialPlayers, onBack, onStart }: { initialPlayers: numb
         <button
           type="button"
           onClick={() => onStart(names, holes)}
-          className="h-14 w-full rounded-[14px] bg-primary text-primary-foreground font-bold text-[15px] uppercase tracking-[0.06em] active:opacity-90"
+          className="h-14 w-full rounded-[14px] bg-primary text-primary-foreground active:opacity-90 type-button"
         >
           Tee off
         </button>
@@ -800,16 +800,16 @@ function UpDownRunner({ active, onUpdate, onFinish, onQuit }: {
       )}
       <div className="pt-4 pb-36">
         <div className="flex items-center justify-between">
-          <p className="text-[13px] font-bold uppercase tracking-[0.2em] text-muted-foreground tabular-nums">
+          <p className="text-muted-foreground tabular-nums type-label">
             Hole {hole + 1}{total !== null ? ` of ${total}` : ""} · Par {PAR_PER_HOLE}
           </p>
-          <button type="button" onClick={() => setConfirmQuit(true)} className="text-[13px] font-bold uppercase tracking-[0.08em] text-muted-foreground">End</button>
+          <button type="button" onClick={() => setConfirmQuit(true)} className="text-muted-foreground type-label">End</button>
         </div>
 
         <div key={hole} className="mt-3 rounded-2xl border border-border bg-card px-5 py-4 motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-right-6 duration-300">
-          <p className="text-[13px] font-bold uppercase tracking-[0.16em] text-primary">{solo ? "Drop one ball" : pickReason}</p>
-          <h1 className="mt-1 font-display text-[34px] leading-none">{solo ? "Pick your spot" : `${players[picker].name} picks the spot`}</h1>
-          <p className="mt-3 text-[14px] leading-relaxed text-muted-foreground">
+          <p className="text-primary type-label">{solo ? "Drop one ball" : pickReason}</p>
+          <h1 className="mt-1 type-title">{solo ? "Pick your spot" : `${players[picker].name} picks the spot`}</h1>
+          <p className="mt-3 text-[15px] leading-relaxed text-muted-foreground">
             {solo ? "Any lie, any distance around the green. Chip it and putt it out." : "Any lie, any distance around the green. Everyone drops one ball there and plays it out."}
           </p>
           <p className="mt-2 text-[13px] text-muted-foreground">
@@ -843,7 +843,7 @@ function UpDownRunner({ active, onUpdate, onFinish, onQuit }: {
                       )}
                     >
                       <span className="font-stats text-[22px] leading-none tabular-nums">{o.strokes === 4 ? "4+" : o.strokes}</span>
-                      <span className="mt-0.5 text-[10.5px] font-bold uppercase leading-tight tracking-[0.04em]">{o.label === "4+" ? "or more" : o.label}</span>
+                      <span className="mt-0.5 type-tag">{o.label === "4+" ? "or more" : o.label}</span>
                     </button>
                   ))}
                 </div>
@@ -853,7 +853,7 @@ function UpDownRunner({ active, onUpdate, onFinish, onQuit }: {
         </div>
 
         {/* The card stays on screen the whole round */}
-        <p className="mt-5 mb-2 text-[13px] font-bold uppercase tracking-[0.2em] text-muted-foreground">Scorecard</p>
+        <p className="mt-5 mb-2 text-muted-foreground type-label">Scorecard</p>
         <Scorecard players={players} holes={Math.max(hole + 1, done)} current={hole} solo={solo} onPick={(h) => onUpdate({ ...active, hole: h })} />
       </div>
 
@@ -863,7 +863,7 @@ function UpDownRunner({ active, onUpdate, onFinish, onQuit }: {
             type="button"
             disabled={hole === 0}
             onClick={goBack}
-            className="flex-1 h-14 rounded-[14px] border border-border bg-card text-[13px] font-bold uppercase tracking-[0.06em] text-muted-foreground disabled:opacity-30 active:bg-muted"
+            className="flex-1 h-14 rounded-[14px] border border-border bg-card text-muted-foreground disabled:opacity-30 active:bg-muted type-chip"
           >
             Back
           </button>
@@ -872,7 +872,7 @@ function UpDownRunner({ active, onUpdate, onFinish, onQuit }: {
               type="button"
               disabled={done === 0}
               onClick={() => finishNow(players)}
-              className="flex-1 h-14 rounded-[14px] border border-primary/40 bg-primary/5 text-[13px] font-bold uppercase tracking-[0.06em] text-primary disabled:opacity-30 active:opacity-80"
+              className="flex-1 h-14 rounded-[14px] border border-primary/40 bg-primary/5 text-primary disabled:opacity-30 active:opacity-80 type-chip"
             >
               Finish
             </button>
@@ -881,7 +881,7 @@ function UpDownRunner({ active, onUpdate, onFinish, onQuit }: {
             type="button"
             disabled={!allIn}
             onClick={() => goNext()}
-            className="flex-[2] h-14 rounded-[14px] bg-primary text-primary-foreground text-[15px] font-bold uppercase tracking-[0.06em] disabled:opacity-40 active:opacity-90"
+            className="flex-[2] h-14 rounded-[14px] bg-primary text-primary-foreground disabled:opacity-40 active:opacity-90 type-button"
           >
             {isLast ? "Finish" : "Next hole"}
           </button>
@@ -977,7 +977,7 @@ function UpDownResults({ players, history, onAgain, onDone }: {
   return (
     <AppShell showBack onBack={onDone}>
       <div className="pb-36">
-        <p className="pt-2 text-[13px] font-bold uppercase tracking-[0.2em] text-muted-foreground">Up and Down · {holes} hole{holes > 1 ? "s" : ""}</p>
+        <p className="pt-2 text-muted-foreground type-label">Up and Down · {holes} hole{holes > 1 ? "s" : ""}</p>
         {solo ? (
           <>
             <div className="mt-3 flex items-end gap-3">
@@ -987,19 +987,19 @@ function UpDownResults({ players, history, onAgain, onDone }: {
             <p className="mt-1 text-[15px] text-muted-foreground tabular-nums">
               {me.total} shots · {toParLabel(me.toPar)}{me.chipIns > 0 ? ` · ${me.chipIns} chip-in${me.chipIns > 1 ? "s" : ""}` : ""}
             </p>
-            {isPb && <p className="mt-2 flex items-center gap-1 text-[14px] font-bold text-gold"><Trophy className="h-4 w-4" /> New best</p>}
+            {isPb && <p className="mt-2 flex items-center gap-1 text-[15px] font-bold text-gold"><Trophy className="h-4 w-4" /> New best</p>}
           </>
         ) : (
           <>
-            <h1 className="mt-2 font-display text-[40px] leading-none">
-              {winners.length > 1 ? "All square." : `${winners[0].p.name} wins.`}
+            <h1 className="mt-2 type-title">
+              {winners.length > 1 ? "All square" : `${winners[0].p.name} wins`}
             </h1>
             <div className="mt-4 space-y-2">
               {[...scores].sort((a, b) => a.s.total - b.s.total).map(({ p, s }, i) => (
                 <div key={i} className={cn("flex items-center justify-between rounded-2xl border px-4 py-3", s.total === low ? "border-primary bg-primary/5" : "border-border bg-card")}>
                   <div>
-                    <p className="text-[16px] font-bold">{p.name}</p>
-                    <p className="text-[12.5px] text-muted-foreground">{s.upAndDowns} of {holes} saved{s.chipIns > 0 ? ` · ${s.chipIns} chip-in${s.chipIns > 1 ? "s" : ""}` : ""}</p>
+                    <p className="text-[15px] font-bold">{p.name}</p>
+                    <p className="text-[13px] text-muted-foreground">{s.upAndDowns} of {holes} saved{s.chipIns > 0 ? ` · ${s.chipIns} chip-in${s.chipIns > 1 ? "s" : ""}` : ""}</p>
                   </div>
                   <p className="font-stats text-[30px] leading-none tabular-nums">{toParLabel(s.toPar)}</p>
                 </div>
@@ -1015,17 +1015,17 @@ function UpDownResults({ players, history, onAgain, onDone }: {
         <button
           type="button"
           onClick={share}
-          className="mt-4 w-full rounded-[14px] border border-primary/40 bg-primary/5 py-3.5 text-[14px] font-bold uppercase tracking-[0.06em] text-primary active:opacity-80"
+          className="mt-4 w-full rounded-[14px] border border-primary/40 bg-primary/5 py-3.5 text-primary active:opacity-80 type-button"
         >
           Share the score
         </button>
       </div>
       <BottomBar>
         <div className="flex gap-2">
-          <button type="button" onClick={onAgain} className="flex flex-1 items-center justify-center gap-1.5 h-14 rounded-[14px] border border-border bg-card text-[14px] font-bold uppercase tracking-[0.06em] active:bg-muted">
+          <button type="button" onClick={onAgain} className="flex flex-1 items-center justify-center gap-1.5 h-14 rounded-[14px] border border-border bg-card active:bg-muted type-button">
             <RotateCcw className="h-4 w-4" /> Again
           </button>
-          <button type="button" onClick={onDone} className="flex-[2] h-14 rounded-[14px] bg-primary text-primary-foreground text-[15px] font-bold uppercase tracking-[0.06em] active:opacity-90">
+          <button type="button" onClick={onDone} className="flex-[2] h-14 rounded-[14px] bg-primary text-primary-foreground active:opacity-90 type-button">
             Done
           </button>
         </div>
@@ -1043,8 +1043,8 @@ function InfoRow({ Icon, label, children }: { Icon: React.ComponentType<{ classN
         <Icon className="h-3.5 w-3.5 text-primary" />
       </span>
       <div className="min-w-0">
-        <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-primary">{label}</p>
-        <p className="mt-0.5 text-[14.5px] leading-relaxed">{children}</p>
+        <p className="text-primary type-label">{label}</p>
+        <p className="mt-0.5 text-[15px] leading-relaxed">{children}</p>
       </div>
     </div>
   );
@@ -1057,13 +1057,13 @@ function QuitSheet({ title, body, keepLabel, endLabel, onKeep, onEnd }: {
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 px-4 pb-8" onClick={(e) => { if (e.target === e.currentTarget) onKeep(); }}>
       <div className="w-full max-w-[430px] rounded-[24px] bg-background p-5">
         <div className="flex items-start justify-between">
-          <p className="font-display text-[26px] leading-none">{title}</p>
+          <p className="type-card">{title}</p>
           <button type="button" onClick={onKeep} aria-label="Close" className="text-muted-foreground"><X className="h-5 w-5" /></button>
         </div>
-        <p className="mt-2 text-[14px] text-muted-foreground">{body}</p>
+        <p className="mt-2 text-[15px] text-muted-foreground">{body}</p>
         <div className="mt-4 flex gap-2">
-          <button type="button" onClick={onKeep} className="flex-1 h-12 rounded-[14px] bg-primary text-primary-foreground text-[14px] font-bold uppercase tracking-[0.06em]">{keepLabel}</button>
-          <button type="button" onClick={onEnd} className="flex-1 h-12 rounded-[14px] border border-border text-[14px] font-bold uppercase tracking-[0.06em] text-destructive">{endLabel}</button>
+          <button type="button" onClick={onKeep} className="flex-1 h-12 rounded-[14px] bg-primary text-primary-foreground type-button">{keepLabel}</button>
+          <button type="button" onClick={onEnd} className="flex-1 h-12 rounded-[14px] border border-border text-destructive type-button">{endLabel}</button>
         </div>
       </div>
     </div>

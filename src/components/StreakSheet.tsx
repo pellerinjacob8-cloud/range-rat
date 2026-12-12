@@ -29,7 +29,7 @@ export function StreakSheet({ open, onClose, streak, events, isPro, onLocked }: 
       >
         <div className="flex items-start justify-between">
           <div>
-            <h2 className="font-display text-[26px] leading-tight">
+            <h2 className="type-card">
               {streak.current} week streak
             </h2>
             <p className="mt-1 text-[13px] text-muted-foreground leading-snug">{streakLine(streak)}</p>
@@ -41,7 +41,7 @@ export function StreakSheet({ open, onClose, streak, events, isPro, onLocked }: 
         <div className="mt-4">
           <GolfCalendar events={events} isPro={isPro} onLocked={onLocked} streak={streak.current} />
         </div>
-        <p className="mt-4 text-[12px] text-muted-foreground">
+        <p className="mt-4 text-[13px] text-muted-foreground">
           Sessions, tests, short game and rounds (course or sim) all count. Best run: {streak.best} {streak.best === 1 ? "week" : "weeks"}.{" "}
           <Link to="/stats" search={{ tab: "calendar" }} className="font-semibold text-primary">Calendar in Stats</Link>
         </p>

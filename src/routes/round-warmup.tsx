@@ -144,10 +144,10 @@ function RoundWarmUpPage() {
       <div className="pt-2">
         <div className="flex items-center gap-1.5 mt-2">
           <Flame className="h-3.5 w-3.5 text-primary" />
-          <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-primary">Round Warm Up</p>
+          <p className="text-primary type-label">Round Warm Up</p>
         </div>
-        <h1 className="mt-2 font-display text-[36px] leading-[0.98] tracking-[-0.01em]">How long<br/>do you have?</h1>
-        <p className="mt-2 text-sm text-muted-foreground">
+        <h1 className="mt-2 type-title">How long<br/>do you have?</h1>
+        <p className="mt-2 text-[15px] text-muted-foreground">
           Pick a time and we'll build a structured pre-round checklist.
         </p>
       </div>
@@ -156,7 +156,7 @@ function RoundWarmUpPage() {
       <div className="rounded-[22px] border border-border bg-card p-4 flex items-center justify-between mt-5 mb-3.5">
         <div className="flex items-center gap-2">
           <Clock className="h-4 w-4 text-primary" />
-          <span className="text-[11px] font-bold uppercase tracking-[0.2em] text-primary">Tee Time</span>
+          <span className="text-primary type-label">Tee Time</span>
         </div>
         {hasTeeTime && !showPicker ? (
           <div className="flex items-center gap-2">
@@ -169,7 +169,7 @@ function RoundWarmUpPage() {
             <button
               type="button"
               onClick={() => setShowPicker(true)}
-              className="text-xs font-semibold text-muted-foreground underline-offset-2 active:opacity-70"
+              className="text-[13px] font-semibold text-muted-foreground underline-offset-2 active:opacity-70"
             >
               Edit
             </button>
@@ -195,7 +195,7 @@ function RoundWarmUpPage() {
           <button
             type="button"
             onClick={() => setShowPicker(true)}
-            className="text-[11px] font-bold uppercase tracking-[0.15em] text-primary active:opacity-70"
+            className="text-primary active:opacity-70 type-label"
           >
             Add
           </button>
@@ -236,7 +236,7 @@ function RoundWarmUpPage() {
           <button
             type="button"
             onClick={commitTime}
-            className="h-14 w-full rounded-2xl bg-primary text-base font-bold text-primary-foreground transition active:opacity-90"
+            className="type-button h-14 w-full rounded-2xl bg-primary text-primary-foreground transition active:opacity-90"
           >
             Enter Time
           </button>
@@ -263,13 +263,13 @@ function RoundWarmUpPage() {
             >
               {/* Left: big minute number + name + description + arrival */}
               <div className="flex-1 min-w-0">
-                <p className={cn("text-[10.5px] font-bold uppercase tracking-[0.2em]", isActive ? "text-white/65" : "text-muted-foreground")}>
+                <p className={cn("type-tag", isActive ? "text-white/65" : "text-muted-foreground")}>
                   {d} MIN · {durationName(d)}
                 </p>
                 <p className={cn("mt-0.5 font-stats text-[36px] leading-none tabular-nums", isActive ? "text-white" : "text-primary")}>
                   {d}
                 </p>
-                <p className={cn("mt-1 text-[12px]", isActive ? "text-white/70" : "text-muted-foreground")}>
+                <p className={cn("mt-1 text-[13px]", isActive ? "text-white/70" : "text-muted-foreground")}>
                   {descriptionFor(d)}
                 </p>
                 {arrival && (
@@ -300,11 +300,11 @@ function RoundWarmUpPage() {
             className="flex w-full items-center gap-3.5 p-4 text-left active:opacity-70"
           >
             <div className="flex-1 min-w-0">
-              <p className="text-[10.5px] font-bold uppercase tracking-[0.2em] text-muted-foreground">
+              <p className="text-muted-foreground type-tag">
                 Custom · Set Your Own
               </p>
               <p className="mt-0.5 font-stats text-[36px] leading-none tabular-nums text-primary">–</p>
-              <p className="mt-1 text-[12px] text-muted-foreground">Set your own warm-up duration.</p>
+              <p className="mt-1 text-[13px] text-muted-foreground">Set your own warm-up duration.</p>
               {showCustom && customTotal > 0 && hasTeeTime && (
                 <p className="mt-1.5 text-[11px] font-semibold text-primary">
                   Arrive by {calcArrival(teeTime, customTotal)}
@@ -329,7 +329,7 @@ function RoundWarmUpPage() {
             <div className="border-t border-border px-4 pb-4 pt-4 space-y-3">
               <div className="flex gap-2">
                 <div className="flex-1">
-                  <p className="mb-2 text-xs font-semibold uppercase tracking-widest text-muted-foreground">
+                  <p className="mb-2 text-muted-foreground type-label">
                     Hours
                   </p>
                   <select
@@ -343,7 +343,7 @@ function RoundWarmUpPage() {
                   </select>
                 </div>
                 <div className="flex-1">
-                  <p className="mb-2 text-xs font-semibold uppercase tracking-widest text-muted-foreground">
+                  <p className="mb-2 text-muted-foreground type-label">
                     Minutes
                   </p>
                   <select
@@ -362,7 +362,7 @@ function RoundWarmUpPage() {
                 type="button"
                 onClick={startCustom}
                 disabled={customTotal === 0}
-                className="h-14 w-full rounded-2xl bg-primary text-base font-bold text-primary-foreground transition active:opacity-90 disabled:opacity-40"
+                className="type-button h-14 w-full rounded-2xl bg-primary text-primary-foreground transition active:opacity-90 disabled:opacity-40"
               >
                 Start Warm Up
               </button>
@@ -463,15 +463,15 @@ function ChecklistView({ duration, done, setDone, onReset, teeTime, bag }: Check
           <div>
             <div className="flex items-center gap-2">
               <Flame className="h-4 w-4 text-primary" />
-              <p className="text-xs font-semibold uppercase tracking-[0.2em] text-muted-foreground">
+              <p className="text-muted-foreground type-label">
                 Round Warm Up · {formatDuration(snapped)}
               </p>
             </div>
-            <h1 className="mt-1 font-display text-3xl">Get ready.</h1>
+            <h1 className="mt-1 type-title">Get ready</h1>
           </div>
           <button
             onClick={onReset}
-            className="inline-flex items-center gap-1.5 text-sm font-semibold text-muted-foreground active:text-foreground"
+            className="inline-flex items-center gap-1.5 text-[15px] font-semibold text-muted-foreground active:text-foreground"
           >
             <RotateCcw className="h-4 w-4" /> Change
           </button>
@@ -482,19 +482,19 @@ function ChecklistView({ duration, done, setDone, onReset, teeTime, bag }: Check
           <div className="sticky top-14 z-20 -mx-4 px-4 pt-3 pb-3 bg-background/95 backdrop-blur border-b border-border shadow-sm">
             <div className="grid grid-cols-3 divide-x divide-border text-center">
               <div className="pr-3">
-                <p className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground">
+                <p className="text-muted-foreground type-tag">
                   Arrive
                 </p>
                 <p className="mt-1.5 font-stats text-[22px] leading-none tabular-nums">{arrival}</p>
               </div>
               <div className="px-3">
-                <p className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground">
+                <p className="text-muted-foreground type-tag">
                   Warm-up
                 </p>
                 <p className="mt-1.5 font-stats text-[22px] leading-none tabular-nums">{formatDuration(duration)}</p>
               </div>
               <div className="pl-3">
-                <p className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground">
+                <p className="text-muted-foreground type-tag">
                   Tee Time
                 </p>
                 <p className="mt-1.5 font-stats text-[22px] leading-none tabular-nums text-primary">
@@ -506,7 +506,7 @@ function ChecklistView({ duration, done, setDone, onReset, teeTime, bag }: Check
         )}
 
         {/* Progress */}
-        <p className="mt-4 text-sm text-muted-foreground">
+        <p className="mt-4 text-[15px] text-muted-foreground">
           {completed} of {total} complete
         </p>
         <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-muted">
@@ -520,7 +520,7 @@ function ChecklistView({ duration, done, setDone, onReset, teeTime, bag }: Check
         <div className="mt-6 space-y-6">
           {bySection.map(([section, sectionItems]) => (
             <section key={section}>
-              <h2 className="font-display text-xl uppercase tracking-tight">
+              <h2 className="type-card">
                 {section}
               </h2>
               <ul className="mt-3 space-y-2">
@@ -563,14 +563,14 @@ function ChecklistView({ duration, done, setDone, onReset, teeTime, bag }: Check
                               </p>
                               <span
                                 className={cn(
-                                  "shrink-0 rounded-full bg-primary/10 px-2.5 py-0.5 text-xs font-bold uppercase tracking-wide text-primary",
+                                  "shrink-0 rounded-full bg-primary/10 px-2.5 py-0.5 text-primary type-chip",
                                   isDone && "opacity-50",
                                 )}
                               >
                                 {it.amount}
                               </span>
                             </div>
-                            <p className={cn("mt-1 text-sm text-muted-foreground", isDone && "line-through")}>
+                            <p className={cn("mt-1 text-[15px] text-muted-foreground", isDone && "line-through")}>
                               {it.tip}
                             </p>
                           </div>
@@ -590,7 +590,7 @@ function ChecklistView({ duration, done, setDone, onReset, teeTime, bag }: Check
             <button
               type="button"
               onClick={handleComplete}
-              className="w-full rounded-2xl bg-primary py-4 text-base font-bold text-primary-foreground transition active:opacity-90"
+              className="type-button w-full rounded-2xl bg-primary py-4 text-primary-foreground transition active:opacity-90"
             >
               Complete Warm Up
             </button>
@@ -598,7 +598,7 @@ function ChecklistView({ duration, done, setDone, onReset, teeTime, bag }: Check
           <button
             type="button"
             onClick={() => { clearActiveSession(); navigate({ to: "/" }); }}
-            className="w-full rounded-2xl border border-border bg-card py-4 text-base font-semibold text-muted-foreground transition"
+            className="type-button w-full rounded-2xl border border-border bg-card py-4 text-muted-foreground transition"
           >
             Quit Warm Up
           </button>

@@ -70,7 +70,7 @@ function SharedSessionPage() {
 
         {state === "missing" && (
           <>
-            <h1 className="mt-10 text-center font-display text-[34px] leading-[1.05]">This session isn't available</h1>
+            <h1 className="mt-10 text-center type-title">This session isn't available</h1>
             <p className="mt-3 text-center text-[15px] text-muted-foreground">
               The link may be wrong or the session was removed. You can still build your own range session from your bag.
             </p>
@@ -79,7 +79,7 @@ function SharedSessionPage() {
               <button
                 type="button"
                 onClick={() => navigate({ to: session ? "/practice" : "/onboarding/welcome" })}
-                className="h-14 w-full rounded-[14px] bg-primary text-primary-foreground font-bold text-[15px] uppercase tracking-[0.06em] active:opacity-90"
+                className="h-14 w-full rounded-[14px] bg-primary text-primary-foreground active:opacity-90 type-button"
               >
                 {session ? "Go to Practice" : "Get started"}
               </button>
@@ -89,16 +89,16 @@ function SharedSessionPage() {
 
         {state === "ready" && shared && (
           <>
-            <p className="mt-8 text-center text-[12px] font-bold uppercase tracking-[0.2em] text-muted-foreground">{isTest ? "Range test" : "Range session"}</p>
-            <h1 className="mt-3 text-center font-display text-[34px] leading-[1.05]">
+            <p className="mt-8 text-center text-muted-foreground type-label">{isTest ? "Range test" : "Range session"}</p>
+            <h1 className="mt-3 text-center type-title">
               {isTest
                 ? score
                   ? `${shared.senderName || "Someone"} scored ${score.hits} of ${score.total}. Can you beat it?`
                   : shared.senderName ? `${shared.senderName} sent you a test` : "Someone sent you a test"
                 : shared.senderName ? `${shared.senderName} sent you a session` : "Someone sent you a session"}
             </h1>
-            <p className="mt-2 text-center text-[16px] font-semibold">{shared.name}</p>
-            <p className="mt-1 text-center text-[14px] text-muted-foreground tabular-nums">
+            <p className="mt-2 text-center text-[15px] font-semibold">{shared.name}</p>
+            <p className="mt-1 text-center text-[15px] text-muted-foreground tabular-nums">
               {shared.blocks.length} block{shared.blocks.length !== 1 ? "s" : ""} · {balls} balls
               {shared.blocks.some((b) => b.sim && b.score) ? " · Sim mode" : ""}
             </p>
@@ -109,7 +109,7 @@ function SharedSessionPage() {
                   <span className="w-5 shrink-0 pt-0.5 font-stats text-[16px] tabular-nums text-muted-foreground">{i + 1}</span>
                   <div className="min-w-0 flex-1">
                     <div className="flex items-baseline justify-between gap-3">
-                      <p className="text-[14px] font-bold truncate">
+                      <p className="text-[15px] font-bold truncate">
                         {b.short ? (b.short.kind === "putt" ? "Putt" : b.club) : b.club}
                         {b.short
                           ? <span className="ml-1.5 font-semibold text-muted-foreground tabular-nums">{shortTag(b.short)}</span>
@@ -121,10 +121,10 @@ function SharedSessionPage() {
                         {b.balls} {b.unit === "min" ? "min" : b.balls === 1 ? "ball" : "balls"}
                       </p>
                     </div>
-                    <p className="mt-0.5 text-[14px] text-muted-foreground">{b.cue}</p>
-                    {b.aid && <p className="mt-0.5 text-[12.5px] font-semibold text-primary">Aid: {b.aid}</p>}
+                    <p className="mt-0.5 text-[15px] text-muted-foreground">{b.cue}</p>
+                    {b.aid && <p className="mt-0.5 text-[13px] font-semibold text-primary">Aid: {b.aid}</p>}
                     {b.score && (
-                      <p className="mt-0.5 text-[12.5px] font-bold text-gold">
+                      <p className="mt-0.5 text-[13px] font-bold text-gold">
                         {b.balls === 1 ? "Scored: one shot" : `Scored: pass ${b.score.need} of ${b.balls}`}{ruleTag(b.score, b.short) ? `, ${ruleTag(b.score, b.short)}` : ""}{b.score.target ? `, ${b.score.target}` : ""}
                       </p>
                     )}
@@ -145,12 +145,12 @@ function SharedSessionPage() {
               <button
                 type="button"
                 onClick={runIt}
-                className="h-14 w-full rounded-[14px] bg-primary text-primary-foreground font-bold text-[15px] uppercase tracking-[0.06em] active:opacity-90"
+                className="h-14 w-full rounded-[14px] bg-primary text-primary-foreground active:opacity-90 type-button"
               >
                 {isTest ? "Take the test" : "Run this session"}
               </button>
               {!session && (
-                <p className="mt-4 text-center text-[14px] text-muted-foreground">
+                <p className="mt-4 text-center text-[15px] text-muted-foreground">
                   Have an account?{" "}
                   <button
                     type="button"

@@ -150,24 +150,24 @@ function FairwayGame() {
       <div className="pt-2">
         {config.mode === "vs" && config.shotOrder === "alternating" ? (
           <>
-            <p className="text-xs font-semibold uppercase tracking-[0.2em] text-muted-foreground">
+            <p className="text-muted-foreground type-label">
               Shot {results[0].length + results[1].length + 1} of {total * 2}
             </p>
-            <p className="mt-1 font-display text-5xl leading-none">{currentName}</p>
-            <p className="mt-2 text-sm text-muted-foreground">
+            <p className="mt-1 type-hero">{currentName}</p>
+            <p className="mt-2 text-[15px] text-muted-foreground">
               Their shot {currentShotNumber} of {total}, hit or miss?
             </p>
           </>
         ) : (
           <>
-            <p className="text-xs font-semibold uppercase tracking-[0.2em] text-muted-foreground">
+            <p className="text-muted-foreground type-label">
               {config.mode === "vs" ? `${currentName} · Shot` : "Shot"}
             </p>
-            <p className="font-display text-5xl leading-none">
+            <p className="font-stats text-[56px] leading-none">
               {currentShotNumber}
               <span className="text-2xl text-muted-foreground"> / {total}</span>
             </p>
-            <p className="mt-2 text-sm text-muted-foreground">
+            <p className="mt-2 text-[15px] text-muted-foreground">
               Hit between your two markers. Count every shot.
             </p>
           </>
@@ -195,7 +195,7 @@ function FairwayGame() {
         </div>
       ) : (
         <div className="mt-6 rounded-2xl border border-border bg-card p-5">
-          <p className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">
+          <p className="text-muted-foreground type-label">
             Solo session
           </p>
           <div className="mt-3 grid grid-cols-3 gap-3 text-center">
@@ -207,19 +207,19 @@ function FairwayGame() {
       )}
 
       <div className="mt-6 rounded-2xl border border-border bg-card p-5">
-        <p className="text-center text-sm text-muted-foreground">
+        <p className="text-center text-[15px] text-muted-foreground">
           {config.mode === "vs" ? `${currentName}'s shot` : "Hit it?"}
         </p>
-        <p className="mt-1 text-center font-display text-2xl">Hit or Miss?</p>
+        <p className="mt-1 text-center type-card">Hit or Miss?</p>
         <div className="mt-5 grid grid-cols-2 gap-3">
-          <Button onClick={() => record(true)} className="h-16 text-base font-semibold">
+          <Button onClick={() => record(true)} className="h-16 text-[17px] font-semibold">
             <Check className="h-5 w-5" />
             Hit
           </Button>
           <Button
             onClick={() => record(false)}
             variant="outline"
-            className="h-16 border-destructive/40 text-base font-semibold text-destructive hover:bg-destructive/10 hover:text-destructive"
+            className="h-16 border-destructive/40 text-[17px] font-semibold text-destructive hover:bg-destructive/10 hover:text-destructive"
           >
             <X className="h-5 w-5" />
             Miss
@@ -261,17 +261,17 @@ function HandoffView({
         <div className="flex h-16 w-16 items-center justify-center rounded-full bg-primary text-primary-foreground">
           <ArrowRight className="h-8 w-8" />
         </div>
-        <p className="mt-5 text-xs font-semibold uppercase tracking-[0.3em] text-muted-foreground">
+        <p className="mt-5 text-muted-foreground type-label">
           Switch players
         </p>
-        <h1 className="mt-2 font-display text-4xl">{nextName}, you're up</h1>
-        <p className="mt-2 text-sm text-muted-foreground">
+        <h1 className="mt-2 type-title">{nextName}, you're up</h1>
+        <p className="mt-2 text-[15px] text-muted-foreground">
           Hit {totalShots} shots into the fairway.
         </p>
       </div>
 
       <div className="mt-8 rounded-2xl border border-border bg-card p-5">
-        <p className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">
+        <p className="text-muted-foreground type-label">
           {p1Name} finished
         </p>
         <div className="mt-3 grid grid-cols-3 gap-3 text-center">
@@ -282,7 +282,7 @@ function HandoffView({
       </div>
 
       <div className="mt-8 space-y-3">
-        <Button onClick={onContinue} className="h-14 w-full text-base font-semibold">
+        <Button onClick={onContinue} className="h-14 w-full text-[17px] font-semibold">
           Start {nextName}'s round
         </Button>
         <QuitGameButton />
@@ -295,10 +295,10 @@ function HandoffView({
 function Stat({ label, value }: { label: string; value: string }) {
   return (
     <div className="rounded-xl bg-muted/40 p-3">
-      <p className="text-[10px] font-semibold uppercase tracking-widest text-muted-foreground">
+      <p className="text-muted-foreground type-tag">
         {label}
       </p>
-      <p className="mt-1 font-display text-2xl leading-none">{value}</p>
+      <p className="mt-1 font-stats text-[24px] leading-none">{value}</p>
     </div>
   );
 }
@@ -330,12 +330,12 @@ function PlayerCard({
             : "border-border bg-card",
       )}
     >
-      <p className="truncate text-xs font-semibold uppercase tracking-widest text-muted-foreground">
+      <p className="truncate text-muted-foreground type-label">
         {name}
         {done ? " · Done" : ""}
       </p>
-      <p className="mt-2 font-display text-3xl leading-none">{hits}</p>
-      <p className="mt-1 text-xs text-muted-foreground">
+      <p className="mt-2 type-title">{hits}</p>
+      <p className="mt-1 text-[13px] text-muted-foreground">
         {shots}/{total} · {pct}%
       </p>
     </div>
@@ -372,10 +372,10 @@ function ResultsView({
             <Target className="h-16 w-16 text-primary" />
             <Sparkles className="absolute -right-3 -top-3 h-6 w-6 text-primary" />
           </div>
-          <p className="mt-4 text-xs font-semibold uppercase tracking-[0.3em] text-muted-foreground">
+          <p className="mt-4 text-muted-foreground type-label">
             Session complete
           </p>
-          <h1 className="mt-2 font-display text-4xl">{config.p1}</h1>
+          <h1 className="mt-2 type-title">{config.p1}</h1>
         </div>
 
         <div className="mt-8 rounded-2xl border border-border bg-card p-5">
@@ -388,13 +388,13 @@ function ResultsView({
         </div>
 
         <div className="mt-8 space-y-3">
-          <Button onClick={onPlayAgain} className="h-12 w-full text-base font-semibold">
+          <Button onClick={onPlayAgain} className="h-12 w-full text-[17px] font-semibold">
             Play Again
           </Button>
           <Button
             onClick={onNewMatch}
             variant="outline"
-            className="h-12 w-full text-base font-semibold"
+            className="h-12 w-full text-[17px] font-semibold"
           >
             New match
           </Button>
@@ -423,10 +423,10 @@ function ResultsView({
           <Trophy className="h-16 w-16 text-primary" />
           <Sparkles className="absolute -right-3 -top-3 h-6 w-6 text-primary" />
         </div>
-        <p className="mt-4 text-xs font-semibold uppercase tracking-[0.3em] text-muted-foreground">
+        <p className="mt-4 text-muted-foreground type-label">
           {winnerIdx === "tie" ? "All square" : "Winner"}
         </p>
-        <h1 className="mt-2 font-display text-4xl">{winnerName}</h1>
+        <h1 className="mt-2 type-title">{winnerName}</h1>
       </div>
 
       <div className="mt-8 grid grid-cols-2 gap-3">
@@ -447,13 +447,13 @@ function ResultsView({
       </div>
 
       <div className="mt-8 space-y-3">
-        <Button onClick={onPlayAgain} className="h-12 w-full text-base font-semibold">
+        <Button onClick={onPlayAgain} className="h-12 w-full text-[17px] font-semibold">
           Play Again
         </Button>
         <Button
           onClick={onNewMatch}
           variant="outline"
-          className="h-12 w-full text-base font-semibold"
+          className="h-12 w-full text-[17px] font-semibold"
         >
           New match
         </Button>
@@ -483,11 +483,11 @@ function ResultCard({
         highlight ? "border-primary bg-primary/5 ring-2 ring-primary" : "border-border bg-card",
       )}
     >
-      <p className="truncate text-xs font-semibold uppercase tracking-widest text-muted-foreground">
+      <p className="truncate text-muted-foreground type-label">
         {name}
       </p>
-      <p className="mt-2 font-display text-3xl leading-none">{hits}</p>
-      <p className="mt-1 text-xs text-muted-foreground">
+      <p className="mt-2 type-title">{hits}</p>
+      <p className="mt-1 text-[13px] text-muted-foreground">
         {shots} shots · {pct}%
       </p>
     </div>
@@ -528,15 +528,15 @@ function SetupView({ onStart }: { onStart: (c: MatchConfig) => void }) {
             <Target className="h-6 w-6" />
           </div>
           <div>
-            <h1 className="font-display text-3xl leading-none">Fairway Game</h1>
-            <p className="mt-1 text-sm text-muted-foreground">Pick your fairway. Track your %.</p>
+            <h1 className="type-title">Fairway Game</h1>
+            <p className="mt-1 text-[15px] text-muted-foreground">Pick your fairway. Track your %.</p>
           </div>
         </div>
       </div>
 
       <div className="mt-6 space-y-5">
         <div>
-          <p className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">
+          <p className="text-muted-foreground type-label">
             Mode
           </p>
           <div className="mt-2 grid grid-cols-2 gap-2">
@@ -547,7 +547,7 @@ function SetupView({ onStart }: { onStart: (c: MatchConfig) => void }) {
 
         {mode === "vs" && (
           <div>
-            <p className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">
+            <p className="text-muted-foreground type-label">
               Shot order
             </p>
             <div className="mt-2 grid grid-cols-2 gap-2">
@@ -568,7 +568,7 @@ function SetupView({ onStart }: { onStart: (c: MatchConfig) => void }) {
         )}
 
         <div className="space-y-3">
-          <p className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">
+          <p className="text-muted-foreground type-label">
             {mode === "vs" ? "Players" : "Player"}
           </p>
           <Input value={p1} onChange={(e) => setP1(e.target.value)} placeholder="Player 1" className="h-12" />
@@ -584,13 +584,13 @@ function SetupView({ onStart }: { onStart: (c: MatchConfig) => void }) {
 
         <div className="rounded-2xl border border-border bg-muted/40 px-4 py-3.5 flex gap-3 items-start">
           <Target className="h-4 w-4 text-primary mt-0.5 shrink-0" />
-          <p className="text-sm text-muted-foreground leading-snug">
+          <p className="text-[15px] text-muted-foreground leading-snug">
             Pick two objects on the range as your left and right fairway edges, a flag, yardage sign, or mat edge. Count every shot between them as a hit.
           </p>
         </div>
 
         <div>
-          <p className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">
+          <p className="text-muted-foreground type-label">
             Number of shots
           </p>
           <div className="mt-2 grid grid-cols-3 gap-2">
@@ -624,7 +624,7 @@ function SetupView({ onStart }: { onStart: (c: MatchConfig) => void }) {
         <Button
           onClick={submit}
           disabled={!canStart}
-          className="h-14 w-full text-base font-semibold"
+          className="h-14 w-full text-[17px] font-semibold"
         >
           <Target className="h-5 w-5" />
           Start Game
@@ -659,8 +659,8 @@ function ShotOrderCard({
           : "border-border bg-card text-foreground active:bg-muted",
       )}
     >
-      <p className={cn("text-sm font-bold", active ? "text-white" : "text-foreground")}>{label}</p>
-      <p className={cn("mt-1 text-[11.5px] leading-snug", active ? "text-white/75" : "text-muted-foreground")}>
+      <p className={cn("text-[15px] font-bold", active ? "text-white" : "text-foreground")}>{label}</p>
+      <p className={cn("mt-1 text-[11px] leading-snug", active ? "text-white/75" : "text-muted-foreground")}>
         {description}
       </p>
     </button>
@@ -682,7 +682,7 @@ function ModePill({
       onClick={onClick}
       aria-pressed={active}
       className={cn(
-        "h-12 rounded-full border px-4 text-sm font-semibold transition-colors",
+        "h-12 rounded-full border px-4 text-[15px] font-semibold transition-colors",
         active
           ? "border-primary bg-primary text-primary-foreground"
           : "border-border bg-card text-foreground active:bg-muted",

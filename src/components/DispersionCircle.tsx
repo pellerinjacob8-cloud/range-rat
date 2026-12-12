@@ -106,7 +106,7 @@ export function DispersionPicker({ radius, yards, onChange }: { radius?: number;
             onClick={() => onChange(y)}
             aria-pressed={radius === y}
             className={cn(
-              "h-10 rounded-full border text-[14px] font-bold tabular-nums transition-colors",
+              "h-10 rounded-full border text-[15px] font-bold tabular-nums transition-colors",
               radius === y ? "border-primary bg-primary text-primary-foreground" : "border-border bg-background active:bg-muted",
             )}
           >
@@ -114,7 +114,7 @@ export function DispersionPicker({ radius, yards, onChange }: { radius?: number;
           </button>
         ))}
       </div>
-      <p className="mt-2 text-center text-[13.5px] font-semibold text-muted-foreground">
+      <p className="mt-2 text-center text-[13px] font-semibold text-muted-foreground">
         {radius && yards ? (
           <>Target <span className="text-foreground">{yards} yds</span> · Hit = inside <span className="text-foreground">{radius} yds</span>.</>
         ) : radius ? (

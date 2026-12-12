@@ -70,13 +70,13 @@ function ForgotPasswordScreen({ onBack }: { onBack: () => void }) {
         <div className="w-16 h-16 rounded-full bg-primary/10 flex items-center justify-center mb-5">
           <KeyRound className="h-8 w-8 text-primary" />
         </div>
-        <h1 className="font-display text-[34px] leading-tight mb-3">Check your email</h1>
+        <h1 className="type-title mb-3">Check your email</h1>
         <p className="text-[15px] text-muted-foreground leading-relaxed max-w-xs mb-8">
           We sent a password reset link to <strong>{email}</strong>.
         </p>
         <button
           onClick={onBack}
-          className="h-14 w-full max-w-xs rounded-[14px] bg-primary text-white font-bold text-[14px] uppercase tracking-[0.06em]"
+          className="h-14 w-full max-w-xs rounded-[14px] bg-primary text-white type-button"
         >
           Back to Sign In
         </button>
@@ -92,10 +92,10 @@ function ForgotPasswordScreen({ onBack }: { onBack: () => void }) {
           ← Back to sign in
         </button>
 
-        <h1 className="font-display text-[38px] leading-[0.95] tracking-[-0.015em] mb-2">
+        <h1 className="type-title mb-2">
           Reset password
         </h1>
-        <p className="text-sm text-muted-foreground mb-8">
+        <p className="text-[15px] text-muted-foreground mb-8">
           Enter your email and we'll send you a reset link.
         </p>
 
@@ -118,7 +118,7 @@ function ForgotPasswordScreen({ onBack }: { onBack: () => void }) {
         <button
           onClick={submit}
           disabled={loading || !email.trim()}
-          className="mt-5 h-14 w-full rounded-[14px] bg-primary text-white font-bold text-[14px] uppercase tracking-[0.06em] disabled:opacity-40 active:opacity-90 transition-opacity"
+          className="mt-5 h-14 w-full rounded-[14px] bg-primary text-white disabled:opacity-40 active:opacity-90 transition-opacity type-button"
         >
           {loading ? (
             <span className="flex items-center justify-center gap-2">
@@ -174,10 +174,10 @@ function LoginPage() {
         />
         <img src="/brand/logo-white-solid.png" alt="Range Rat" className="h-16 w-auto self-start mb-8 hidden dark:block" />
 
-        <h1 className="font-display text-[38px] leading-[0.95] tracking-[-0.015em] mb-1">
+        <h1 className="type-title mb-1">
           Welcome back
         </h1>
-        <p className="text-sm text-muted-foreground mb-8">Sign in to continue.</p>
+        <p className="text-[15px] text-muted-foreground mb-8">Sign in to continue.</p>
 
         <div className="space-y-3">
           <input
@@ -203,7 +203,7 @@ function LoginPage() {
           <button
             type="button"
             onClick={() => { setView("forgot"); resetForm(); }}
-            className="text-[12.5px] text-primary font-semibold p-2 -m-2"
+            className="text-[13px] text-primary font-semibold p-2 -m-2"
           >
             Forgot password?
           </button>
@@ -218,7 +218,7 @@ function LoginPage() {
         <button
           onClick={submit}
           disabled={loading || !email.trim() || !password}
-          className="mt-5 h-14 w-full rounded-[14px] bg-primary text-white font-bold text-[14px] uppercase tracking-[0.06em] disabled:opacity-40 active:opacity-90 transition-opacity"
+          className="mt-5 h-14 w-full rounded-[14px] bg-primary text-white disabled:opacity-40 active:opacity-90 transition-opacity type-button"
         >
           {loading ? (
             <span className="flex items-center justify-center gap-2">

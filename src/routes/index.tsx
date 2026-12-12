@@ -53,7 +53,7 @@ function StatNum({ value, size }: { value: number; size: number }) {
 
 function Eyebrow({ children, className }: { children: React.ReactNode; className?: string }) {
   return (
-    <p className={`text-[12px] font-bold uppercase tracking-[0.18em] text-muted-foreground ${className ?? ""}`}>
+    <p className={`text-muted-foreground type-label ${className ?? ""}`}>
       {children}
     </p>
   );
@@ -152,10 +152,10 @@ function Home() {
     <AppShell>
       {/* Greeting */}
       <section className="pt-6 pb-2">
-        <p className="text-xs font-bold uppercase tracking-[0.2em] text-muted-foreground">
+        <p className="text-muted-foreground type-label">
           {name ? `Hey, ${name}.` : "Hey."}
         </p>
-        <h1 className="mt-2 font-display text-[44px] leading-[0.98] tracking-[-0.01em]">
+        <h1 className="mt-2 type-title">
           What are we doing today?
         </h1>
       </section>
@@ -185,7 +185,7 @@ function Home() {
               <RotateCcw className="h-5 w-5 text-white" />
             </div>
             <div className="flex-1 min-w-0">
-              <p className="text-[13px] font-bold uppercase tracking-[0.16em] text-white/70">
+              <p className="text-white/70 type-label">
                 RESUME
               </p>
               <p className="mt-0.5 text-[17px] font-semibold text-white leading-tight truncate">
@@ -222,9 +222,9 @@ function Home() {
               <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px] border border-white/[0.18] bg-white/10">
                 <Icon className="h-4 w-4 text-white" />
               </span>
-              <span className="font-display text-[24px] leading-none text-white">{title}</span>
+              <span className="type-card text-white">{title}</span>
             </span>
-            <span className="mt-1.5 w-full truncate text-[12.5px] leading-snug text-white/70">{sub}</span>
+            <span className="mt-1.5 w-full truncate text-[13px] leading-snug text-white/70">{sub}</span>
           </button>
         ))}
       </div>
@@ -243,13 +243,13 @@ function Home() {
             <AlertCircle className="h-5 w-5 text-destructive" />
           </div>
           <div className="flex-1 min-w-0">
-            <p className="text-[14px] font-semibold">Couldn't load your stats</p>
-            <p className="text-[12px] text-muted-foreground mt-0.5">Your data is safe. Check your connection.</p>
+            <p className="text-[15px] font-semibold">Couldn't load your stats</p>
+            <p className="text-[13px] text-muted-foreground mt-0.5">Your data is safe. Check your connection.</p>
           </div>
           <button
             type="button"
             onClick={loadStats}
-            className="shrink-0 rounded-[10px] bg-primary px-3.5 py-[7px] text-[12px] font-bold text-primary-foreground uppercase tracking-[0.06em]"
+            className="shrink-0 rounded-[10px] bg-primary px-3.5 py-[7px] text-primary-foreground type-chip"
           >
             Retry
           </button>
@@ -271,7 +271,7 @@ function Home() {
             <Target className="h-5 w-5" />
           </div>
           <div className="flex-1 min-w-0">
-            <p className="text-[12px] font-bold uppercase tracking-[0.16em] text-muted-foreground">Get started</p>
+            <p className="text-muted-foreground type-label">Get started</p>
             <p className="mt-0.5 text-[17px] font-semibold leading-tight">Start your first session</p>
             <p className="text-[13px] text-muted-foreground mt-0.5">One quick range session. Tap to start.</p>
           </div>
@@ -284,7 +284,7 @@ function Home() {
         <div className="mt-4 grid grid-cols-[2fr_3fr] gap-2.5">
           <div className="rounded-[22px] border border-border bg-card p-3 text-center flex flex-col justify-center">
             <Eyebrow>This week</Eyebrow>
-            <p className="mt-2 flex flex-wrap items-baseline justify-center gap-x-1.5 gap-y-1 text-[12px] font-semibold uppercase tracking-[0.06em] text-muted-foreground">
+            <p className="mt-2 flex flex-wrap items-baseline justify-center gap-x-1.5 gap-y-1 text-muted-foreground type-label">
               <span className="whitespace-nowrap">
                 <StatNum value={stats.sessions} size={26} /> {stats.sessions === 1 ? "session" : "sessions"}
               </span>
@@ -304,7 +304,7 @@ function Home() {
             <Eyebrow>Streak</Eyebrow>
             <p className="mt-1 flex items-baseline justify-center gap-1.5">
               <StatNum value={streak.current} size={32} />
-              <span className="text-[12px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
+              <span className="text-muted-foreground type-label">
                 {streak.current === 1 ? "week" : "weeks"}
               </span>
             </p>
@@ -329,7 +329,7 @@ function Home() {
           <Ruler className="h-[18px] w-[18px]" />
         </span>
         <span className="min-w-0 flex-1">
-          <span className="block font-display text-[20px] leading-none">Yardages</span>
+          <span className="block type-card">Yardages</span>
           <span className="mt-1 block text-[13px] leading-snug text-muted-foreground">Your carries, ready for the course</span>
         </span>
         <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
@@ -346,8 +346,8 @@ function Home() {
             <Zap className="h-4 w-4 text-gold" />
           </div>
           <div className="flex-1 min-w-0">
-            <p className="text-sm font-bold">Unlock Pro features</p>
-            <p className="text-xs text-muted-foreground mt-0.5">Test trends, Combine retakes, round stats, and more. From $4.99/mo.</p>
+            <p className="text-[15px] font-bold">Unlock Pro features</p>
+            <p className="text-[13px] text-muted-foreground mt-0.5">Test trends, Combine retakes, round stats, and more. From $4.99/mo.</p>
           </div>
           <ChevronRight className="h-4 w-4 text-muted-foreground shrink-0" />
         </button>
@@ -377,7 +377,7 @@ function YourSessionsCard({ usual, sessions }: { usual: Usual | null; sessions: 
     .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
     .slice(0, usual ? 1 : 2);
   if (!usual && recent.length === 0) return null;
-  const startBtn = "shrink-0 rounded-[10px] bg-primary px-3.5 py-[7px] text-[12px] font-bold uppercase tracking-[0.06em] text-primary-foreground active:opacity-80";
+  const startBtn = "shrink-0 rounded-[10px] bg-primary px-3.5 py-[7px] text-primary-foreground active:opacity-80 type-chip";
 
   return (
     <div className="mt-4 rounded-[22px] border border-border bg-card overflow-hidden">
@@ -387,7 +387,7 @@ function YourSessionsCard({ usual, sessions }: { usual: Usual | null; sessions: 
           <Link
             to="/practice"
             search={{ open: "sessions" }}
-            className="text-[12.5px] font-semibold text-primary active:opacity-70"
+            className="text-[13px] font-semibold text-primary active:opacity-70"
           >
             See all
           </Link>
@@ -399,8 +399,8 @@ function YourSessionsCard({ usual, sessions }: { usual: Usual | null; sessions: 
             <RotateCcw className="h-4 w-4 text-primary" />
           </span>
           <div className="min-w-0 flex-1">
-            <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-muted-foreground">Last session</p>
-            <p className="text-[14px] font-semibold leading-snug truncate">{usual.label}</p>
+            <p className="text-muted-foreground type-label">Last session</p>
+            <p className="text-[15px] font-semibold leading-snug truncate">{usual.label}</p>
           </div>
           <button type="button" onClick={() => navigate({ to: "/practice", search: { usual: true } })} className={startBtn}>
             Start
@@ -415,8 +415,8 @@ function YourSessionsCard({ usual, sessions }: { usual: Usual | null; sessions: 
               <Star className="h-4 w-4 text-primary" />
             </span>
             <div className="min-w-0 flex-1">
-              <p className="text-[14px] font-semibold leading-snug truncate">{fav.name}</p>
-              <p className="text-[12.5px] text-muted-foreground tabular-nums">{balls} balls</p>
+              <p className="text-[15px] font-semibold leading-snug truncate">{fav.name}</p>
+              <p className="text-[13px] text-muted-foreground tabular-nums">{balls} balls</p>
             </div>
             <button type="button" onClick={() => navigate({ to: "/practice", search: { run: fav.id } })} className={startBtn}>
               Start
@@ -443,7 +443,7 @@ function SetupCard({ setup }: { setup: { bag: boolean; yardages: boolean; aids: 
     <div className="mt-4 rounded-[22px] border border-border bg-card overflow-hidden">
       <div className="flex items-baseline justify-between px-4 pt-3.5 pb-2">
         <p className="text-[15px] font-bold">Finish your setup</p>
-        <p className="text-[12.5px] font-semibold text-muted-foreground tabular-nums">{doneCount} of {items.length} done</p>
+        <p className="text-[13px] font-semibold text-muted-foreground tabular-nums">{doneCount} of {items.length} done</p>
       </div>
       {items.map((i) =>
         i.done ? (
@@ -451,7 +451,7 @@ function SetupCard({ setup }: { setup: { bag: boolean; yardages: boolean; aids: 
             <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground">
               <Check className="h-3.5 w-3.5" />
             </span>
-            <p className="text-[14px] font-semibold text-muted-foreground line-through decoration-muted-foreground/40">{i.label}</p>
+            <p className="text-[15px] font-semibold text-muted-foreground line-through decoration-muted-foreground/40">{i.label}</p>
           </div>
         ) : (
           <button
@@ -462,8 +462,8 @@ function SetupCard({ setup }: { setup: { bag: boolean; yardages: boolean; aids: 
           >
             <span className="h-6 w-6 shrink-0 rounded-full border-2 border-border" />
             <div className="min-w-0 flex-1">
-              <p className="text-[14px] font-semibold">{i.label}</p>
-              <p className="text-[12.5px] text-muted-foreground">{i.why}</p>
+              <p className="text-[15px] font-semibold">{i.label}</p>
+              <p className="text-[13px] text-muted-foreground">{i.why}</p>
             </div>
             <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
           </button>

@@ -156,13 +156,13 @@ function GridGameInner() {
   return (
     <AppShell showBack>
       <div className="pt-2">
-        <p className="text-xs font-semibold uppercase tracking-[0.2em] text-muted-foreground">
+        <p className="text-muted-foreground type-label">
           Grid Game · {config.word}
         </p>
-        <h1 className="mt-1 font-display text-3xl">
+        <h1 className="mt-1 type-title">
           {phase.kind === "pick" ? `${callerName}'s call` : "Did it land?"}
         </h1>
-        <p className="mt-2 text-sm text-muted-foreground">
+        <p className="mt-2 text-[15px] text-muted-foreground">
           {phase.kind === "pick"
             ? "Tap a square to call your target."
             : `Square ${phase.square} called.`}
@@ -182,7 +182,7 @@ function GridGameInner() {
               disabled={!interactive}
               aria-pressed={active}
               className={cn(
-                "aspect-square rounded-2xl border font-display text-5xl transition",
+                "aspect-square rounded-2xl border type-hero transition",
                 active
                   ? "border-primary bg-primary text-primary-foreground ring-4 ring-primary/30 shadow-lg"
                   : "border-border bg-card text-foreground",
@@ -252,19 +252,19 @@ function PromptCard({
 }) {
   return (
     <div className="mt-6 rounded-2xl border border-primary/40 bg-card p-4 shadow-sm animate-[fade-in_0.2s_ease-out]">
-      <p className="text-center text-xs font-bold uppercase tracking-widest text-muted-foreground">
+      <p className="text-center text-muted-foreground type-label">
         {who}, hit it?
       </p>
       <div className="mt-3 grid grid-cols-2 gap-3">
         <button
           onClick={onYes}
-          className="flex h-14 items-center justify-center gap-2 rounded-xl border border-primary bg-primary text-primary-foreground text-base font-bold uppercase tracking-wide transition"
+          className="type-button flex h-14 items-center justify-center gap-2 rounded-xl border border-primary bg-primary text-primary-foreground transition"
         >
           <Check className="h-5 w-5" /> Yes
         </button>
         <button
           onClick={onNo}
-          className="flex h-14 items-center justify-center gap-2 rounded-xl border border-border bg-card text-foreground text-base font-bold uppercase tracking-wide transition active:bg-muted"
+          className="type-button flex h-14 items-center justify-center gap-2 rounded-xl border border-border bg-card text-foreground transition active:bg-muted"
         >
           <X className="h-5 w-5" /> No
         </button>
@@ -294,7 +294,7 @@ function PlayerLetters({
     >
       <p
         className={cn(
-          "truncate text-[11px] font-bold uppercase tracking-widest",
+          "truncate type-label",
           isCaller ? "text-primary" : "text-muted-foreground",
         )}
       >
@@ -308,7 +308,7 @@ function PlayerLetters({
             <span
               key={`${c}-${i}`}
               className={cn(
-                "flex h-9 w-7 sm:w-8 items-center justify-center rounded-md border font-display text-lg transition-colors",
+                "flex h-9 w-7 sm:w-8 items-center justify-center rounded-md border type-card transition-colors",
                 filled
                   ? "border-destructive bg-destructive text-destructive-foreground"
                   : "border-border bg-background text-muted-foreground/50",
@@ -333,38 +333,38 @@ function SetupView({ onStart }: { onStart: (c: MatchConfig) => void }) {
   return (
     <AppShell showBack>
       <div className="pt-2">
-        <h1 className="font-display text-3xl">Grid Game</h1>
-        <p className="mt-2 text-sm text-muted-foreground">
+        <h1 className="type-title">Grid Game</h1>
+        <p className="mt-2 text-[15px] text-muted-foreground">
           Call your square. Don't get spelled out.
         </p>
       </div>
 
       <div className="mt-6 space-y-5">
         <div>
-          <label className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">
+          <label className="text-muted-foreground type-label">
             Player 1
           </label>
           <Input
             value={p1}
             onChange={(e) => setP1(e.target.value)}
-            className="mt-2 h-12 text-base"
+            className="mt-2 h-12 text-[17px]"
             placeholder="Player 1"
           />
         </div>
         <div>
-          <label className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">
+          <label className="text-muted-foreground type-label">
             Player 2
           </label>
           <Input
             value={p2}
             onChange={(e) => setP2(e.target.value)}
-            className="mt-2 h-12 text-base"
+            className="mt-2 h-12 text-[17px]"
             placeholder="Player 2"
           />
         </div>
 
         <div>
-          <p className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">
+          <p className="text-muted-foreground type-label">
             Word
           </p>
           <div className="mt-2 grid grid-cols-2 gap-3">
@@ -387,7 +387,7 @@ function SetupView({ onStart }: { onStart: (c: MatchConfig) => void }) {
           size="lg"
           disabled={!valid}
           onClick={() => onStart({ p1: p1.trim(), p2: p2.trim(), word })}
-          className="h-14 w-full rounded-xl text-base font-bold uppercase tracking-wide"
+          className="h-14 w-full rounded-xl"
         >
           Start Game
         </Button>
@@ -421,10 +421,10 @@ function WordPill({
           : "border-border bg-card text-foreground",
       )}
     >
-      <p className="font-display text-2xl leading-none">{label}</p>
+      <p className="type-card">{label}</p>
       <p
         className={cn(
-          "mt-1 text-xs font-semibold uppercase tracking-wide",
+          "mt-1 type-label",
           active ? "text-primary-foreground/80" : "text-muted-foreground",
         )}
       >
@@ -477,31 +477,31 @@ function WinnerView({
           />
         </div>
 
-        <p className="mt-6 text-xs font-bold uppercase tracking-[0.3em] text-muted-foreground">
+        <p className="mt-6 text-muted-foreground type-label">
           Winner
         </p>
-        <h1 className="mt-3 font-display text-6xl leading-[0.95] break-words">
+        <h1 className="mt-3 type-hero break-words">
           {winnerName}
         </h1>
 
         <div className="mt-8 w-full rounded-2xl border border-border bg-card p-5">
-          <p className="text-xs font-bold uppercase tracking-widest text-muted-foreground">
+          <p className="text-muted-foreground type-label">
             Final Boards · {word}
           </p>
           <div className="mt-3 grid grid-cols-2 gap-4 text-left">
             <div>
-              <p className="truncate text-xs font-semibold uppercase tracking-wider text-primary">
+              <p className="truncate text-primary type-label">
                 {winnerName}
               </p>
-              <p className="mt-1 font-display text-2xl tracking-widest">
+              <p className="mt-1 font-stats text-[24px] leading-none">
                 {progress(winnerIdx)}
               </p>
             </div>
             <div>
-              <p className="truncate text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+              <p className="truncate text-muted-foreground type-label">
                 {loserName}
               </p>
-              <p className="mt-1 font-display text-2xl tracking-widest text-muted-foreground">
+              <p className="mt-1 font-stats text-[24px] leading-none text-muted-foreground">
                 {progress(winnerIdx === 0 ? 1 : 0)}
               </p>
             </div>
@@ -511,14 +511,14 @@ function WinnerView({
         <div className="mt-8 w-full space-y-3">
           <Button
             onClick={onPlayAgain}
-            className="h-14 w-full rounded-xl text-base font-bold uppercase tracking-wide"
+            className="h-14 w-full rounded-xl"
           >
             Play Again
           </Button>
           <Button
             variant="outline"
             onClick={onNewMatch}
-            className="h-14 w-full rounded-xl text-base font-bold uppercase tracking-wide"
+            className="h-14 w-full rounded-xl"
           >
             New match
           </Button>

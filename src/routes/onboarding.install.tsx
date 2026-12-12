@@ -37,8 +37,8 @@ function OnboardingInstall() {
       <div className="h-11" />
 
       <div className="mt-[52px]">
-        <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-muted-foreground">One more thing</p>
-        <h1 className="mt-2 font-display text-[38px] leading-[1.0] tracking-[-0.01em]">
+        <p className="text-muted-foreground type-label">One more thing</p>
+        <h1 className="mt-2 type-title">
           Put Range Rat<br />on your home screen
         </h1>
         <p className="mt-3 text-[15px] text-muted-foreground leading-[1.45]">
@@ -91,7 +91,7 @@ function OnboardingInstall() {
       <div className="pb-10 pt-6">
         <button
           onClick={() => finish(true)}
-          className="h-14 w-full rounded-[14px] bg-primary text-white font-bold text-[14px] uppercase tracking-[0.06em] active:opacity-90 transition-opacity"
+          className="h-14 w-full rounded-[14px] bg-primary text-white active:opacity-90 transition-opacity type-button"
         >
           I've added it
         </button>

@@ -82,14 +82,14 @@ function OnboardingName() {
         <button onClick={() => navigate({ to: "/onboarding/signup" })} aria-label="Back" className="text-muted-foreground -ml-1 p-1">
           <ChevronLeft className="h-6 w-6" />
         </button>
-        <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-muted-foreground">Step 2 of 3</p>
+        <p className="text-muted-foreground type-label">Step 2 of 3</p>
         <div className="w-8" />
       </div>
 
       {/* Content */}
       <div className="mt-7">
-        <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-muted-foreground">Tell us</p>
-        <h1 className="mt-2 font-display text-[38px] leading-[1.0] tracking-[-0.01em]">
+        <p className="text-muted-foreground type-label">Tell us</p>
+        <h1 className="mt-2 type-title">
           What should<br />we call you?
         </h1>
       </div>
@@ -97,7 +97,7 @@ function OnboardingName() {
       {/* Name inputs */}
       <div className="mt-8 space-y-6">
         <div>
-          <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-muted-foreground mb-2">First name</p>
+          <p className="text-muted-foreground mb-2 type-tag">First name</p>
           <input
             type="text"
             value={firstName}
@@ -108,7 +108,7 @@ function OnboardingName() {
           />
         </div>
         <div>
-          <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-muted-foreground mb-2">Last name</p>
+          <p className="text-muted-foreground mb-2 type-tag">Last name</p>
           <input
             type="text"
             value={lastName}
@@ -117,12 +117,12 @@ function OnboardingName() {
             className="w-full bg-transparent border-0 border-b-2 border-border outline-none font-display text-[40px] leading-none tracking-[-0.01em] pb-1.5 placeholder:text-muted-foreground/30"
           />
         </div>
-        <p className="text-[12px] text-muted-foreground">Your first name is used in games. Both appear on your profile.</p>
+        <p className="text-[13px] text-muted-foreground">Your first name is used in games. Both appear on your profile.</p>
       </div>
 
       {/* Handedness */}
       <div className="mt-8">
-        <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-muted-foreground mb-2.5">You play</p>
+        <p className="text-muted-foreground mb-2.5 type-label">You play</p>
         <div className="grid grid-cols-2 gap-2.5">
           {(["right", "left"] as const).map(h => (
             <button
@@ -131,8 +131,8 @@ function OnboardingName() {
               aria-pressed={hand === h}
               className={
                 hand === h
-                  ? "h-16 rounded-[14px] bg-primary text-white font-bold text-[14.5px] uppercase tracking-[0.06em] transition-colors"
-                  : "h-16 rounded-[14px] bg-card border border-border text-foreground font-bold text-[14.5px] uppercase tracking-[0.06em] transition-colors active:bg-muted"
+                  ? "h-16 rounded-[14px] bg-primary text-white transition-colors type-button"
+                  : "h-16 rounded-[14px] bg-card border border-border text-foreground transition-colors active:bg-muted type-button"
               }
             >
               {h === "right" ? "Righty" : "Lefty"}
@@ -144,7 +144,7 @@ function OnboardingName() {
       {/* Handicap */}
       <div className="mt-8">
         <div className="flex items-baseline justify-between mb-2">
-          <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-muted-foreground">Handicap index</p>
+          <p className="text-muted-foreground type-label">Handicap index</p>
           <p className="text-[11px] text-muted-foreground">Optional</p>
         </div>
         <input
@@ -158,7 +158,7 @@ function OnboardingName() {
           }`}
         />
         {!handicapValid && (
-          <p className="mt-1.5 text-[12px] text-destructive font-medium">Enter a valid handicap index (+10 to 54).</p>
+          <p className="mt-1.5 text-[13px] text-destructive font-medium">Enter a valid handicap index (+10 to 54).</p>
         )}
       </div>
 
@@ -168,7 +168,7 @@ function OnboardingName() {
         <button
           onClick={handleContinue}
           disabled={!firstName.trim() || saving || !handicapValid}
-          className="h-14 w-full rounded-[14px] bg-primary text-white font-bold text-[14px] uppercase tracking-[0.06em] disabled:opacity-40 active:opacity-90 transition-opacity"
+          className="h-14 w-full rounded-[14px] bg-primary text-white disabled:opacity-40 active:opacity-90 transition-opacity type-button"
         >
           {saving ? (
             <span className="flex items-center justify-center gap-2">

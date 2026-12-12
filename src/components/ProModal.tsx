@@ -60,18 +60,18 @@ export function ProModal({ open, onClose, reason, feature }: ProModalProps) {
         </div>
 
         {/* Label */}
-        <div className="inline-flex items-center gap-1.5 bg-gold-bg border border-gold-border text-gold rounded-full px-3 py-1 text-[11px] font-bold uppercase tracking-[0.14em] mb-3">
+        <div className="inline-flex items-center gap-1.5 bg-gold-bg border border-gold-border text-gold rounded-full px-3 py-1 mb-3 type-chip">
           <Zap className="h-3 w-3" />
           Range Rat Pro
         </div>
 
         {/* Heading */}
-        <h2 className="font-display text-[34px] leading-[0.95] tracking-[-0.015em] mb-2">
-          Unlock the<br />full game.
+        <h2 className="type-title mb-2">
+          Unlock the<br />full game
         </h2>
 
         {/* Reason */}
-        <p className="text-[14px] text-muted-foreground mb-5 leading-relaxed">
+        <p className="text-[15px] text-muted-foreground mb-5 leading-relaxed">
           {reason ?? "Upgrade to Pro for unlimited saves and every feature."}
         </p>
 
@@ -90,13 +90,13 @@ export function ProModal({ open, onClose, reason, feature }: ProModalProps) {
         <button
           type="button"
           onClick={handleUpgrade}
-          className="h-14 w-full rounded-[14px] bg-primary text-primary-foreground font-bold text-[14px] uppercase tracking-[0.06em] active:opacity-90 transition-opacity"
+          className="h-14 w-full rounded-[14px] bg-primary text-primary-foreground active:opacity-90 transition-opacity type-button"
         >
           Upgrade to Pro
         </button>
 
         {founding ? (
-          <p className="mt-3 text-center text-[12px] text-muted-foreground">
+          <p className="mt-3 text-center text-[13px] text-muted-foreground">
             <span className="font-semibold text-gold">Founding member: {foundingPrice(founding)}/mo {foundingTerm(founding)}.</span>
             {foundingSpots(founding) ? ` ${foundingSpots(founding)}.` : ""} Cancel anytime.
           </p>

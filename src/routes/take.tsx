@@ -47,7 +47,7 @@ function TakePage() {
   if (!shared) {
     return (
       <Frame>
-        <h1 className="mt-10 text-center font-display text-[34px] leading-[1.05]">This link isn't working</h1>
+        <h1 className="mt-10 text-center type-title">This link isn't working</h1>
         <p className="mt-3 text-center text-[15px] text-muted-foreground">
           It may have been cut off when it was sent. You can still take every Range Rat test on the Test tab.
         </p>
@@ -71,8 +71,8 @@ function TakePage() {
 
   return (
     <Frame>
-      <p className="mt-8 text-center text-[12px] font-bold uppercase tracking-[0.2em] text-muted-foreground">{def.name}</p>
-      <h1 className="mt-3 text-center font-display text-[34px] leading-[1.05]">
+      <p className="mt-8 text-center text-muted-foreground type-label">{def.name}</p>
+      <h1 className="mt-3 text-center type-title">
         {name ? `${name} scored` : "A friend scored"}
       </h1>
       <p className="mt-1 text-center font-stats text-[96px] leading-none tabular-nums text-primary">
@@ -80,18 +80,18 @@ function TakePage() {
       </p>
       <div className="mt-3 flex justify-center gap-2">
         <span className={cn(
-          "rounded-full px-3 py-1 text-[11px] font-bold uppercase tracking-[0.1em]",
+          "rounded-full px-3 py-1 type-chip",
           passed ? "bg-ok/15 text-ok" : "border border-border bg-muted text-muted-foreground",
         )}>
           {passed ? "Passed" : `Pass is ${mark}`}
         </span>
-        <span className="rounded-full border border-border bg-muted px-3 py-1 text-[11px] font-bold uppercase tracking-[0.1em] text-muted-foreground tabular-nums">
+        <span className="rounded-full border border-border bg-muted px-3 py-1 text-muted-foreground tabular-nums type-chip">
           {pct}% {config.testId === "fairway" ? "fairways" : "inside"}
         </span>
       </div>
 
       <div className="mt-6 rounded-2xl border border-border bg-card p-4">
-        <p className="text-[12px] font-bold uppercase tracking-[0.16em] text-muted-foreground">Same test, same setup</p>
+        <p className="text-muted-foreground type-label">Same test, same setup</p>
         <div className="mt-2.5 flex flex-wrap gap-2">
           {setup.map((s) => (
             <span key={s} className="rounded-full border border-border bg-background px-3 py-1 text-[13px] font-semibold tabular-nums">{s}</span>
@@ -104,7 +104,7 @@ function TakePage() {
         )}
       </div>
 
-      <h2 className="mt-7 text-center font-display text-[30px] leading-[1.05]">Can you beat it?</h2>
+      <h2 className="mt-7 text-center type-title">Can you beat it?</h2>
       <p className="mt-2 text-center text-[15px] text-muted-foreground">
         One tap per ball at the range or on a sim. Free to take.
       </p>
@@ -134,12 +134,12 @@ function Footer({ label, onGo, onSignIn }: { label: string; onGo: () => void; on
       <button
         type="button"
         onClick={onGo}
-        className="h-14 w-full rounded-[14px] bg-primary text-primary-foreground font-bold text-[15px] uppercase tracking-[0.06em] active:opacity-90"
+        className="h-14 w-full rounded-[14px] bg-primary text-primary-foreground active:opacity-90 type-button"
       >
         {label}
       </button>
       {onSignIn && (
-        <p className="mt-4 text-center text-[14px] text-muted-foreground">
+        <p className="mt-4 text-center text-[15px] text-muted-foreground">
           Have an account?{" "}
           <button type="button" onClick={onSignIn} className="text-primary font-semibold p-2 -m-2">Sign in</button>
         </p>

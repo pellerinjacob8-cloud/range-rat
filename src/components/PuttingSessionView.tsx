@@ -69,8 +69,8 @@ function DetailsDropdown({ why, good }: { why: string; good: string }) {
       </button>
       {open && (
         <div className="mt-1 rounded-[14px] border border-border bg-card px-4 py-3">
-          <p className="text-[13.5px] leading-snug text-muted-foreground"><span className="font-bold text-foreground">Why: </span>{why}</p>
-          <p className="mt-1.5 text-[13.5px] leading-snug text-muted-foreground"><span className="font-bold text-foreground">Good: </span>{good}</p>
+          <p className="text-[13px] leading-snug text-muted-foreground"><span className="font-bold text-foreground">Why: </span>{why}</p>
+          <p className="mt-1.5 text-[13px] leading-snug text-muted-foreground"><span className="font-bold text-foreground">Good: </span>{good}</p>
         </div>
       )}
     </div>
@@ -174,15 +174,15 @@ export function PuttingSessionView({
     return (
       <AppShell showBack onBack={onQuit}>
         <div className="flex flex-col items-center pt-10 text-center">
-          <p className="text-[13px] font-bold uppercase tracking-[0.2em] text-primary">
+          <p className="text-primary type-label">
             {categoryLabel(lastStation.category)}
           </p>
-          <h1 className="mt-2 font-display text-[48px] leading-none">{lastStation.minFt}-{lastStation.maxFt} ft</h1>
+          <h1 className="mt-2 font-stats text-[56px] leading-none">{lastStation.minFt}-{lastStation.maxFt} ft</h1>
 
           <div className="mt-6 w-full space-y-2">
             {lastStation.sets.map((s, i) => (
               <div key={i} className="rounded-xl border border-border bg-card px-4 py-3 flex items-center gap-3">
-                <p className="text-[11px] font-bold uppercase tracking-[0.1em] text-muted-foreground shrink-0 w-12 text-left">Set {i + 1}</p>
+                <p className="text-muted-foreground shrink-0 w-12 text-left type-label">Set {i + 1}</p>
                 <div className="flex-1 flex justify-center">
                   <BallRow makes={s.makes} ballCount={s.ballCount} />
                 </div>
@@ -193,13 +193,13 @@ export function PuttingSessionView({
 
           <div className="mt-6 rounded-2xl border border-border bg-card px-8 py-5">
             <p className="font-stats text-[40px] leading-none tabular-nums text-primary">{summary.makes}/{summary.attempts}</p>
-            <p className="mt-1 text-[14px] font-bold uppercase tracking-[0.1em] text-muted-foreground">{summary.pct}%</p>
+            <p className="mt-1 text-muted-foreground type-label">{summary.pct}%</p>
           </div>
 
           <div className="mt-8 w-full">
             <Button
               onClick={() => { setShowStationSummary(false); setLastStation(null); }}
-              className="h-14 w-full rounded-xl text-base font-bold uppercase tracking-wide"
+              className="h-14 w-full rounded-xl"
             >
               {isFinalPlannedStation && !isUnlimited ? "See Results" : "Move to Next Station"}
             </Button>
@@ -215,20 +215,20 @@ export function PuttingSessionView({
     return (
       <AppShell showBack onBack={onQuit}>
         <div className="flex flex-col items-center pt-10 text-center">
-          <p className="text-[13px] font-bold uppercase tracking-[0.2em] text-muted-foreground">Ladder Complete</p>
-          <h1 className="mt-2 font-display text-[38px] leading-tight">Keep going,<br />or call it?</h1>
+          <p className="text-muted-foreground type-label">Ladder Complete</p>
+          <h1 className="mt-2 type-title">Keep going,<br />or call it?</h1>
           <div className="mt-6 rounded-2xl border border-border bg-card px-8 py-5">
             <p className="font-stats text-[40px] leading-none tabular-nums text-primary">{summary.makes}/{summary.attempts}</p>
-            <p className="mt-1 text-[14px] font-bold uppercase tracking-[0.1em] text-muted-foreground">{summary.pct}% so far</p>
+            <p className="mt-1 text-muted-foreground type-label">{summary.pct}% so far</p>
           </div>
           <div className="mt-8 w-full space-y-3">
-            <Button onClick={extendLadder} className="h-14 w-full rounded-xl text-base font-bold uppercase tracking-wide">
+            <Button onClick={extendLadder} className="h-14 w-full rounded-xl">
               Keep Going
             </Button>
             <button
               type="button"
               onClick={() => onFinish(results)}
-              className="h-12 w-full rounded-xl border border-border bg-card text-sm font-bold uppercase tracking-wide text-muted-foreground transition active:bg-muted"
+              className="h-12 w-full rounded-xl border border-border bg-card text-muted-foreground transition active:bg-muted type-button"
             >
               Finish Session
             </button>
@@ -247,19 +247,19 @@ export function PuttingSessionView({
     return (
       <AppShell showBack onBack={onQuit}>
         <div className="flex flex-col min-h-[calc(100vh-10rem)] pt-6">
-          <p className="text-[13px] font-bold uppercase tracking-[0.2em] text-muted-foreground">
+          <p className="text-muted-foreground type-label">
             Station {stationIdx + 1} of {stations.length}
           </p>
 
           <div className="flex flex-1 flex-col items-center justify-center text-center px-2">
-            <p className="text-[15px] font-bold uppercase tracking-[0.2em] text-primary">
+            <p className="text-primary type-button">
               {categoryLabel(station.category)}
             </p>
             {/* clamp keeps "48-52 ft" from wrapping on 375px screens */}
-            <h1 className="mt-3 font-display leading-none tracking-[-0.01em] text-[clamp(56px,19vw,80px)]">
+            <h1 className="mt-3 font-stats leading-none text-[clamp(56px,19vw,80px)]">
               {stationLabel(station)}
             </h1>
-            <p className="mt-2 font-display text-[24px] leading-tight text-primary">{stationBreakLabel(station)}</p>
+            <p className="mt-2 type-card text-primary">{stationBreakLabel(station)}</p>
 
             <div className="mt-8 w-full max-w-[320px] rounded-2xl border border-primary/25 bg-primary/5 px-5 py-4">
               <div className="flex items-start gap-3 text-left">
@@ -267,7 +267,7 @@ export function PuttingSessionView({
                   <MapPin className="h-4 w-4 text-primary" />
                 </span>
                 <div>
-                  <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-primary">Find your putt</p>
+                  <p className="text-primary type-label">Find your putt</p>
                   <p className="mt-1 text-[15px] leading-relaxed text-foreground">
                     {stationTip(station)}
                   </p>
@@ -279,7 +279,7 @@ export function PuttingSessionView({
               <DetailsDropdown key={stationIdx} {...stationGuide(station)} />
             </div>
 
-            <div className="mt-6 flex items-center gap-2 text-[14px] font-semibold text-muted-foreground">
+            <div className="mt-6 flex items-center gap-2 text-[15px] font-semibold text-muted-foreground">
               <Flag className="h-4 w-4 text-primary" />
               {SETS_PER_STATION} sets · {config.ballCount} balls each
               {station.category === "long" && <span>· inside {LONG_TARGET_FT} ft counts</span>}
@@ -289,7 +289,7 @@ export function PuttingSessionView({
           <div className="pb-10">
             <Button
               onClick={() => setStationStarted(true)}
-              className="h-16 w-full rounded-[14px] text-[15px] font-bold uppercase tracking-[0.06em] active:opacity-90 transition-opacity"
+              className="h-16 w-full rounded-[14px] active:opacity-90 transition-opacity type-button"
             >
               I'm at My Putt · Start
             </Button>
@@ -305,16 +305,16 @@ export function PuttingSessionView({
     <AppShell showBack onBack={onQuit}>
       <div className="flex flex-col min-h-[calc(100vh-10rem)] pt-6">
         <div className="flex items-center justify-between">
-          <p className="text-[13px] font-bold uppercase tracking-[0.2em] text-muted-foreground">
+          <p className="text-muted-foreground type-label">
             Station {stationIdx + 1} of {stations.length}
           </p>
         </div>
 
         <div className="flex flex-1 flex-col items-center justify-center text-center px-2 py-8">
-          <p className="text-[13px] font-bold uppercase tracking-[0.2em] text-primary">
+          <p className="text-primary type-label">
             {categoryLabel(station.category)}
           </p>
-          <h1 className="mt-2 font-display text-[64px] leading-none">{stationLabel(station)}</h1>
+          <h1 className="mt-2 font-stats text-[64px] leading-none">{stationLabel(station)}</h1>
           <p className="mt-1 text-[15px] font-bold text-muted-foreground">{stationBreakLabel(station)}</p>
 
           {/* Set progress: big, unmissable, with a segment tracker underneath. */}
@@ -335,7 +335,7 @@ export function PuttingSessionView({
             </div>
             {setPrompt(setNumber, setNumber === SETS_PER_STATION) && (
               <p className={cn(
-                "text-[13px] font-bold uppercase tracking-[0.12em]",
+                "type-label",
                 setNumber === SETS_PER_STATION ? "text-gold" : "text-muted-foreground",
               )}>
                 {setPrompt(setNumber, setNumber === SETS_PER_STATION)}
@@ -386,7 +386,7 @@ export function PuttingSessionView({
               onClick={() => tapMakes(0)}
               aria-pressed={pending === 0}
               className={cn(
-                "h-12 w-full rounded-xl border-2 text-[13px] font-bold uppercase tracking-[0.1em] transition-colors",
+                "h-12 w-full rounded-xl border-2 transition-colors type-chip",
                 pending === 0
                   ? "border-primary bg-primary text-primary-foreground"
                   : "border-dashed border-border bg-transparent text-muted-foreground active:bg-muted",

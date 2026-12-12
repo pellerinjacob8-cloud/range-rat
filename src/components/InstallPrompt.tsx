@@ -84,15 +84,15 @@ export function InstallPrompt() {
             <X className="h-5 w-5" />
           </button>
         </div>
-        <h2 className="mt-4 font-display text-[26px] leading-[1.05]">Put Range Rat on your home screen</h2>
-        <p className="mt-2 text-[14px] text-muted-foreground leading-relaxed">
+        <h2 className="mt-4 type-card">Put Range Rat on your home screen</h2>
+        <p className="mt-2 text-[15px] text-muted-foreground leading-relaxed">
           One tap to open it next time you're at the range.
         </p>
 
         {showNative ? (
           <button
             onClick={install}
-            className="mt-5 h-14 w-full rounded-[14px] bg-primary text-white font-bold text-[14px] uppercase tracking-[0.06em] active:opacity-90 transition-opacity flex items-center justify-center gap-2"
+            className="mt-5 h-14 w-full rounded-[14px] bg-primary text-white active:opacity-90 transition-opacity flex items-center justify-center gap-2 type-button"
           >
             <Smartphone className="h-4 w-4" /> Add to Home Screen
           </button>
@@ -151,7 +151,7 @@ export function InstallPrompt() {
 
         <button
           onClick={added}
-          className="mt-4 h-12 w-full rounded-[14px] border border-border bg-card text-foreground font-bold text-[13px] uppercase tracking-[0.06em] active:bg-muted transition-colors flex items-center justify-center gap-2"
+          className="mt-4 h-12 w-full rounded-[14px] border border-border bg-card text-foreground active:bg-muted transition-colors flex items-center justify-center gap-2 type-chip"
         >
           <Check className="h-4 w-4" /> I've added it
         </button>
