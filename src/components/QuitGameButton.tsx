@@ -25,7 +25,7 @@ export function QuitGameButton({ onBeforeQuit, label = "Quit Game" }: QuitGameBu
       <AlertDialogTrigger asChild>
         <button
           type="button"
-          className="flex w-full items-center justify-center gap-2 rounded-xl border border-border bg-card px-4 py-3 text-sm font-bold uppercase tracking-wide text-muted-foreground transition active:scale-[0.99] active:text-destructive"
+          className="flex w-full items-center justify-center gap-2 rounded-xl border border-border bg-card px-4 py-3 text-sm font-bold uppercase tracking-wide text-muted-foreground transition active:text-destructive"
         >
           <Flag className="h-4 w-4" /> {label}
         </button>

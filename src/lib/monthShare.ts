@@ -64,8 +64,8 @@ export async function drawMonthCard(events: ActivityEvent[], year: number, month
   ctx.font = '700 34px "Inter Tight", system-ui, sans-serif';
   spaced(ctx, "MY GOLF MONTH", W / 2, 320, 7);
   ctx.fillStyle = WHITE;
-  ctx.font = '400 104px "Instrument Serif", Georgia, serif';
-  ctx.fillText(`${MONTHS[month]} ${year}`, W / 2, 440);
+  ctx.font = '700 104px "Barlow Condensed", Impact, sans-serif';
+  ctx.fillText(`${MONTHS[month]} ${year}`.toUpperCase(), W / 2, 440);
 
   // White panel so navy "played" days stand out
   const rows = monthGrid(year, month);

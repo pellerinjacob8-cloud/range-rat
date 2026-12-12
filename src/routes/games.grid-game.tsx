@@ -182,7 +182,7 @@ function GridGameInner() {
               disabled={!interactive}
               aria-pressed={active}
               className={cn(
-                "aspect-square rounded-2xl border font-display text-5xl transition active:scale-[0.97]",
+                "aspect-square rounded-2xl border font-display text-5xl transition",
                 active
                   ? "border-primary bg-primary text-primary-foreground ring-4 ring-primary/30 shadow-lg"
                   : "border-border bg-card text-foreground",
@@ -258,13 +258,13 @@ function PromptCard({
       <div className="mt-3 grid grid-cols-2 gap-3">
         <button
           onClick={onYes}
-          className="flex h-14 items-center justify-center gap-2 rounded-xl border border-primary bg-primary text-primary-foreground text-base font-bold uppercase tracking-wide transition active:scale-[0.99]"
+          className="flex h-14 items-center justify-center gap-2 rounded-xl border border-primary bg-primary text-primary-foreground text-base font-bold uppercase tracking-wide transition"
         >
           <Check className="h-5 w-5" /> Yes
         </button>
         <button
           onClick={onNo}
-          className="flex h-14 items-center justify-center gap-2 rounded-xl border border-border bg-card text-foreground text-base font-bold uppercase tracking-wide transition active:scale-[0.99] active:bg-muted"
+          className="flex h-14 items-center justify-center gap-2 rounded-xl border border-border bg-card text-foreground text-base font-bold uppercase tracking-wide transition active:bg-muted"
         >
           <X className="h-5 w-5" /> No
         </button>
@@ -415,7 +415,7 @@ function WordPill({
       onClick={onClick}
       aria-pressed={active}
       className={cn(
-        "rounded-2xl border p-4 text-left transition active:scale-[0.99]",
+        "rounded-2xl border p-4 text-left transition",
         active
           ? "border-primary bg-primary text-primary-foreground"
           : "border-border bg-card text-foreground",

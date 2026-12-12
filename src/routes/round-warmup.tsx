@@ -236,7 +236,7 @@ function RoundWarmUpPage() {
           <button
             type="button"
             onClick={commitTime}
-            className="h-14 w-full rounded-2xl bg-primary text-base font-bold text-primary-foreground transition active:scale-[0.99] active:opacity-90"
+            className="h-14 w-full rounded-2xl bg-primary text-base font-bold text-primary-foreground transition active:opacity-90"
           >
             Enter Time
           </button>
@@ -255,7 +255,7 @@ function RoundWarmUpPage() {
               type="button"
               onClick={() => setDuration(d)}
               className={cn(
-                "flex w-full items-center gap-3.5 rounded-[18px] p-4 border text-left transition active:scale-[0.99]",
+                "flex w-full items-center gap-3.5 rounded-[18px] p-4 border text-left transition",
                 isActive
                   ? "bg-primary text-primary-foreground border-primary shadow-[0_10px_25px_-16px_rgba(13,45,90,0.5)]"
                   : "bg-card text-foreground border-border"
@@ -362,7 +362,7 @@ function RoundWarmUpPage() {
                 type="button"
                 onClick={startCustom}
                 disabled={customTotal === 0}
-                className="h-14 w-full rounded-2xl bg-primary text-base font-bold text-primary-foreground transition active:scale-[0.99] active:opacity-90 disabled:opacity-40"
+                className="h-14 w-full rounded-2xl bg-primary text-base font-bold text-primary-foreground transition active:opacity-90 disabled:opacity-40"
               >
                 Start Warm Up
               </button>
@@ -532,7 +532,7 @@ function ChecklistView({ duration, done, setDone, onReset, teeTime, bag }: Check
                         type="button"
                         onClick={() => toggle(it.id)}
                         className={cn(
-                          "w-full rounded-2xl border p-4 text-left transition active:scale-[0.99]",
+                          "w-full rounded-2xl border p-4 text-left transition",
                           isDone ? "border-border bg-muted" : "border-border bg-card",
                         )}
                       >
@@ -590,7 +590,7 @@ function ChecklistView({ duration, done, setDone, onReset, teeTime, bag }: Check
             <button
               type="button"
               onClick={handleComplete}
-              className="w-full rounded-2xl bg-primary py-4 text-base font-bold text-primary-foreground transition active:scale-[0.99] active:opacity-90"
+              className="w-full rounded-2xl bg-primary py-4 text-base font-bold text-primary-foreground transition active:opacity-90"
             >
               Complete Warm Up
             </button>
@@ -598,7 +598,7 @@ function ChecklistView({ duration, done, setDone, onReset, teeTime, bag }: Check
           <button
             type="button"
             onClick={() => { clearActiveSession(); navigate({ to: "/" }); }}
-            className="w-full rounded-2xl border border-border bg-card py-4 text-base font-semibold text-muted-foreground transition active:scale-[0.99]"
+            className="w-full rounded-2xl border border-border bg-card py-4 text-base font-semibold text-muted-foreground transition"
           >
             Quit Warm Up
           </button>

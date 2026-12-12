@@ -485,7 +485,7 @@ function PuttingCombineCard({ attempts, onStart }: { attempts: CustomTestAttempt
     <button
       type="button"
       onClick={onStart}
-      className="w-full rounded-[22px] border-2 border-primary bg-card p-4 text-left transition active:scale-[0.99]"
+      className="w-full rounded-[22px] border-2 border-primary bg-card p-4 text-left transition"
     >
       <div className="flex items-center gap-3.5">
         <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-primary text-primary-foreground">
@@ -637,7 +637,7 @@ function CombineCard({ attempts, isPro }: { attempts: CombineAttempt[]; isPro: b
     <button
       type="button"
       onClick={() => navigate({ to: "/combine" })}
-      className="w-full rounded-[22px] bg-primary p-4 text-left shadow-[0_12px_30px_-14px_rgba(13,45,90,0.5)] transition active:scale-[0.99]"
+      className="w-full rounded-[22px] bg-primary p-4 text-left shadow-[0_12px_30px_-14px_rgba(13,45,90,0.5)] transition"
     >
       <div className="flex items-center gap-3.5">
         <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-white/[0.18] bg-white/10">
@@ -1459,7 +1459,7 @@ function PadBtn({ children, onClick, Icon, primary }: { children: React.ReactNod
       type="button"
       onClick={onClick}
       className={cn(
-        "flex h-[92px] flex-col items-center justify-center gap-1 rounded-[20px] border text-[15px] font-bold uppercase tracking-[0.06em] transition active:scale-[0.96] select-none",
+        "flex h-[92px] flex-col items-center justify-center gap-1 rounded-[20px] border text-[15px] font-bold uppercase tracking-[0.06em] transition select-none",
         primary
           ? "border-ok bg-ok text-white shadow-[0_10px_24px_-12px_rgba(0,0,0,0.45)]"
           : "border-border bg-card text-foreground active:bg-muted",

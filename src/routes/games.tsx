@@ -41,7 +41,7 @@ function GamesPage() {
         {/* Closest to Pin, free */}
         <Link
           to="/games/closest-to-pin"
-          className="group block rounded-2xl border border-border bg-card p-5 shadow-sm transition active:scale-[0.99]"
+          className="group block rounded-2xl border border-border bg-card p-5 shadow-sm transition"
         >
           <div className="flex items-center gap-4">
             <div className="flex h-[52px] w-[52px] shrink-0 items-center justify-center rounded-xl bg-primary text-primary-foreground">
@@ -62,7 +62,7 @@ function GamesPage() {
         <Link
           to="/chipping"
           search={{ play: "updown" }}
-          className="group block rounded-2xl border border-border bg-card p-5 shadow-sm transition active:scale-[0.99]"
+          className="group block rounded-2xl border border-border bg-card p-5 shadow-sm transition"
         >
           <div className="flex items-center gap-4">
             <div className="flex h-[52px] w-[52px] shrink-0 items-center justify-center rounded-xl bg-primary text-primary-foreground">
@@ -83,7 +83,7 @@ function GamesPage() {
         {isPro ? (
           <Link
             to="/games/grid-game"
-            className="group block rounded-2xl border border-border bg-card p-5 shadow-sm transition active:scale-[0.99]"
+            className="group block rounded-2xl border border-border bg-card p-5 shadow-sm transition"
           >
             <div className="flex items-center gap-4">
               <div className="flex h-[52px] w-[52px] shrink-0 items-center justify-center rounded-xl bg-primary text-primary-foreground">
@@ -103,7 +103,7 @@ function GamesPage() {
           <button
             type="button"
             onClick={() => setProFeature("Grid Game")}
-            className="w-full rounded-2xl border border-border bg-card p-5 shadow-sm text-left active:scale-[0.99] transition relative overflow-hidden"
+            className="w-full rounded-2xl border border-border bg-card p-5 shadow-sm text-left transition relative overflow-hidden"
           >
             <div className="absolute top-3 right-3 flex items-center gap-1 rounded-full bg-gold-bg border border-gold-border px-2 py-0.5">
               <Lock className="h-3 w-3 text-gold" />
@@ -129,7 +129,7 @@ function GamesPage() {
         {isPro ? (
           <Link
             to="/games/fairway-game"
-            className="group block rounded-2xl border border-border bg-card p-5 shadow-sm transition active:scale-[0.99]"
+            className="group block rounded-2xl border border-border bg-card p-5 shadow-sm transition"
           >
             <div className="flex items-center gap-4">
               <div className="flex h-[52px] w-[52px] shrink-0 items-center justify-center rounded-xl bg-primary text-primary-foreground">
@@ -149,7 +149,7 @@ function GamesPage() {
           <button
             type="button"
             onClick={() => setProFeature("Fairway Game")}
-            className="w-full rounded-2xl border border-border bg-card p-5 shadow-sm text-left active:scale-[0.99] transition relative overflow-hidden"
+            className="w-full rounded-2xl border border-border bg-card p-5 shadow-sm text-left transition relative overflow-hidden"
           >
             <div className="absolute top-3 right-3 flex items-center gap-1 rounded-full bg-gold-bg border border-gold-border px-2 py-0.5">
               <Zap className="h-3 w-3 text-gold" />
@@ -175,7 +175,7 @@ function GamesPage() {
         {isPro ? (
           <Link
             to="/play"
-            className="group block rounded-2xl border border-border bg-card p-5 shadow-sm transition active:scale-[0.99]"
+            className="group block rounded-2xl border border-border bg-card p-5 shadow-sm transition"
           >
             <div className="flex items-center gap-4">
               <div className="flex h-[52px] w-[52px] shrink-0 items-center justify-center rounded-xl bg-primary text-primary-foreground">
@@ -195,7 +195,7 @@ function GamesPage() {
           <button
             type="button"
             onClick={() => setProFeature("Random Practice")}
-            className="w-full rounded-2xl border border-border bg-card p-5 shadow-sm text-left active:scale-[0.99] transition relative overflow-hidden"
+            className="w-full rounded-2xl border border-border bg-card p-5 shadow-sm text-left transition relative overflow-hidden"
           >
             <div className="absolute top-3 right-3 flex items-center gap-1 rounded-full bg-gold-bg border border-gold-border px-2 py-0.5">
               <Zap className="h-3 w-3 text-gold" />

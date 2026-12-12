@@ -157,7 +157,7 @@ function SoloPage() {
           <button
             type="button"
             onClick={() => { clearActiveSession(); navigate({ to: "/" }); }}
-            className="flex w-full items-center justify-center gap-2 rounded-xl border border-border bg-card px-4 py-3 text-sm font-bold uppercase tracking-wide text-muted-foreground transition active:scale-[0.99]"
+            className="flex w-full items-center justify-center gap-2 rounded-xl border border-border bg-card px-4 py-3 text-sm font-bold uppercase tracking-wide text-muted-foreground transition"
           >
             <Flag className="h-4 w-4" /> Done
           </button>
@@ -251,14 +251,14 @@ function SoloPage() {
               setSummary(true);
             }}
             disabled={total === 0}
-            className="flex w-full items-center justify-center gap-2 rounded-xl border border-white/15 bg-white/[0.06] px-4 py-3 text-sm font-bold uppercase tracking-wide text-white/70 transition active:scale-[0.99] disabled:opacity-50"
+            className="flex w-full items-center justify-center gap-2 rounded-xl border border-white/15 bg-white/[0.06] px-4 py-3 text-sm font-bold uppercase tracking-wide text-white/70 transition disabled:opacity-50"
           >
             <Trophy className="h-4 w-4" /> End Session
           </button>
           <button
             type="button"
             onClick={() => { clearActiveSession(); navigate({ to: "/" }); }}
-            className="flex w-full items-center justify-center gap-2 rounded-xl border border-white/10 bg-transparent px-4 py-3 text-sm font-bold uppercase tracking-wide text-white/40 transition active:scale-[0.99]"
+            className="flex w-full items-center justify-center gap-2 rounded-xl border border-white/10 bg-transparent px-4 py-3 text-sm font-bold uppercase tracking-wide text-white/40 transition"
           >
             Quit
           </button>

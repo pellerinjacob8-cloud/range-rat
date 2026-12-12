@@ -233,7 +233,6 @@ export async function loadFonts(): Promise<void> {
   try {
     await Promise.all([
       document.fonts.load('700 120px "Barlow Condensed"'),
-      document.fonts.load('400 80px "Instrument Serif"'),
       document.fonts.load('700 40px "Inter Tight"'),
     ]);
   } catch {}
@@ -290,16 +289,16 @@ export async function drawScoreCard(s: SharedScore): Promise<Blob | null> {
 
   if (s.name) {
     ctx.fillStyle = WHITE;
-    ctx.font = '400 72px "Instrument Serif", Georgia, serif';
-    ctx.fillText(`${s.name} scored`, CARD_W / 2, 530);
+    ctx.font = '700 72px "Barlow Condensed", Impact, sans-serif';
+    ctx.fillText(`${s.name} scored`.toUpperCase(), CARD_W / 2, 530, CARD_W - 160);
   }
 
   ctx.fillStyle = WHITE;
   ctx.font = '700 380px "Barlow Condensed", Impact, sans-serif';
   ctx.fillText(String(s.overall), CARD_W / 2, 880);
 
-  ctx.font = '400 92px "Instrument Serif", Georgia, serif';
-  ctx.fillText(skillLabel(s.overall), CARD_W / 2, 1000);
+  ctx.font = '700 92px "Barlow Condensed", Impact, sans-serif';
+  ctx.fillText(skillLabel(s.overall).toUpperCase(), CARD_W / 2, 1000);
 
   ctx.font = '700 30px "Inter Tight", system-ui, sans-serif';
   const tag = s.monitor ? "LAUNCH MONITOR" : "AT THE RANGE";
@@ -340,8 +339,8 @@ export async function drawScoreCard(s: SharedScore): Promise<Blob | null> {
 
   ctx.textAlign = "center";
   ctx.fillStyle = WHITE;
-  ctx.font = '400 96px "Instrument Serif", Georgia, serif';
-  ctx.fillText("Can you beat it?", CARD_W / 2, 1720);
+  ctx.font = '700 96px "Barlow Condensed", Impact, sans-serif';
+  ctx.fillText("CAN YOU BEAT IT?", CARD_W / 2, 1720);
   ctx.fillStyle = SOFT;
   ctx.font = '600 38px "Inter Tight", system-ui, sans-serif';
   ctx.fillText("rangeratapp.com", CARD_W / 2, 1800);
