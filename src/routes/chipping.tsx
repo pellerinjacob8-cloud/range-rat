@@ -231,7 +231,7 @@ function ChippingHome({ history, loaded, onStart, onUpDown }: {
         <button
           type="button"
           onClick={onUpDown}
-          className="mt-5 w-full rounded-[22px] bg-primary p-4 text-left shadow-[0_12px_30px_-14px_rgba(13,45,90,0.5)] transition active:scale-[0.99]"
+          className="mt-5 w-full rounded-[22px] bg-primary p-4 text-left shadow-[0_12px_30px_-14px_rgba(13,45,90,0.5)] transition"
         >
           <div className="flex items-center gap-3.5">
             <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-white/[0.18] bg-white/10">

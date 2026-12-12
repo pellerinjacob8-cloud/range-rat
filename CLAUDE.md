@@ -172,6 +172,11 @@ Pro is checked with `isPro` from `src/context/AuthContext.tsx` (reads `profiles.
 - Handicap trend on Profile has range tabs 1M, 3M (default), 6M, YTD, 1Y, All (`HandicapTrend` in `profile.tsx`); the line starts at the index held on the range's first day and the top line reads "Down 1.4 since Sep 6".
 - Rounds vs index (`supabase-migration-rounds.sql`): `handicap_history.kind` is `round` (course or sim, 9 or 18, optional stats, no handicap) or `index` (Update index button, onboarding). Range Rat is not a handicap tracker. Sim rounds never store putts and stay out of round stat tiles, stat detail and Built for you; only course rounds feed those. The handicap trend reads index rows only.
 
+## Fonts and press feel (2026-12-12)
+
+- Two fonts, matching the TikTok brand: Barlow Condensed (headings in bold caps through `--font-display`, h1 to h3 and `.font-display`; numbers through `.font-stats`) and Inter Tight for everything else. Typed text in `.font-display` inputs keeps its case. Share images (Combine card, Share my month) use the same two. Instrument Serif and plain Inter are no longer loaded.
+- Every button and link shrinks to 97% while pressed (base rule in `styles.css`, off with reduced motion). Don't add per-button `active:scale-*`; color tints like `active:bg-muted` are fine.
+
 ## Loading screen (2026-12-02)
 
 - `LogoSwing` (`src/components/LogoSwing.tsx`, CSS in `styles.css`): the RR fades in, the tail is uncovered along its arc like a swing, the tick marks pop in and a golf ball pops off the tail tip and flies away, about 0.9s. Layers in `public/brand/swing/` are cut from `icon-rr.png` (white on clear, used as SVG masks so one set works in light and dark). The loading screen stays at least 950ms (was 800). Reduced motion shows the finished logo. The first open of each day (localStorage `range-rat:swing-day`) plays it slower, about 1.3s, with a 1.4s minimum screen.

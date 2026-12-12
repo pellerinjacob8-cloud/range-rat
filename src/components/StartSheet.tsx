@@ -74,7 +74,7 @@ export function StartSheet({ open, step: initial = "root", onClose }: StartSheet
               <button
                 type="button"
                 onClick={() => go("usual", () => navigate({ to: "/practice", search: { usual: true } }))}
-                className="mb-2.5 flex w-full items-center gap-3.5 rounded-[20px] border-2 border-primary bg-card px-4 py-3.5 text-left transition active:scale-[0.99] active:bg-muted"
+                className="mb-2.5 flex w-full items-center gap-3.5 rounded-[20px] border-2 border-primary bg-card px-4 py-3.5 text-left transition active:bg-muted"
               >
                 <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-primary text-primary-foreground">
                   <RotateCcw className="h-5 w-5" />
@@ -137,7 +137,7 @@ function BigChoice({ Icon, title, sub, onClick }: { Icon: React.ComponentType<{ 
     <button
       type="button"
       onClick={onClick}
-      className="flex flex-col items-start rounded-[22px] border border-border bg-card p-4 text-left transition active:scale-[0.98] active:bg-muted"
+      className="flex flex-col items-start rounded-[22px] border border-border bg-card p-4 text-left transition active:bg-muted"
     >
       <span className="flex h-11 w-11 items-center justify-center rounded-[13px] bg-primary text-primary-foreground">
         <Icon className="h-5 w-5" />

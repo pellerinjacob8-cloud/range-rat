@@ -1440,7 +1440,7 @@ function RangeCompletionView({
             <button
               type="button"
               onClick={handleSaveClick}
-              className="flex w-full items-center justify-center gap-2 rounded-xl border border-border bg-card px-4 py-4 text-sm font-bold uppercase tracking-wide text-muted-foreground transition active:scale-[0.99]"
+              className="flex w-full items-center justify-center gap-2 rounded-xl border border-border bg-card px-4 py-4 text-sm font-bold uppercase tracking-wide text-muted-foreground transition"
             >
               <Bookmark className="h-4 w-4" />
               {done.source === "shared" ? "Save to My Sessions" : "Save Session"}
@@ -1450,7 +1450,7 @@ function RangeCompletionView({
           <button
             type="button"
             onClick={() => shareBlocks(done.label, done.blocks, "done")}
-            className="flex w-full items-center justify-center gap-2 rounded-xl border border-border bg-card px-4 py-4 text-sm font-bold uppercase tracking-wide text-muted-foreground transition active:scale-[0.99]"
+            className="flex w-full items-center justify-center gap-2 rounded-xl border border-border bg-card px-4 py-4 text-sm font-bold uppercase tracking-wide text-muted-foreground transition"
           >
             <Share className="h-4 w-4" />
             Share Session
@@ -1543,7 +1543,7 @@ function AreaPickerView({ onPick, sessionCount, onSessions }: {
               key={key}
               type="button"
               onClick={() => (key === "chipping" ? navigate({ to: "/chipping" }) : onPick(key))}
-              className="w-full flex items-center gap-4 rounded-[20px] border border-border bg-card px-5 py-5 text-left transition active:scale-[0.99] active:bg-muted"
+              className="w-full flex items-center gap-4 rounded-[20px] border border-border bg-card px-5 py-5 text-left transition active:bg-muted"
             >
               <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-primary/10">
                 <Icon className="h-6 w-6 text-primary" />
@@ -1562,7 +1562,7 @@ function AreaPickerView({ onPick, sessionCount, onSessions }: {
         <button
           type="button"
           onClick={onSessions}
-          className="mt-3 w-full rounded-[22px] bg-primary p-4 text-left shadow-[0_12px_30px_-14px_rgba(13,45,90,0.5)] transition active:scale-[0.99]"
+          className="mt-3 w-full rounded-[22px] bg-primary p-4 text-left shadow-[0_12px_30px_-14px_rgba(13,45,90,0.5)] transition"
         >
           <div className="flex items-center gap-3.5">
             <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-white/[0.18] bg-white/10">
@@ -1589,7 +1589,7 @@ function AreaPickerView({ onPick, sessionCount, onSessions }: {
             <Link
               key={to}
               to={to}
-              className="flex min-h-[64px] items-center gap-3 rounded-[16px] border border-border bg-card px-3.5 py-3 transition active:scale-[0.98] active:bg-muted"
+              className="flex min-h-[64px] items-center gap-3 rounded-[16px] border border-border bg-card px-3.5 py-3 transition active:bg-muted"
             >
               <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary/10">
                 <Icon className="h-[18px] w-[18px] text-primary" />

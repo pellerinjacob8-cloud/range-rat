@@ -989,7 +989,7 @@ function AddBlockSheet({
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent side="bottom" className="mx-auto flex max-h-[92dvh] max-w-[430px] flex-col gap-0 rounded-t-[24px] p-0">
         <div className="px-5 pt-5 pb-2">
-          <SheetTitle className="font-display text-[26px] font-normal leading-tight">Add a block</SheetTitle>
+          <SheetTitle className="font-display text-[26px] leading-tight">Add a block</SheetTitle>
           <SheetDescription className="sr-only">Pick full swing, putting or chipping, then add the block to your {isTest ? "test" : "session"}.</SheetDescription>
         </div>
         <div className="flex-1 overflow-y-auto px-5 pb-4">

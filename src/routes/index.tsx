@@ -155,7 +155,7 @@ function Home() {
         <p className="text-xs font-bold uppercase tracking-[0.2em] text-muted-foreground">
           {name ? `Hey, ${name}.` : "Hey."}
         </p>
-        <h1 className="mt-2 font-display text-[44px] leading-[0.98] tracking-[-0.01em] font-normal">
+        <h1 className="mt-2 font-display text-[44px] leading-[0.98] tracking-[-0.01em]">
           What are we doing today?
         </h1>
       </section>
@@ -216,7 +216,7 @@ function Home() {
             key={step}
             type="button"
             onClick={() => setStartStep(step)}
-            className="flex min-w-0 flex-col items-start rounded-[20px] bg-primary px-3.5 py-3 text-left shadow-[0_12px_30px_-14px_rgba(13,45,90,0.5)] transition active:scale-[0.98]"
+            className="flex min-w-0 flex-col items-start rounded-[20px] bg-primary px-3.5 py-3 text-left shadow-[0_12px_30px_-14px_rgba(13,45,90,0.5)] transition"
           >
             <span className="flex items-center gap-2.5">
               <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px] border border-white/[0.18] bg-white/10">

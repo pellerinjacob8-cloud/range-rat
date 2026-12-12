@@ -222,7 +222,7 @@ function PlayerPicker({
           onClick={onYes}
           disabled={locked}
           className={cn(
-            "flex h-14 items-center justify-center gap-2 rounded-xl border text-base font-bold uppercase tracking-wide transition active:scale-[0.99] disabled:active:scale-100",
+            "flex h-14 items-center justify-center gap-2 rounded-xl border text-base font-bold uppercase tracking-wide transition disabled:active:scale-100",
             pick === "yes"
               ? "border-primary bg-primary text-primary-foreground"
               : "border-border bg-background",
@@ -235,7 +235,7 @@ function PlayerPicker({
           onClick={onNo}
           disabled={locked}
           className={cn(
-            "flex h-14 items-center justify-center gap-2 rounded-xl border text-base font-bold uppercase tracking-wide transition active:scale-[0.99] disabled:active:scale-100",
+            "flex h-14 items-center justify-center gap-2 rounded-xl border text-base font-bold uppercase tracking-wide transition disabled:active:scale-100",
             pick === "no" ? "border-foreground bg-muted" : "border-border bg-background",
             locked && pick !== "no" && "opacity-40",
           )}

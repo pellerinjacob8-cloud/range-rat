@@ -71,7 +71,7 @@ function ModeCard({ to, title, subtitle, Icon }: ModeCardProps) {
   return (
     <Link
       to={to}
-      className="group block rounded-2xl border border-border bg-card p-5 shadow-sm transition active:scale-[0.99]"
+      className="group block rounded-2xl border border-border bg-card p-5 shadow-sm transition"
     >
       <div className="flex items-center gap-4">
         <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl bg-primary text-primary-foreground">

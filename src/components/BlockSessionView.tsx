@@ -502,7 +502,7 @@ export function BlockSessionView({ blocks, index, onIndexChange, taps, onTapsCha
       <Sheet open={tipOpen} onOpenChange={setTipOpen}>
         <SheetContent side="bottom" className="mx-auto max-w-[430px] rounded-t-[24px] pb-[calc(1.5rem+env(safe-area-inset-bottom))]">
           <SheetHeader className="text-left">
-            <SheetTitle className="font-display text-[26px] font-normal leading-tight">{block.cue}</SheetTitle>
+            <SheetTitle className="font-display text-[26px] leading-tight">{block.cue}</SheetTitle>
             <SheetDescription className="text-[15px] leading-relaxed text-foreground/80">{block.detail}</SheetDescription>
           </SheetHeader>
         </SheetContent>
@@ -725,7 +725,7 @@ function ChecklistView({
       <Sheet open={!!tipBlock} onOpenChange={(o) => { if (!o) setTipBlock(null); }}>
         <SheetContent side="bottom" className="mx-auto max-w-[430px] rounded-t-[24px] pb-[calc(1.5rem+env(safe-area-inset-bottom))]">
           <SheetHeader className="text-left">
-            <SheetTitle className="font-display text-[26px] font-normal leading-tight">{tipBlock?.cue}</SheetTitle>
+            <SheetTitle className="font-display text-[26px] leading-tight">{tipBlock?.cue}</SheetTitle>
             <SheetDescription className="text-[15px] leading-relaxed text-foreground/80">{tipBlock?.detail}</SheetDescription>
           </SheetHeader>
         </SheetContent>
