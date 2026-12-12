@@ -853,7 +853,7 @@ function PracticePage() {
             <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-gold-bg border border-gold-border">
               <Zap className="h-8 w-8 text-gold" />
             </div>
-            <h2 className="font-display text-[32px] leading-tight">Welcome to Pro.</h2>
+            <h2 className="type-title">Welcome to Pro</h2>
             <p className="mt-2 text-[15px] text-muted-foreground">
               Combine, Grid Game, custom sessions, and unlimited saves are now unlocked.
             </p>
@@ -863,7 +863,7 @@ function PracticePage() {
                 setShowUpgradedModal(false);
                 navigate({ to: "/practice", replace: true });
               }}
-              className="mt-6 h-14 w-full rounded-[14px] bg-primary text-primary-foreground font-bold text-[14px] uppercase tracking-[0.06em] active:opacity-90 transition-opacity"
+              className="mt-6 h-14 w-full rounded-[14px] bg-primary text-primary-foreground active:opacity-90 transition-opacity type-button"
             >
               Let's go
             </button>
@@ -929,8 +929,8 @@ function PracticePage() {
           <div className="space-y-6">
             {/* Heading */}
             <div>
-              <p className="text-[13px] font-bold uppercase tracking-[0.2em] text-muted-foreground">Driving Range</p>
-              <h1 className="mt-1.5 font-display text-[38px] leading-[0.98] tracking-[-0.01em]">Today's session.</h1>
+              <p className="text-muted-foreground type-label">Driving Range</p>
+              <h1 className="mt-1.5 type-title">Today's session</h1>
               <p className="mt-2 text-[15px] text-muted-foreground tabular-nums">
                 {plan.length} blocks · {planBalls} balls · about {planMinutes} min
               </p>
@@ -969,7 +969,7 @@ function PracticePage() {
                         {p.label}
                         {freeThisWeek && (
                           <span className={cn(
-                            "rounded-full px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide",
+                            "rounded-full px-1.5 py-0.5 type-tag",
                             active ? "bg-white/20 text-white" : "bg-gold-bg text-gold",
                           )}>
                             Free this week
@@ -999,17 +999,17 @@ function PracticePage() {
                 >
                   <div className="flex items-start gap-3">
                     <div className="min-w-0 flex-1">
-                      <p className="flex items-center gap-1.5 text-[12px] font-bold uppercase tracking-[0.16em] text-gold">
+                      <p className="flex items-center gap-1.5 text-gold type-label">
                         <Sparkles className="h-3.5 w-3.5" /> Built for you
                       </p>
                       {freeForYou && (
-                        <p className="mt-1 text-[12.5px] text-muted-foreground">Your free one this week. Pro builds every session this way.</p>
+                        <p className="mt-1 text-[13px] text-muted-foreground">Your free one this week. Pro builds every session this way.</p>
                       )}
                       {focusPick && (
-                        <p className="mt-1.5 text-[14px] leading-snug text-foreground">{focusPick.reason}</p>
+                        <p className="mt-1.5 text-[15px] leading-snug text-foreground">{focusPick.reason}</p>
                       )}
                       {neglected && (
-                        <p className="mt-1.5 text-[14px] leading-snug text-foreground">
+                        <p className="mt-1.5 text-[15px] leading-snug text-foreground">
                           {neglected.line}
                           {length === "full" || addOns.includes(neglected.addOn)
                             ? ", and it's in today's session."
@@ -1049,7 +1049,7 @@ function PracticePage() {
                   className="flex w-full items-center gap-2.5 rounded-[18px] border border-border bg-card p-4 text-left active:bg-muted"
                 >
                   <Sparkles className="h-4 w-4 shrink-0 text-gold" />
-                  <span className="flex-1 text-[13.5px] leading-snug text-muted-foreground">
+                  <span className="flex-1 text-[13px] leading-snug text-muted-foreground">
                     Log a round in Stats and today's session gets built around it.
                   </span>
                   <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
@@ -1062,7 +1062,7 @@ function PracticePage() {
                 className="flex w-full items-center gap-2.5 rounded-[18px] border border-gold-border bg-gold-bg p-4 text-left active:opacity-90"
               >
                 <Sparkles className="h-4 w-4 shrink-0 text-gold" />
-                <span className="flex-1 text-[13.5px] leading-snug text-foreground">
+                <span className="flex-1 text-[13px] leading-snug text-foreground">
                   {!isPro && forYouUsed
                     ? <>You used this week's free Built for you session. It's back Monday, or <span className="font-bold">Pro</span> builds every session from your last round.</>
                     : focusPick
@@ -1080,8 +1080,8 @@ function PracticePage() {
             {plan_ !== "play-holes" && (
             <div className="space-y-2">
               <div className="flex items-baseline justify-between">
-                <p className="text-[12px] font-bold uppercase tracking-[0.18em] text-muted-foreground">Balls</p>
-                <p className="text-[12.5px] text-muted-foreground">
+                <p className="text-muted-foreground type-label">Balls</p>
+                <p className="text-[13px] text-muted-foreground">
                   <span className="font-stats text-[18px] tabular-nums text-primary">{planBalls}</span> in this session
                 </p>
               </div>
@@ -1135,7 +1135,7 @@ function PracticePage() {
                   </span>
                 </div>
               )}
-              <p className="text-[12px] text-muted-foreground">
+              <p className="text-[13px] text-muted-foreground">
                 {targetBalls
                   ? "Drills stay at 12 balls or less. Bigger buckets add blocks with nearby clubs."
                   : "Using the plan's ball counts. Pick your bucket size to match it."}
@@ -1153,8 +1153,8 @@ function PracticePage() {
                 className="flex w-full items-center justify-between gap-3 px-4 py-3.5 text-left"
               >
                 <span className="min-w-0">
-                  <span className="block text-[14px] font-bold">Adjust</span>
-                  <span className="block truncate text-[12.5px] text-muted-foreground">
+                  <span className="block text-[15px] font-bold">Adjust</span>
+                  <span className="block truncate text-[13px] text-muted-foreground">
                     {[
                       isStandard ? (length === "full" ? "Full session" : "Quick") : null,
                       ...(isStandard && length === "quick" ? ADD_ONS.filter((a) => addOns.includes(a.value)).map((a) => a.label) : []),
@@ -1186,7 +1186,7 @@ function PracticePage() {
                         )}
                       >
                         <p className="text-[15px] font-bold">{opt.label}</p>
-                        <p className={cn("mt-0.5 text-[12.5px]", active ? "text-primary-foreground/75" : "text-muted-foreground")}>{opt.sub}</p>
+                        <p className={cn("mt-0.5 text-[13px]", active ? "text-primary-foreground/75" : "text-muted-foreground")}>{opt.sub}</p>
                       </button>
                     );
                   })}
@@ -1197,7 +1197,7 @@ function PracticePage() {
                 {/* Add-ons (Full already includes both) */}
                 {isStandard && length === "quick" && (
                   <div className="space-y-2">
-                    <p className="text-[12px] font-bold uppercase tracking-[0.18em] text-muted-foreground">Add on</p>
+                    <p className="text-muted-foreground type-label">Add on</p>
                     <div className="grid grid-cols-2 gap-2">
                       {ADD_ONS.map((a) => {
                         const active = addOns.includes(a.value);
@@ -1222,8 +1222,8 @@ function PracticePage() {
                               {active ? <Check className="h-3 w-3" /> : <Plus className="h-3 w-3 text-muted-foreground" />}
                             </span>
                             <span className="min-w-0">
-                              <span className="block text-[14px] font-bold leading-tight">{a.label}</span>
-                              <span className="mt-0.5 block text-[12px] leading-snug text-muted-foreground">{a.sub}</span>
+                              <span className="block text-[15px] font-bold leading-tight">{a.label}</span>
+                              <span className="mt-0.5 block text-[13px] leading-snug text-muted-foreground">{a.sub}</span>
                             </span>
                           </button>
                         );
@@ -1234,7 +1234,7 @@ function PracticePage() {
 
                 {/* Level: changes the cues and tips, not the screen */}
                 <div className="space-y-2">
-                  <p className="text-[12px] font-bold uppercase tracking-[0.18em] text-muted-foreground">Your level</p>
+                  <p className="text-muted-foreground type-label">Your level</p>
                   <div className="inline-flex rounded-full border border-border bg-card p-0.5">
                     {(["learning", "experienced"] as const).map((l) => {
                       const active = level === l;
@@ -1254,7 +1254,7 @@ function PracticePage() {
                       );
                     })}
                   </div>
-                  <p className="text-[12px] text-muted-foreground">
+                  <p className="text-[13px] text-muted-foreground">
                     {level === "learning" ? "Simple cues in plain words." : "Targets and shot work for a steady swing."}
                   </p>
                 </div>
@@ -1268,23 +1268,23 @@ function PracticePage() {
                 <button
                   type="button"
                   onClick={() => navigate({ to: "/profile", search: { view: "bag" } })}
-                  className="mb-2 w-full rounded-xl bg-muted px-3 py-2 text-left text-[12.5px] text-muted-foreground active:opacity-80"
+                  className="mb-2 w-full rounded-xl bg-muted px-3 py-2 text-left text-[13px] text-muted-foreground active:opacity-80"
                 >
                   Add your clubs in Profile so sessions use your bag.
                 </button>
               )}
               {sections.map((s, si) => (
                 <div key={`${s.name}-${si}`} className={cn(si > 0 && "mt-3")}>
-                  <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-gold">{s.name}</p>
+                  <p className="text-gold type-label">{s.name}</p>
                   <ul className="mt-1">
                     {s.blocks.map((b) => (
                       <li key={b.id} className="flex items-center justify-between gap-3 py-1.5">
                         <span className="min-w-0">
-                          <span className="flex items-center gap-1.5 text-[14px] font-semibold">
+                          <span className="flex items-center gap-1.5 text-[15px] font-semibold">
                             <span className="truncate">{b.wedges?.length ? "Wedge" : b.club}</span>
                             {b.forYou && <Sparkles className="h-3 w-3 shrink-0 text-gold" aria-label="Built for you" />}
                           </span>
-                          <span className="block truncate text-[12.5px] text-muted-foreground">{b.cue}</span>
+                          <span className="block truncate text-[13px] text-muted-foreground">{b.cue}</span>
                         </span>
                         <span className="shrink-0 font-stats text-[18px] tabular-nums text-muted-foreground">{b.balls}</span>
                       </li>
@@ -1305,7 +1305,7 @@ function PracticePage() {
               size="lg"
               disabled={plan.length === 0}
               onClick={startPlan}
-              className="h-14 w-full rounded-[14px] text-[14px] font-bold uppercase tracking-[0.06em]"
+              className="h-14 w-full rounded-[14px] type-button"
             >
               Start · {planBalls} balls
             </Button>
@@ -1371,22 +1371,22 @@ function RangeCompletionView({
           <Trophy className="h-10 w-10" />
         </div>
 
-        <p className="mt-6 text-xs font-bold uppercase tracking-[0.25em] text-muted-foreground">
+        <p className="mt-6 text-muted-foreground type-label">
           {finishedAll ? "Session complete" : "Session saved"}
         </p>
-        <h1 className="mt-2 font-display text-[48px] leading-[0.95] tracking-[-0.015em]">
-          Nice work,<br /><em className="italic">{name ? `${name}.` : "champ."}</em>
+        <h1 className="mt-2 type-hero">
+          Nice work,<br />{name || "champ"}
         </h1>
 
         <p className="mt-8 font-stats text-[88px] leading-none tabular-nums text-primary">{done.balls}</p>
-        <p className="mt-1 text-[14px] font-bold uppercase tracking-[0.16em] text-muted-foreground">balls hit</p>
-        <p className="mt-3 text-[14px] text-muted-foreground tabular-nums">
+        <p className="mt-1 text-muted-foreground type-label">balls hit</p>
+        <p className="mt-3 text-[15px] text-muted-foreground tabular-nums">
           {done.blocksDone} of {done.blocks.length} blocks
         </p>
 
         {done.scores.length > 0 && (
           <div className="mt-6 w-full rounded-2xl border border-border bg-card px-4 py-4 text-left">
-            <p className="font-display text-[24px] leading-tight">{passLine(done.scores)}</p>
+            <p className="type-card">{passLine(done.scores)}</p>
             <p className="mt-1 text-[15px] font-bold tabular-nums text-primary">{scoredShotsLine(done.scores)}</p>
             {holedLine(done.scores) && (
               <p className="mt-0.5 text-[15px] font-bold tabular-nums text-primary">{holedLine(done.scores)}</p>
@@ -1395,13 +1395,13 @@ function RangeCompletionView({
               {done.scores.map((b, i) => (
                 <li key={i} className="flex items-center gap-3 py-2.5">
                   <div className="min-w-0 flex-1">
-                    <p className="truncate text-[14px] font-bold">{b.club}</p>
-                    <p className="truncate text-[12.5px] text-muted-foreground">{b.target || b.cue}</p>
+                    <p className="truncate text-[15px] font-bold">{b.club}</p>
+                    <p className="truncate text-[13px] text-muted-foreground">{b.target || b.cue}</p>
                   </div>
-                  <p className="shrink-0 text-[14px] font-bold tabular-nums">{b.hits} of {b.balls}</p>
+                  <p className="shrink-0 text-[15px] font-bold tabular-nums">{b.hits} of {b.balls}</p>
                   <span
                     className={cn(
-                      "w-[64px] shrink-0 rounded-full py-1 text-center text-[11px] font-bold uppercase tracking-[0.1em]",
+                      "w-[64px] shrink-0 rounded-full py-1 text-center type-chip",
                       passed(b) ? "bg-primary text-primary-foreground" : "bg-destructive/10 text-destructive",
                     )}
                   >
@@ -1410,7 +1410,7 @@ function RangeCompletionView({
                 </li>
               ))}
             </ul>
-            <p className="mt-2 text-[12px] text-muted-foreground">Pass marks: {done.scores.map((b) => `${b.need} of ${b.balls}`).join(", ")}</p>
+            <p className="mt-2 text-[13px] text-muted-foreground">Pass marks: {done.scores.map((b) => `${b.need} of ${b.balls}`).join(", ")}</p>
           </div>
         )}
 
@@ -1418,7 +1418,7 @@ function RangeCompletionView({
         <SimReport shots={allSimShots(done.scores)} />
 
         {done.focus && usedForYou && (
-          <p className="mt-5 inline-flex items-center gap-1.5 rounded-full border border-gold-border bg-gold-bg px-3 py-1.5 text-[12.5px] font-semibold text-gold">
+          <p className="mt-5 inline-flex items-center gap-1.5 rounded-full border border-gold-border bg-gold-bg px-3 py-1.5 text-[13px] font-semibold text-gold">
             <Sparkles className="h-3.5 w-3.5" /> Built for you: extra {FOCUS_LABEL[done.focus]}
           </p>
         )}
@@ -1426,13 +1426,13 @@ function RangeCompletionView({
         <div className="mt-8 w-full space-y-3">
           <Button
             onClick={onNewSession}
-            className="h-14 w-full rounded-xl text-base font-bold uppercase tracking-wide"
+            className="h-14 w-full rounded-xl"
           >
             New Session
           </Button>
 
           {(done.source === "plan" || done.source === "shared") && (saved ? (
-            <div className="flex w-full items-center justify-center gap-2 rounded-xl border border-border bg-card px-4 py-4 text-sm font-bold uppercase tracking-wide text-primary">
+            <div className="flex w-full items-center justify-center gap-2 rounded-xl border border-border bg-card px-4 py-4 text-primary type-button">
               <BookmarkCheck className="h-4 w-4" />
               Saved
             </div>
@@ -1440,7 +1440,7 @@ function RangeCompletionView({
             <button
               type="button"
               onClick={handleSaveClick}
-              className="flex w-full items-center justify-center gap-2 rounded-xl border border-border bg-card px-4 py-4 text-sm font-bold uppercase tracking-wide text-muted-foreground transition"
+              className="flex w-full items-center justify-center gap-2 rounded-xl border border-border bg-card px-4 py-4 text-muted-foreground transition type-button"
             >
               <Bookmark className="h-4 w-4" />
               {done.source === "shared" ? "Save to My Sessions" : "Save Session"}
@@ -1450,7 +1450,7 @@ function RangeCompletionView({
           <button
             type="button"
             onClick={() => shareBlocks(done.label, done.blocks, "done")}
-            className="flex w-full items-center justify-center gap-2 rounded-xl border border-border bg-card px-4 py-4 text-sm font-bold uppercase tracking-wide text-muted-foreground transition"
+            className="flex w-full items-center justify-center gap-2 rounded-xl border border-border bg-card px-4 py-4 text-muted-foreground transition type-button"
           >
             <Share className="h-4 w-4" />
             Share Session
@@ -1459,7 +1459,7 @@ function RangeCompletionView({
           <button
             type="button"
             onClick={() => navigate({ to: "/" })}
-            className="h-12 w-full rounded-xl border border-border bg-muted px-4 text-sm font-bold uppercase tracking-wide text-muted-foreground transition active:bg-muted/80"
+            className="h-12 w-full rounded-xl border border-border bg-muted px-4 text-muted-foreground transition active:bg-muted/80 type-button"
           >
             Back to Home
           </button>
@@ -1481,21 +1481,21 @@ function RangeCompletionView({
       <Dialog open={saveOpen} onOpenChange={setSaveOpen}>
         <DialogContent className="mx-4 rounded-2xl">
           <DialogHeader>
-            <DialogTitle className="font-display text-2xl">Save this session?</DialogTitle>
+            <DialogTitle className="type-card">Save this session?</DialogTitle>
           </DialogHeader>
-          <p className="text-sm text-muted-foreground -mt-1">Give it a nickname so you can run it again anytime.</p>
+          <p className="text-[15px] text-muted-foreground -mt-1">Give it a nickname so you can run it again anytime.</p>
           <input
             autoFocus
             value={favName}
             onChange={(e) => setFavName(e.target.value)}
             onKeyDown={(e) => { if (e.key === "Enter" && favName.trim()) confirmSave(); }}
-            className="w-full rounded-xl border border-border bg-background px-4 py-3 text-sm font-semibold outline-none focus:border-primary"
+            className="w-full rounded-xl border border-border bg-background px-4 py-3 text-[15px] font-semibold outline-none focus:border-primary"
           />
           <div className="flex gap-2 pt-1">
             <button
               type="button"
               onClick={() => setSaveOpen(false)}
-              className="flex-1 rounded-xl border border-border py-3 text-sm font-bold text-muted-foreground active:bg-muted"
+              className="type-button flex-1 rounded-xl border border-border py-3 text-muted-foreground active:bg-muted"
             >
               Cancel
             </button>
@@ -1503,7 +1503,7 @@ function RangeCompletionView({
               type="button"
               onClick={confirmSave}
               disabled={!favName.trim()}
-              className="flex-1 rounded-xl bg-primary py-3 text-sm font-bold text-primary-foreground disabled:opacity-40 active:opacity-90"
+              className="type-button flex-1 rounded-xl bg-primary py-3 text-primary-foreground disabled:opacity-40 active:opacity-90"
             >
               Save
             </button>
@@ -1533,8 +1533,8 @@ function AreaPickerView({ onPick, sessionCount, onSessions }: {
     <AppShell>
       <div className="pb-8">
         <div className="pt-2 pb-2">
-          <p className="text-[13px] font-bold uppercase tracking-[0.2em] text-muted-foreground">Practice</p>
-          <h1 className="mt-1.5 font-display text-[38px] leading-[0.98] tracking-[-0.01em]">Where are you<br />practicing?</h1>
+          <p className="text-muted-foreground type-label">Practice</p>
+          <h1 className="mt-1.5 type-title">Where are you<br />practicing?</h1>
         </div>
 
         <div className="mt-5 space-y-3">
@@ -1549,8 +1549,8 @@ function AreaPickerView({ onPick, sessionCount, onSessions }: {
                 <Icon className="h-6 w-6 text-primary" />
               </div>
               <div className="min-w-0 flex-1">
-                <p className="font-bold text-[16px] uppercase tracking-[0.05em]">{label}</p>
-                <p className="mt-0.5 text-[13.5px] text-muted-foreground">{sub}</p>
+                <p className="type-button">{label}</p>
+                <p className="mt-0.5 text-[13px] text-muted-foreground">{sub}</p>
               </div>
               <ChevronRight className="h-5 w-5 shrink-0 text-muted-foreground" />
             </button>
@@ -1569,8 +1569,8 @@ function AreaPickerView({ onPick, sessionCount, onSessions }: {
               <Star className="h-5 w-5 text-white" />
             </div>
             <div className="min-w-0 flex-1">
-              <h2 className="font-display text-[24px] leading-none text-white">{YOUR_SESSIONS.label}</h2>
-              <p className="mt-1 text-[14px] leading-snug text-white/70">{YOUR_SESSIONS.sub(sessionCount)}</p>
+              <h2 className="type-card text-white">{YOUR_SESSIONS.label}</h2>
+              <p className="mt-1 text-[15px] leading-snug text-white/70">{YOUR_SESSIONS.sub(sessionCount)}</p>
             </div>
             <ChevronRight className="h-5 w-5 shrink-0 text-white/70" />
           </div>
@@ -1578,7 +1578,7 @@ function AreaPickerView({ onPick, sessionCount, onSessions }: {
 
         {/* Tools: small tiles. A new feature starts here and earns a big card
             only if most golfers need it in their first week. */}
-        <p className="mt-7 text-[13px] font-bold uppercase tracking-[0.2em] text-muted-foreground">Tools</p>
+        <p className="mt-7 text-muted-foreground type-label">Tools</p>
         <div className="mt-3 grid grid-cols-2 gap-2.5">
           {([
             { to: "/dial-in", Icon: Ruler, label: "Dial in", sub: "Your real carries" },
@@ -1595,8 +1595,8 @@ function AreaPickerView({ onPick, sessionCount, onSessions }: {
                 <Icon className="h-[18px] w-[18px] text-primary" />
               </span>
               <span className="min-w-0">
-                <span className="block truncate text-[14.5px] font-bold">{label}</span>
-                <span className="block truncate text-[12px] text-muted-foreground">{sub}</span>
+                <span className="block truncate text-[15px] font-bold">{label}</span>
+                <span className="block truncate text-[13px] text-muted-foreground">{sub}</span>
               </span>
             </Link>
           ))}
@@ -1658,8 +1658,8 @@ function PuttingBuilder({
     <AppShell showBack onBack={onBack}>
       <div className="pb-32 space-y-7">
         <div className="pt-2 pb-2">
-          <p className="text-[13px] font-bold uppercase tracking-[0.2em] text-muted-foreground">Putting Green</p>
-          <h1 className="mt-1.5 font-display text-[38px] leading-[0.98] tracking-[-0.01em]">Build your practice.</h1>
+          <p className="text-muted-foreground type-label">Putting Green</p>
+          <h1 className="mt-1.5 type-title">Build your practice</h1>
           <p className="mt-2.5 text-[15px] text-muted-foreground">
             {mode ? PUTTING_MODES.find((m) => m.value === mode)?.label : "– mode"} · {ballCount ? `${ballCount} balls/set` : "– balls"} · {time === "unlimited" ? "No limit" : time ? `${time} min` : "– min"}
           </p>
@@ -1667,7 +1667,7 @@ function PuttingBuilder({
 
         {/* Mode picker: isolated focus modes vs full structured workouts */}
         <div className="space-y-2">
-          <p className="text-[13px] font-bold uppercase tracking-[0.2em] text-muted-foreground">Focus on One Range</p>
+          <p className="text-muted-foreground type-label">Focus on One Range</p>
           <div className="space-y-2">
             {PUTTING_MODES.filter((m) => ["short", "medium", "long"].includes(m.value)).map((m) => {
               const active = mode === m.value;
@@ -1684,12 +1684,12 @@ function PuttingBuilder({
                       : "border-border bg-card active:bg-muted",
                   )}
                 >
-                  <p className="text-[14px] font-bold">{m.label}</p>
-                  <p className={cn("mt-0.5 text-[12.5px]", active ? "text-primary-foreground/80" : "text-muted-foreground")}>
+                  <p className="text-[15px] font-bold">{m.label}</p>
+                  <p className={cn("mt-0.5 text-[13px]", active ? "text-primary-foreground/80" : "text-muted-foreground")}>
                     {m.blurb}
                   </p>
                   {puttLastBest(history, m.value) && (
-                    <p className={cn("mt-1 text-[12px] font-semibold tabular-nums", active ? "text-primary-foreground" : "text-foreground")}>
+                    <p className={cn("mt-1 text-[13px] font-semibold tabular-nums", active ? "text-primary-foreground" : "text-foreground")}>
                       {puttLastBest(history, m.value)}
                     </p>
                   )}
@@ -1698,7 +1698,7 @@ function PuttingBuilder({
             })}
           </div>
 
-          <p className="pt-3 text-[13px] font-bold uppercase tracking-[0.2em] text-muted-foreground">Full Workout</p>
+          <p className="pt-3 text-muted-foreground type-label">Full Workout</p>
           <div className="space-y-2">
             {PUTTING_MODES.filter((m) => ["mixed", "complete"].includes(m.value)).map((m) => {
               const active = mode === m.value;
@@ -1717,13 +1717,13 @@ function PuttingBuilder({
                 >
                   <div className="flex items-center gap-2">
                     <Trophy className={cn("h-4 w-4 shrink-0", active ? "text-primary-foreground" : "text-primary")} />
-                    <p className="text-[14px] font-bold">{m.label}</p>
+                    <p className="text-[15px] font-bold">{m.label}</p>
                   </div>
-                  <p className={cn("mt-0.5 text-[12.5px]", active ? "text-primary-foreground/80" : "text-muted-foreground")}>
+                  <p className={cn("mt-0.5 text-[13px]", active ? "text-primary-foreground/80" : "text-muted-foreground")}>
                     {m.blurb}
                   </p>
                   {puttLastBest(history, m.value) && (
-                    <p className={cn("mt-1 text-[12px] font-semibold tabular-nums", active ? "text-primary-foreground" : "text-foreground")}>
+                    <p className={cn("mt-1 text-[13px] font-semibold tabular-nums", active ? "text-primary-foreground" : "text-foreground")}>
                       {puttLastBest(history, m.value)}
                     </p>
                   )}
@@ -1735,7 +1735,7 @@ function PuttingBuilder({
 
         {/* Balls per set */}
         <div className="space-y-2">
-          <p className="text-[13px] font-bold uppercase tracking-[0.2em] text-muted-foreground">Balls per set</p>
+          <p className="text-muted-foreground type-label">Balls per set</p>
           <div className="flex flex-wrap gap-2">
             {PUTT_BALL_PRESETS.map((n) => {
               const active = ballsStr === String(n);
@@ -1746,7 +1746,7 @@ function PuttingBuilder({
                   aria-pressed={active}
                   onClick={() => setBallsStr(String(n))}
                   className={cn(
-                    "min-h-[52px] rounded-full border px-5 text-sm font-semibold transition-colors",
+                    "min-h-[52px] rounded-full border px-5 text-[15px] font-semibold transition-colors",
                     active
                       ? "border-primary bg-primary text-primary-foreground"
                       : "border-border bg-muted/60 text-foreground active:bg-muted",
@@ -1765,18 +1765,18 @@ function PuttingBuilder({
                 placeholder="Custom"
                 min={1}
                 max={30}
-                className="w-16 bg-transparent text-sm font-bold outline-none placeholder:font-semibold placeholder:text-muted-foreground"
+                className="w-16 bg-transparent text-[15px] font-bold outline-none placeholder:font-semibold placeholder:text-muted-foreground"
               />
             </div>
           </div>
-          <p className="text-xs text-muted-foreground">
+          <p className="text-[13px] text-muted-foreground">
             Every set at a station uses this many balls. {SETS_PER_STATION} sets per station, each one scored.
           </p>
         </div>
 
         {/* Time available */}
         <div className="space-y-2">
-          <p className="text-[13px] font-bold uppercase tracking-[0.2em] text-muted-foreground">Time available</p>
+          <p className="text-muted-foreground type-label">Time available</p>
           <div className="flex flex-wrap gap-2">
             {TIMES.map((t) => {
               const active = time === t;
@@ -1787,7 +1787,7 @@ function PuttingBuilder({
                   aria-pressed={active}
                   onClick={() => setTime(t)}
                   className={cn(
-                    "min-h-[52px] rounded-full border px-4 text-sm font-semibold transition-colors",
+                    "min-h-[52px] rounded-full border px-4 text-[15px] font-semibold transition-colors",
                     active
                       ? "border-primary bg-primary text-primary-foreground"
                       : "border-border bg-muted/60 text-foreground active:bg-muted",
@@ -1802,7 +1802,7 @@ function PuttingBuilder({
               aria-pressed={time === "unlimited"}
               onClick={() => setTime("unlimited")}
               className={cn(
-                "min-h-[52px] rounded-full border px-4 text-sm font-semibold transition-colors",
+                "min-h-[52px] rounded-full border px-4 text-[15px] font-semibold transition-colors",
                 time === "unlimited"
                   ? "border-primary bg-primary text-primary-foreground"
                   : "border-border bg-muted/60 text-foreground active:bg-muted",
@@ -1811,7 +1811,7 @@ function PuttingBuilder({
               ∞ No limit
             </button>
           </div>
-          <p className="text-xs text-muted-foreground">
+          <p className="text-[13px] text-muted-foreground">
             {time === "unlimited"
               ? "Cycles through every station. Finish whenever you want, and everything scored counts."
               : "Time sets how many stations you'll get through, about 6 minutes each."}
@@ -1823,13 +1823,13 @@ function PuttingBuilder({
            style={{ bottom: "calc(68px + env(safe-area-inset-bottom))", backdropFilter: "blur(8px)" }}>
         <div className="mx-auto w-full max-w-[430px] px-4 pt-6 pb-4">
           {!canGenerate && missingHint && (
-            <p className="mb-2 text-center text-[12px] font-medium text-muted-foreground">{missingHint}</p>
+            <p className="mb-2 text-center text-[13px] font-medium text-muted-foreground">{missingHint}</p>
           )}
           <Button
             size="lg"
             disabled={!canGenerate}
             onClick={generate}
-            className="h-14 w-full rounded-[14px] text-[14px] font-bold uppercase tracking-[0.06em] active:opacity-90 transition-opacity"
+            className="h-14 w-full rounded-[14px] active:opacity-90 transition-opacity type-button"
           >
             Start Putting Practice
           </Button>
@@ -1868,20 +1868,20 @@ function PuttingCompletionView({
           <Trophy className="h-12 w-12" />
         </div>
 
-        <p className="mt-6 text-xs font-bold uppercase tracking-[0.25em] text-muted-foreground">
+        <p className="mt-6 text-muted-foreground type-label">
           {modeLabel} Complete
         </p>
-        <h1 className="mt-2 font-display text-[54px] leading-[0.95] tracking-[-0.015em]">
-          Rolled It,<br /><em className="italic">{name ? `${name}.` : "champ."}</em>
+        <h1 className="mt-2 type-hero">
+          Rolled It,<br />{name || "champ"}
         </h1>
 
         {holed.attempts > 0 && (
-          <p className="mt-6 font-display text-[34px] leading-tight tabular-nums">
+          <p className="mt-6 font-stats text-[34px] leading-tight">
             Holed {holed.makes} of {holed.attempts}
           </p>
         )}
         {lagged.attempts > 0 && (
-          <p className={cn("font-display tabular-nums leading-tight", holed.attempts > 0 ? "mt-1 text-[22px] text-muted-foreground" : "mt-6 text-[34px]")}>
+          <p className={cn("font-stats leading-tight", holed.attempts > 0 ? "mt-1 text-[22px] text-muted-foreground" : "mt-6 text-[34px]")}>
             Inside {LONG_TARGET_FT} ft {lagged.makes} of {lagged.attempts}
           </p>
         )}
@@ -1893,14 +1893,14 @@ function PuttingCompletionView({
             return (
               <div key={i} className="rounded-[16px] border border-border bg-card px-4 py-3 flex items-center gap-3">
                 <div className="min-w-0 flex-1 text-left">
-                  <p className="text-[13px] font-bold uppercase tracking-[0.08em] text-muted-foreground">
+                  <p className="text-muted-foreground type-label">
                     {categoryLabel(r.category)}
                   </p>
-                  <p className="font-display text-[22px] leading-tight">{r.minFt}-{r.maxFt} ft</p>
+                  <p className="font-stats text-[22px] leading-none">{r.minFt}-{r.maxFt} ft</p>
                 </div>
                 <div className="text-right">
                   <p className="font-stats text-[22px] tabular-nums text-primary">{s.makes}/{s.attempts}</p>
-                  <p className="text-[12px] font-bold text-muted-foreground">{s.pct}%</p>
+                  <p className="text-[13px] font-bold text-muted-foreground">{s.pct}%</p>
                 </div>
               </div>
             );
@@ -1909,7 +1909,7 @@ function PuttingCompletionView({
 
         {/* Overall */}
         <div className="mt-4 w-full rounded-2xl border border-border bg-card p-5 text-left">
-          <p className="text-xs font-bold uppercase tracking-widest text-muted-foreground">Overall</p>
+          <p className="text-muted-foreground type-label">Overall</p>
           <div className="mt-4 grid grid-cols-2 gap-x-4 gap-y-5">
             <Stat label={lagged.attempts > 0 ? "Counted" : "Holed"} value={`${overall.makes}/${overall.attempts}`} />
             <Stat label="Percentage" value={`${overall.pct}%`} />
@@ -1921,14 +1921,14 @@ function PuttingCompletionView({
         <div className="mt-8 w-full space-y-3">
           <Button
             onClick={onNewSession}
-            className="h-14 w-full rounded-xl text-base font-bold uppercase tracking-wide"
+            className="h-14 w-full rounded-xl"
           >
             New Session
           </Button>
           <button
             type="button"
             onClick={() => navigate({ to: "/" })}
-            className="h-12 w-full rounded-xl border border-border bg-muted px-4 text-sm font-bold uppercase tracking-wide text-muted-foreground transition active:bg-muted/80"
+            className="h-12 w-full rounded-xl border border-border bg-muted px-4 text-muted-foreground transition active:bg-muted/80 type-button"
           >
             Back to Home
           </button>
@@ -1969,13 +1969,13 @@ function CustomSessionsTab({
       <button
         type="button"
         onClick={() => (atFreeLimit ? setProOpen(true) : navigate({ to: "/custom-session" }))}
-        className="w-full h-14 rounded-[14px] border-2 border-dashed border-border flex items-center justify-center gap-2 text-[14px] font-semibold text-muted-foreground active:bg-muted transition-colors"
+        className="type-button w-full h-14 rounded-[14px] border-2 border-dashed border-border flex items-center justify-center gap-2 text-muted-foreground active:bg-muted transition-colors"
       >
         {atFreeLimit ? <Zap className="h-4 w-4 text-gold" /> : <Plus className="h-4 w-4" />}
         New Session
       </button>
       {!isPro && (
-        <p className="text-center text-[12px] text-muted-foreground">
+        <p className="text-center text-[13px] text-muted-foreground">
           Free accounts keep {FREE_CUSTOM_LIMIT} custom session. Pro is unlimited.
         </p>
       )}
@@ -2005,18 +2005,18 @@ function CustomSessionsTab({
                   onDelete={() => setConfirmDelete(fav.id)}
                 />
               </div>
-              <p className="mt-1 text-xs text-muted-foreground">
+              <p className="mt-1 text-[13px] text-muted-foreground">
                 {new Date(fav.createdAt).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}
               </p>
               <div className="mt-2 flex flex-wrap gap-1.5">
-                <span className="rounded-full bg-muted px-2.5 py-0.5 text-xs font-bold uppercase tracking-wide text-muted-foreground">
+                <span className="rounded-full bg-muted px-2.5 py-0.5 text-muted-foreground type-chip">
                   {fav.session.length} block{fav.session.length !== 1 ? "s" : ""}
                 </span>
-                <span className="rounded-full bg-muted px-2.5 py-0.5 text-xs font-bold uppercase tracking-wide text-muted-foreground">
+                <span className="rounded-full bg-muted px-2.5 py-0.5 text-muted-foreground type-chip">
                   {totalBalls} balls
                 </span>
                 {fav.session.some((d) => d.score) && (
-                  <span className="rounded-full bg-gold-bg px-2.5 py-0.5 text-xs font-bold uppercase tracking-wide text-gold">
+                  <span className="rounded-full bg-gold-bg px-2.5 py-0.5 text-gold type-chip">
                     Scored
                   </span>
                 )}
@@ -2028,14 +2028,14 @@ function CustomSessionsTab({
                   <button
                     type="button"
                     onClick={() => { onDelete(fav.id); setConfirmDelete(null); }}
-                    className="rounded-full bg-destructive px-3 py-1 text-xs font-bold text-white active:opacity-80"
+                    className="rounded-full bg-destructive px-3 py-1 text-[13px] font-bold text-white active:opacity-80"
                   >
                     Remove
                   </button>
                   <button
                     type="button"
                     onClick={() => setConfirmDelete(null)}
-                    className="rounded-full border border-border px-3 py-1 text-xs font-bold text-muted-foreground active:bg-muted"
+                    className="rounded-full border border-border px-3 py-1 text-[13px] font-bold text-muted-foreground active:bg-muted"
                   >
                     Keep
                   </button>
@@ -2086,19 +2086,19 @@ function SessionCardMenu({
           </button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="min-w-[170px]">
-          <DropdownMenuItem onSelect={onEdit} className="gap-2.5 py-2 text-[14px]">
+          <DropdownMenuItem onSelect={onEdit} className="gap-2.5 py-2 text-[15px]">
             <Pencil className="h-4 w-4" /> Edit
           </DropdownMenuItem>
-          <DropdownMenuItem onSelect={onShare} className="gap-2.5 py-2 text-[14px]">
+          <DropdownMenuItem onSelect={onShare} className="gap-2.5 py-2 text-[15px]">
             <Share className="h-4 w-4" /> Share
           </DropdownMenuItem>
           {lib.admin && (
-            <DropdownMenuItem onSelect={lib.start} className="gap-2.5 py-2 text-[14px]">
+            <DropdownMenuItem onSelect={lib.start} className="gap-2.5 py-2 text-[15px]">
               <Library className={lib.inLibrary ? "h-4 w-4 text-primary" : "h-4 w-4"} />
               {lib.inLibrary ? "In library" : "Add to library"}
             </DropdownMenuItem>
           )}
-          <DropdownMenuItem onSelect={onDelete} className="gap-2.5 py-2 text-[14px] text-destructive focus:text-destructive">
+          <DropdownMenuItem onSelect={onDelete} className="gap-2.5 py-2 text-[15px] text-destructive focus:text-destructive">
             <Trash2 className="h-4 w-4" /> Delete
           </DropdownMenuItem>
         </DropdownMenuContent>
@@ -2162,7 +2162,7 @@ function SessionName({ fav, onRenamed }: { fav: Favorite; onRenamed: (name: stri
           type="button"
           onClick={save}
           disabled={blank || saving}
-          className="rounded-full bg-primary px-3.5 py-1 text-xs font-bold text-primary-foreground disabled:opacity-50 active:opacity-80"
+          className="rounded-full bg-primary px-3.5 py-1 text-[13px] font-bold text-primary-foreground disabled:opacity-50 active:opacity-80"
         >
           Save
         </button>
@@ -2170,7 +2170,7 @@ function SessionName({ fav, onRenamed }: { fav: Favorite; onRenamed: (name: stri
           type="button"
           onClick={() => setEditing(false)}
           disabled={saving}
-          className="rounded-full border border-border px-3.5 py-1 text-xs font-bold text-muted-foreground active:bg-muted"
+          className="rounded-full border border-border px-3.5 py-1 text-[13px] font-bold text-muted-foreground active:bg-muted"
         >
           Cancel
         </button>
@@ -2194,7 +2194,7 @@ function ScoreHistoryLine({ favId, history }: { favId: string; history: ScoreHis
   const short = (r: SavedBlockScores) => `${r.blocks.filter(passed).length} of ${r.blocks.length} passed`;
   const date = new Date(last.completedAt).toLocaleDateString("en-US", { month: "short", day: "numeric" });
   return (
-    <p className="mt-2 text-[12.5px] text-muted-foreground tabular-nums">
+    <p className="mt-2 text-[13px] text-muted-foreground tabular-nums">
       <span className="font-semibold text-foreground">Last ({date}):</span> {short(last.scores)}
       {runs.length > 1 && <> · <span className="font-semibold text-foreground">Best:</span> {short(best.scores)}</>}
     </p>
@@ -2224,8 +2224,8 @@ function SavedTab({
         <div className="flex h-16 w-16 items-center justify-center rounded-full bg-muted">
           <Star className="h-8 w-8 text-muted-foreground" />
         </div>
-        <h2 className="mt-4 font-display text-xl">No saved sessions</h2>
-        <p className="mt-2 text-sm text-muted-foreground max-w-[240px]">
+        <h2 className="mt-4 type-card">No saved sessions</h2>
+        <p className="mt-2 text-[15px] text-muted-foreground max-w-[240px]">
           Complete a session and tap "Save Session" to bookmark it here.
         </p>
       </div>
@@ -2239,18 +2239,18 @@ function SavedTab({
           <div className="flex items-start gap-3">
             <div className="flex-1 min-w-0">
               <p className="font-semibold leading-none truncate">{fav.name}</p>
-              <p className="mt-1 text-xs text-muted-foreground">
+              <p className="mt-1 text-[13px] text-muted-foreground">
                 {new Date(fav.createdAt).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}
               </p>
               <div className="mt-2 flex flex-wrap gap-1.5">
-                <span className="rounded-full bg-muted px-2.5 py-0.5 text-xs font-bold uppercase tracking-wide text-muted-foreground">
+                <span className="rounded-full bg-muted px-2.5 py-0.5 text-muted-foreground type-chip">
                   {fav.session.length} block{fav.session.length !== 1 ? "s" : ""}
                 </span>
-                <span className="rounded-full bg-muted px-2.5 py-0.5 text-xs font-bold uppercase tracking-wide text-muted-foreground">
+                <span className="rounded-full bg-muted px-2.5 py-0.5 text-muted-foreground type-chip">
                   {fav.session.filter((d) => (d.unit ?? "balls") === "balls").reduce((n, d) => n + d.balls, 0)} balls
                 </span>
                 {fav.session.some((d) => d.score) && (
-                  <span className="rounded-full bg-gold-bg px-2.5 py-0.5 text-xs font-bold uppercase tracking-wide text-gold">
+                  <span className="rounded-full bg-gold-bg px-2.5 py-0.5 text-gold type-chip">
                     Scored
                   </span>
                 )}
@@ -2263,14 +2263,14 @@ function SavedTab({
                   <button
                     type="button"
                     onClick={() => { onDelete(fav.id); setConfirmDelete(null); }}
-                    className="rounded-full bg-destructive px-3 py-1 text-xs font-bold text-white active:opacity-80"
+                    className="rounded-full bg-destructive px-3 py-1 text-[13px] font-bold text-white active:opacity-80"
                   >
                     Remove
                   </button>
                   <button
                     type="button"
                     onClick={() => setConfirmDelete(null)}
-                    className="rounded-full border border-border px-3 py-1 text-xs font-bold text-muted-foreground active:bg-muted"
+                    className="rounded-full border border-border px-3 py-1 text-[13px] font-bold text-muted-foreground active:bg-muted"
                   >
                     Keep
                   </button>
@@ -2309,9 +2309,9 @@ function SavedTab({
 function Stat({ label, value, serif = false }: { label: string; value: string; serif?: boolean }) {
   return (
     <div>
-      <p className="text-[10.5px] font-bold uppercase tracking-[0.18em] text-muted-foreground">{label}</p>
+      <p className="text-muted-foreground type-tag">{label}</p>
       {serif
-        ? <p className="mt-1.5 font-display text-[26px] leading-[0.95] tracking-[-0.005em]">{value}</p>
+        ? <p className="mt-1.5 type-card">{value}</p>
         : <p className="mt-1.5 font-stats text-[32px] leading-none tabular-nums text-primary">{value}</p>
       }
     </div>

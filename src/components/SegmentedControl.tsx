@@ -46,7 +46,7 @@ export function SegmentedControl<T extends string | number>(props: SegmentedCont
   return (
     <div className="space-y-2">
       {/* Matches the bold section-header style used across the practice builder */}
-      <p className="text-[13px] font-bold uppercase tracking-[0.2em] text-muted-foreground">
+      <p className="text-muted-foreground type-label">
         {label}
       </p>
       <div className="flex flex-wrap gap-2">
@@ -59,7 +59,7 @@ export function SegmentedControl<T extends string | number>(props: SegmentedCont
               onClick={() => handleClick(opt.value)}
               aria-pressed={active}
               className={cn(
-                "min-h-[52px] rounded-full px-4 text-sm font-semibold transition-colors border",
+                "min-h-[52px] rounded-full px-4 text-[15px] font-semibold transition-colors border",
                 active
                   ? "bg-primary text-primary-foreground border-primary"
                   : "bg-muted/60 text-foreground border-border active:bg-muted",
@@ -70,7 +70,7 @@ export function SegmentedControl<T extends string | number>(props: SegmentedCont
           );
         })}
       </div>
-      {helper ? <p className="text-xs text-muted-foreground">{helper}</p> : null}
+      {helper ? <p className="text-[13px] text-muted-foreground">{helper}</p> : null}
     </div>
   );
 }

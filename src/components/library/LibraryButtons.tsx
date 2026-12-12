@@ -26,11 +26,11 @@ export function LibraryLink() {
   return (
     <Link
       to="/library"
-      className="flex items-center gap-2.5 rounded-[14px] border border-border bg-card px-4 py-3 text-[14px] font-semibold active:bg-muted"
+      className="flex items-center gap-2.5 rounded-[14px] border border-border bg-card px-4 py-3 text-[15px] font-semibold active:bg-muted"
     >
       <LibraryBig className="h-4 w-4 text-primary" />
       <span className="flex-1">Open library</span>
-      <span className="text-[12px] font-normal text-muted-foreground">Only you see this</span>
+      <span className="text-[13px] font-normal text-muted-foreground">Only you see this</span>
       <ChevronRight className="h-4 w-4 text-muted-foreground" />
     </Link>
   );

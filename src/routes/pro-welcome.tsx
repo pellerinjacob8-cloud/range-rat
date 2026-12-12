@@ -12,7 +12,7 @@ const SLIDES = [
     icon: Zap,
     color: "bg-gold-bg border border-gold-border",
     iconColor: "text-gold",
-    title: "Welcome to\nRange Rat Pro.",
+    title: "Welcome to\nRange Rat Pro",
     body: "You just unlocked the full app. Here is everything that comes with Pro.",
     cta: null,
   },
@@ -20,7 +20,7 @@ const SLIDES = [
     icon: Shuffle,
     color: "bg-indigo-500/10",
     iconColor: "text-indigo-500",
-    title: "Practice Like\nYou Play.",
+    title: "Practice Like\nYou Play",
     body: "A new club, shape, and distance on every shot, just like a real round. Train the focus that holds up under pressure.",
     cta: "Play",
   },
@@ -28,7 +28,7 @@ const SLIDES = [
     icon: Trophy,
     color: "bg-primary/10",
     iconColor: "text-primary",
-    title: "The\nCombine.",
+    title: "The\nCombine",
     body: "33 standardized shots across wedges, irons, and driver. One score to beat, tracked every time you play it.",
     cta: "Combine",
   },
@@ -36,7 +36,7 @@ const SLIDES = [
     icon: LineChart,
     color: "bg-rose-500/10",
     iconColor: "text-rose-500",
-    title: "Round\nStats.",
+    title: "Round\nStats",
     body: "Log GIR, fairways, putts, and up and downs every round. See how each stat moves over time and get a practice focus picked from your numbers.",
     cta: "Stats",
   },
@@ -44,7 +44,7 @@ const SLIDES = [
     icon: Flag,
     color: "bg-emerald-500/10",
     iconColor: "text-emerald-500",
-    title: "Pro\nGames.",
+    title: "Pro\nGames",
     body: "Grid Game and Fairway Game turn any bucket of balls into a competition worth winning.",
     cta: "Games",
   },
@@ -52,7 +52,7 @@ const SLIDES = [
     icon: Sparkles,
     color: "bg-purple-500/10",
     iconColor: "text-purple-500",
-    title: "Build\nAnything.",
+    title: "Build\nAnything",
     body: "Build your own drills, shape any session to your goals, and save as many as you want.",
     cta: null,
   },
@@ -107,10 +107,10 @@ function ProWelcomePage() {
         </div>
 
         <div className="space-y-3">
-          <h1 className="font-display text-[44px] leading-[0.95] tracking-[-0.015em] whitespace-pre-line">
+          <h1 className="type-title whitespace-pre-line">
             {slide.title}
           </h1>
-          <p className="text-[16px] text-muted-foreground leading-relaxed">
+          <p className="text-[15px] text-muted-foreground leading-relaxed">
             {slide.body}
           </p>
         </div>
@@ -151,7 +151,7 @@ function ProWelcomePage() {
       <button
         type="button"
         onClick={next}
-        className="h-14 w-full max-w-sm mx-auto rounded-[14px] bg-primary text-primary-foreground font-bold text-[14px] uppercase tracking-[0.06em] active:opacity-90 transition-opacity"
+        className="h-14 w-full max-w-sm mx-auto rounded-[14px] bg-primary text-primary-foreground active:opacity-90 transition-opacity type-button"
       >
         {isLast ? "Start training" : "Next"}
       </button>

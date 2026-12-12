@@ -176,15 +176,15 @@ function CombineLobby({ onStart, isPro, monitor, onMonitorChange }: { onStart: (
   return (
     <AppShell showBack>
       <div className="pb-28">
-        <p className="pt-2 text-[13px] font-bold uppercase tracking-[0.2em] text-muted-foreground">Benchmark</p>
-        <h1 className="mt-2 font-display text-[42px] leading-[0.98] tracking-[-0.01em]">
-          Range Rat<br />Combine.
+        <p className="pt-2 text-muted-foreground type-label">Benchmark</p>
+        <h1 className="mt-2 type-title">
+          Range Rat<br />Combine
         </h1>
         <p className="mt-3 text-[15px] text-muted-foreground">
           33 standardized shots: wedges, irons, long game, driver. Same test every time.
         </p>
         {!isPro && synced && attempts.length === 0 && (
-          <p className="mt-3 text-[14px] font-semibold text-primary">Your first Combine is free.</p>
+          <p className="mt-3 text-[15px] font-semibold text-primary">Your first Combine is free.</p>
         )}
         {challenge && (
           <div className="mt-4 rounded-2xl border border-primary/30 bg-primary/5 p-4 flex items-center gap-3">
@@ -207,7 +207,7 @@ function CombineLobby({ onStart, isPro, monitor, onMonitorChange }: { onStart: (
 
         {/* Where they're hitting: range by eye (default) or a launch monitor */}
         <div className="mt-6">
-          <p className="text-[13px] font-bold uppercase tracking-[0.2em] text-muted-foreground mb-2">Where are you hitting?</p>
+          <p className="text-muted-foreground mb-2 type-label">Where are you hitting?</p>
           <div className="grid grid-cols-2 gap-2">
             <PillBtn active={!monitor} onClick={() => onMonitorChange(false)}>At the range</PillBtn>
             <PillBtn active={monitor} onClick={() => onMonitorChange(true)}>Launch monitor or sim</PillBtn>
@@ -223,12 +223,12 @@ function CombineLobby({ onStart, isPro, monitor, onMonitorChange }: { onStart: (
         {attempts.length > 0 && (
           <div className="mt-6 grid grid-cols-2 gap-3">
             <div className="rounded-2xl border border-border bg-card p-4">
-              <p className="text-[13px] font-bold uppercase tracking-widest text-muted-foreground">Personal Best</p>
+              <p className="text-muted-foreground type-label">Personal Best</p>
               <p className="mt-2 font-stats text-[40px] leading-none tabular-nums text-primary">{pb}</p>
               <p className="mt-1 text-[13px] font-semibold text-muted-foreground">{skillLabel(pb!)}</p>
             </div>
             <div className="rounded-2xl border border-border bg-card p-4">
-              <p className="text-[13px] font-bold uppercase tracking-widest text-muted-foreground">Last Score</p>
+              <p className="text-muted-foreground type-label">Last Score</p>
               <p className="mt-2 font-stats text-[40px] leading-none tabular-nums text-primary">{last.overallScore}</p>
               <p className="mt-1 text-[13px] font-semibold text-muted-foreground">
                 {skillLabel(last.overallScore)}{isMonitorAttempt(last) && <MonitorBadge className="ml-2" />}
@@ -240,7 +240,7 @@ function CombineLobby({ onStart, isPro, monitor, onMonitorChange }: { onStart: (
         {/* Category breakdown from last attempt */}
         {last && (
           <div className="mt-4 rounded-2xl border border-border bg-card p-4">
-            <p className="text-[13px] font-bold uppercase tracking-[0.2em] text-muted-foreground mb-3">Last Breakdown</p>
+            <p className="text-muted-foreground mb-3 type-label">Last Breakdown</p>
             <div className="space-y-2.5">
               {(["wedge", "mid-iron", "long-game", "driver"] as CombineCategory[]).map((cat) => {
                 const score = cat === "mid-iron" ? last.categoryScores.midIron
@@ -268,7 +268,7 @@ function CombineLobby({ onStart, isPro, monitor, onMonitorChange }: { onStart: (
         {/* 10-session trend */}
         {attempts.length > 1 && (
           <div className="mt-4 rounded-2xl border border-border bg-card p-4">
-            <p className="text-[13px] font-bold uppercase tracking-[0.2em] text-muted-foreground mb-3">Trend</p>
+            <p className="text-muted-foreground mb-3 type-label">Trend</p>
             <div className="h-[60px] flex items-end gap-1.5">
               {attempts.slice(-10).map((a, i) => {
                 const pct = a.overallScore;
@@ -294,7 +294,7 @@ function CombineLobby({ onStart, isPro, monitor, onMonitorChange }: { onStart: (
             type="button"
             disabled={checking}
             onClick={() => (canStart ? onStart() : setShowPro(true))}
-            className="h-14 w-full rounded-[14px] bg-primary text-primary-foreground font-bold text-[15px] uppercase tracking-[0.06em] active:opacity-90 disabled:opacity-40 inline-flex items-center justify-center gap-2"
+            className="h-14 w-full rounded-[14px] bg-primary text-primary-foreground active:opacity-90 disabled:opacity-40 inline-flex items-center justify-center gap-2 type-button"
           >
             {checking ? "Loading" : !canStart ? <><Zap className="h-4 w-4" /> Retake with Pro</> : attempts.length === 0 ? "Start Combine" : "New Attempt"}
           </button>
@@ -445,10 +445,10 @@ function ShotFlow({ scored, onScored, onBack, onQuit, restoredInput, monitor = f
       <div className="pt-5 pb-28">
         {/* Header */}
         <div className="flex items-center justify-between">
-          <p className="text-[13px] font-bold uppercase tracking-[0.2em] text-muted-foreground">
+          <p className="text-muted-foreground type-label">
             Shot {idx + 1} of {total}
           </p>
-          <span className="rounded-full border border-border bg-muted px-3 py-1 text-[12px] font-bold uppercase tracking-[0.1em] text-muted-foreground">
+          <span className="rounded-full border border-border bg-muted px-3 py-1 text-muted-foreground type-chip">
             {CATEGORY_LABELS[shot.category]}
           </span>
         </div>
@@ -468,7 +468,7 @@ function ShotFlow({ scored, onScored, onBack, onQuit, restoredInput, monitor = f
             {shot.yardage ? (
               <>
                 <span className="font-stats text-[52px] leading-none tabular-nums text-primary">{shot.yardage}</span>
-                <span className="text-[15px] font-bold uppercase tracking-[0.1em] text-muted-foreground">yards</span>
+                <span className="text-muted-foreground type-button">yards</span>
               </>
             ) : (
               <span className="font-stats text-[36px] leading-none text-primary">Driver</span>
@@ -495,8 +495,8 @@ function ShotFlow({ scored, onScored, onBack, onQuit, restoredInput, monitor = f
           >
             <Repeat2 className="h-5 w-5 text-primary shrink-0" />
             <span className="min-w-0">
-              <span className="block text-[14px] font-bold text-primary">Same as last shot</span>
-              <span className="block text-[12px] text-muted-foreground truncate">{describeInput(prevScored.input)}</span>
+              <span className="block text-[15px] font-bold text-primary">Same as last shot</span>
+              <span className="block text-[13px] text-muted-foreground truncate">{describeInput(prevScored.input)}</span>
             </span>
           </button>
         )}
@@ -542,7 +542,7 @@ function ShotFlow({ scored, onScored, onBack, onQuit, restoredInput, monitor = f
           {pending && (
             <div
               key={`${idx}-${pending.score}-${pending.same}`}
-              className="flex items-center justify-center gap-2 rounded-[14px] bg-primary/10 py-2 text-[14px] font-bold text-primary motion-safe:animate-in motion-safe:fade-in motion-safe:zoom-in-95 duration-200"
+              className="flex items-center justify-center gap-2 rounded-[14px] bg-primary/10 py-2 text-[15px] font-bold text-primary motion-safe:animate-in motion-safe:fade-in motion-safe:zoom-in-95 duration-200"
               role="status"
             >
               <Check className="h-4 w-4" />
@@ -553,7 +553,7 @@ function ShotFlow({ scored, onScored, onBack, onQuit, restoredInput, monitor = f
             type="button"
             onClick={submit}
             disabled={!canSubmit}
-            className="h-14 w-full rounded-[14px] bg-primary text-primary-foreground font-bold text-[15px] uppercase tracking-[0.06em] disabled:opacity-40 active:opacity-90 transition-opacity"
+            className="h-14 w-full rounded-[14px] bg-primary text-primary-foreground disabled:opacity-40 active:opacity-90 transition-opacity type-button"
           >
             {idx === total - 1 ? "Complete Combine" : "Next Shot →"}
           </button>
@@ -562,14 +562,14 @@ function ShotFlow({ scored, onScored, onBack, onQuit, restoredInput, monitor = f
               type="button"
               disabled={idx === 0}
               onClick={() => { cancelAdvance(); onBack(idx); }}
-              className="flex flex-1 items-center justify-center gap-1 rounded-[14px] border border-border bg-card py-3.5 text-[13px] font-bold uppercase tracking-[0.06em] text-muted-foreground disabled:opacity-30 active:bg-muted"
+              className="flex flex-1 items-center justify-center gap-1 rounded-[14px] border border-border bg-card py-3.5 text-muted-foreground disabled:opacity-30 active:bg-muted type-chip"
             >
               <ChevronLeft className="h-4 w-4" /> Previous
             </button>
             <button
               type="button"
               onClick={() => { cancelAdvance(); onQuit(); }}
-              className="flex flex-1 items-center justify-center rounded-[14px] border border-border bg-card py-3.5 text-[13px] font-bold uppercase tracking-[0.06em] text-muted-foreground active:bg-muted"
+              className="flex flex-1 items-center justify-center rounded-[14px] border border-border bg-card py-3.5 text-muted-foreground active:bg-muted type-chip"
             >
               Quit
             </button>
@@ -610,7 +610,7 @@ function ResultsView({ attempt, isPro, onDone }: { attempt: CombineAttempt; isPr
   return (
     <AppShell showBack>
       <div className="pb-28">
-        <p className="pt-2 text-[13px] font-bold uppercase tracking-[0.2em] text-muted-foreground">Results</p>
+        <p className="pt-2 text-muted-foreground type-label">Results</p>
 
         {/* Overall score */}
         <div className="mt-3 flex items-end gap-4">
@@ -619,11 +619,11 @@ function ResultsView({ attempt, isPro, onDone }: { attempt: CombineAttempt; isPr
               {attempt.overallScore}
             </span>
             {isNewPb && (
-              <span className="ml-2 text-[13px] font-bold uppercase tracking-[0.1em] text-primary inline-flex items-center gap-1">New PB <Trophy className="h-4 w-4" /></span>
+              <span className="ml-2 text-primary inline-flex items-center gap-1 type-label">New PB <Trophy className="h-4 w-4" /></span>
             )}
           </div>
         </div>
-        <p className="mt-1 font-display text-[28px] leading-none text-foreground">
+        <p className="mt-1 type-card text-foreground">
           {skillLabel(attempt.overallScore)}
         </p>
         {isMonitorAttempt(attempt) && (
@@ -664,10 +664,10 @@ function ResultsView({ attempt, isPro, onDone }: { attempt: CombineAttempt; isPr
 
         {/* Category breakdown */}
         <div className="mt-6 rounded-2xl border border-border bg-card p-5 space-y-4">
-          <p className="text-[13px] font-bold uppercase tracking-[0.2em] text-muted-foreground">Category Scores</p>
+          <p className="text-muted-foreground type-label">Category Scores</p>
           {cats.map(({ label, score }) => (
             <div key={label} className="flex items-center gap-3">
-              <span className="w-24 text-[14px] font-semibold shrink-0">{label}</span>
+              <span className="w-24 text-[15px] font-semibold shrink-0">{label}</span>
               <div className="flex-1 h-2.5 rounded-full bg-muted overflow-hidden">
                 <div
                   className="h-full bg-primary rounded-full"
@@ -682,23 +682,23 @@ function ResultsView({ attempt, isPro, onDone }: { attempt: CombineAttempt; isPr
         {/* PB comparison */}
         <div className="mt-4 grid grid-cols-2 gap-3">
           <div className="rounded-2xl border border-border bg-card p-4">
-            <p className="text-[13px] font-bold uppercase tracking-widest text-muted-foreground">This Attempt</p>
+            <p className="text-muted-foreground type-label">This Attempt</p>
             <p className="mt-2 font-stats text-[36px] leading-none tabular-nums text-primary">{attempt.overallScore}</p>
           </div>
           <div className="rounded-2xl border border-border bg-card p-4">
-            <p className="text-[13px] font-bold uppercase tracking-widest text-muted-foreground">Personal Best</p>
+            <p className="text-muted-foreground type-label">Personal Best</p>
             <p className="mt-2 font-stats text-[36px] leading-none tabular-nums text-primary">{pb}</p>
           </div>
         </div>
 
         {/* Skill levels guide */}
         <div className="mt-4 rounded-2xl border border-border bg-card p-4">
-          <p className="text-[13px] font-bold uppercase tracking-[0.2em] text-muted-foreground mb-3">Skill Levels</p>
+          <p className="text-muted-foreground mb-3 type-label">Skill Levels</p>
           <div className="space-y-1.5">
             {[["90+", "Elite"], ["80–89", "Tournament"], ["70–79", "Competitive"], ["55–69", "Developing"], ["0–54", "Building"]].map(([range, label]) => (
               <div key={label} className="flex justify-between">
                 <span className={cn(
-                  "text-[14px] font-semibold",
+                  "text-[15px] font-semibold",
                   skillLabel(attempt.overallScore) === label ? "text-primary font-bold" : "text-muted-foreground"
                 )}>{label}</span>
                 <span className="text-[13px] text-muted-foreground tabular-nums">{range}</span>
@@ -715,7 +715,7 @@ function ResultsView({ attempt, isPro, onDone }: { attempt: CombineAttempt; isPr
           <button
             type="button"
             onClick={onDone}
-            className="h-14 w-full rounded-[14px] bg-primary text-primary-foreground font-bold text-[15px] uppercase tracking-[0.06em] active:opacity-90"
+            className="h-14 w-full rounded-[14px] bg-primary text-primary-foreground active:opacity-90 type-button"
           >
             Done
           </button>
@@ -742,8 +742,8 @@ function ChallengeResult({ mine, challenge }: { mine: number; challenge: Pending
       "mt-5 rounded-2xl border p-4 motion-safe:animate-in motion-safe:fade-in motion-safe:zoom-in-95",
       outcome === "won" ? "border-primary/40 bg-primary/10" : "border-border bg-card",
     )}>
-      <p className="font-display text-[26px] leading-tight">{challengeHeadline(mine, challenge)}</p>
-      <p className="mt-1 text-[14px] text-muted-foreground tabular-nums">
+      <p className="type-card">{challengeHeadline(mine, challenge)}</p>
+      <p className="mt-1 text-[15px] text-muted-foreground tabular-nums">
         You {mine} · {challenge.name || "Friend"} {challenge.overall}
       </p>
     </div>
@@ -775,7 +775,7 @@ function ShareScore({ attempt, beat }: { attempt: CombineAttempt; beat?: Pending
         type="button"
         disabled={busy}
         onClick={async () => { setBusy(true); done(await shareScore(data, url, card, beat)); setBusy(false); }}
-        className="h-12 rounded-[14px] bg-primary text-primary-foreground font-bold text-[14px] uppercase tracking-[0.06em] inline-flex items-center justify-center gap-2 active:opacity-90 disabled:opacity-60"
+        className="h-12 rounded-[14px] bg-primary text-primary-foreground inline-flex items-center justify-center gap-2 active:opacity-90 disabled:opacity-60 type-button"
       >
         <Share className="h-4 w-4" /> {beat ? "Send it back" : "Share my score"}
       </button>
@@ -804,7 +804,7 @@ function Chip({ children }: { children: React.ReactNode }) {
 function ScoringGroup({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div>
-      <p className="text-[13px] font-bold uppercase tracking-[0.2em] text-muted-foreground mb-2">{label}</p>
+      <p className="text-muted-foreground mb-2 type-label">{label}</p>
       <div className="flex flex-wrap gap-2">{children}</div>
     </div>
   );
@@ -816,7 +816,7 @@ function PillBtn({ active, onClick, children, sub }: { active: boolean; onClick:
       type="button"
       onClick={onClick}
       className={cn(
-        "rounded-full border px-4 py-2 text-[14px] font-semibold transition-colors",
+        "rounded-full border px-4 py-2 text-[15px] font-semibold transition-colors",
         sub && "rounded-[14px] text-left leading-tight",
         active
           ? "border-primary bg-primary text-primary-foreground"
@@ -832,7 +832,7 @@ function PillBtn({ active, onClick, children, sub }: { active: boolean; onClick:
 
 function MonitorBadge({ className }: { className?: string }) {
   return (
-    <span className={cn("inline-flex items-center rounded-full border border-primary/30 bg-primary/10 px-2 py-0.5 text-[11px] font-bold uppercase tracking-[0.08em] text-primary align-middle", className)}>
+    <span className={cn("inline-flex items-center rounded-full border border-primary/30 bg-primary/10 px-2 py-0.5 text-primary align-middle type-chip", className)}>
       Monitor
     </span>
   );

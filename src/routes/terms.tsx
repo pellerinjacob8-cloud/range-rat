@@ -23,7 +23,7 @@ function TermsPage() {
           </button>
         </div>
 
-        <h1 className="mt-4 font-display text-[34px] leading-tight tracking-[-0.01em]">Terms of Service</h1>
+        <h1 className="mt-4 type-title">Terms of Service</h1>
         <p className="mt-2 text-[13px] text-muted-foreground">Effective June 21, 2026</p>
 
         <div className="mt-8 space-y-7 text-[15px] leading-relaxed text-foreground">
@@ -250,7 +250,7 @@ function TermsPage() {
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <section>
-      <h2 className="font-display text-[20px] mb-1.5">{title}</h2>
+      <h2 className="type-card mb-1.5">{title}</h2>
       <div className="text-muted-foreground space-y-2">{children}</div>
     </section>
   );

@@ -33,8 +33,8 @@ function PlayPage() {
     <ProGate feature="Random Practice">
     <AppShell showBack>
       <div className="pt-2">
-        <h1 className="font-display text-3xl">Random Practice</h1>
-        <p className="mt-2 text-sm text-muted-foreground">
+        <h1 className="type-title">Random Practice</h1>
+        <p className="mt-2 text-[15px] text-muted-foreground">
           Random shots, real commitment. Pick a mode.
         </p>
       </div>
@@ -78,8 +78,8 @@ function ModeCard({ to, title, subtitle, Icon }: ModeCardProps) {
           <Icon className="h-7 w-7" />
         </div>
         <div className="flex-1 min-w-0">
-          <h2 className="font-display text-2xl leading-none">{title}</h2>
-          <p className="mt-1.5 text-sm text-muted-foreground line-clamp-2">{subtitle}</p>
+          <h2 className="type-card">{title}</h2>
+          <p className="mt-1.5 text-[15px] text-muted-foreground line-clamp-2">{subtitle}</p>
         </div>
         <ChevronRight className="h-6 w-6 text-muted-foreground" />
       </div>
@@ -99,12 +99,12 @@ function RangePicker() {
     savePlayRange(r);
   };
   const chip = (active: boolean) => cn(
-    "h-10 rounded-full border px-2 text-[13.5px] font-bold tabular-nums transition-colors",
+    "h-10 rounded-full border px-2 text-[13px] font-bold tabular-nums transition-colors",
     active ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card active:bg-muted",
   );
   return (
     <div className="mt-6">
-      <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-muted-foreground">Yardage range</p>
+      <p className="text-muted-foreground type-label">Yardage range</p>
       <div className="mt-2 grid grid-cols-3 gap-1.5">
         <button type="button" onClick={() => choose(null)} aria-pressed={!range} className={chip(!range)}>Every club</button>
         {RANDOM_PRESETS.map((p) => (

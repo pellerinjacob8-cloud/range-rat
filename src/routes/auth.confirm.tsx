@@ -111,7 +111,7 @@ function AuthConfirm() {
       {status === "loading" && (
         <>
           <div className="h-12 w-12 rounded-full border-2 border-border border-t-primary animate-spin mb-4" />
-          <h1 className="font-display text-[32px] leading-tight">Verifying...</h1>
+          <h1 className="type-title">Verifying...</h1>
           <p className="text-muted-foreground mt-2">Please wait while we confirm your email.</p>
         </>
       )}
@@ -123,7 +123,7 @@ function AuthConfirm() {
               <polyline points="20 6 9 17 4 12" />
             </svg>
           </div>
-          <h1 className="font-display text-[32px] leading-tight">Email verified!</h1>
+          <h1 className="type-title">Email verified!</h1>
           <p className="text-muted-foreground mt-2">Welcome to Range Rat. Taking you to the app...</p>
         </>
       )}
@@ -133,7 +133,7 @@ function AuthConfirm() {
           <div className="w-16 h-16 rounded-full bg-primary/10 flex items-center justify-center mb-5">
             <MailCheck className="h-8 w-8 text-primary" />
           </div>
-          <h1 className="font-display text-[34px] leading-tight mb-3">Verify your email</h1>
+          <h1 className="type-title mb-3">Verify your email</h1>
           <p className="text-[15px] text-muted-foreground leading-relaxed max-w-xs mb-2">
             Check your inbox for a confirmation link to continue.
           </p>
@@ -142,10 +142,10 @@ function AuthConfirm() {
           </p>
 
           {resent && (
-            <p className="text-sm font-semibold text-[var(--ok)] mb-4 flex items-center justify-center gap-1.5"><Check className="h-4 w-4" /> Email resent</p>
+            <p className="text-[15px] font-semibold text-[var(--ok)] mb-4 flex items-center justify-center gap-1.5"><Check className="h-4 w-4" /> Email resent</p>
           )}
           {error && (
-            <p className="text-sm font-semibold text-destructive mb-4">{error}</p>
+            <p className="text-[15px] font-semibold text-destructive mb-4">{error}</p>
           )}
 
           <button
@@ -173,15 +173,15 @@ function AuthConfirm() {
               <line x1="12" y1="16" x2="12.01" y2="16" />
             </svg>
           </div>
-          <h1 className="font-display text-[32px] leading-tight">Verification failed</h1>
+          <h1 className="type-title">Verification failed</h1>
           <p className="text-destructive mt-2">{error || "Something went wrong"}</p>
-          <p className="text-muted-foreground mt-4 text-[14px]">
+          <p className="text-muted-foreground mt-4 text-[15px]">
             This link may have expired. Check your email for a fresh verification link, or try signing in if you've already verified.
           </p>
           <div className="mt-6 flex flex-col gap-3 w-full max-w-xs">
             <button
               onClick={() => navigate({ to: "/login" })}
-              className="h-12 px-6 rounded-[14px] bg-primary text-primary-foreground font-bold text-[13px] uppercase tracking-[0.06em]"
+              className="h-12 px-6 rounded-[14px] bg-primary text-primary-foreground type-chip"
             >
               Go to Sign In
             </button>

@@ -41,7 +41,7 @@ export function SimShotEntry({ target, radius, disabled, onLog }: {
     <div className="space-y-2">
       <div className="grid grid-cols-2 gap-2.5">
         <label className="rounded-2xl border border-border bg-card px-4 py-3 text-left">
-          <span className="text-[11px] font-bold uppercase tracking-[0.14em] text-muted-foreground">Carry</span>
+          <span className="text-muted-foreground type-label">Carry</span>
           <input
             ref={carryRef}
             inputMode="decimal"
@@ -56,7 +56,7 @@ export function SimShotEntry({ target, radius, disabled, onLog }: {
           />
         </label>
         <div className="rounded-2xl border border-border bg-card px-4 py-3 text-left">
-          <span className="text-[11px] font-bold uppercase tracking-[0.14em] text-muted-foreground">Offline</span>
+          <span className="text-muted-foreground type-label">Offline</span>
           <div className="mt-1 flex items-center gap-2">
             <input
               ref={offRef}
@@ -92,7 +92,7 @@ export function SimShotEntry({ target, radius, disabled, onLog }: {
         disabled={!valid}
         onClick={log}
         className={cn(
-          "h-16 w-full rounded-[16px] text-[16px] font-bold uppercase tracking-[0.06em] transition-colors disabled:opacity-40",
+          "h-16 w-full rounded-[16px] transition-colors disabled:opacity-40 type-button",
           preview === "in" ? "bg-ok text-white" : "bg-primary text-primary-foreground",
         )}
       >
@@ -110,7 +110,7 @@ export function MissGrid({ misses, hits }: { misses: TestSummary["misses"]; hits
       center ? "bg-ok/15 text-ok" : n > 0 ? "bg-muted" : "bg-muted/40 text-muted-foreground",
     )}>
       <span className="font-stats text-[26px] leading-none tabular-nums">{n}</span>
-      <span className="mt-0.5 text-[11px] font-bold uppercase tracking-[0.1em]">{label}</span>
+      <span className="mt-0.5 type-label">{label}</span>
     </div>
   );
   return (
@@ -137,9 +137,9 @@ export function SimReport({ shots }: { shots: SimShot[] }) {
   if (s.offlineSpread !== undefined) items.push({ label: "Offline spread", value: `±${s.offlineSpread}`, sub: "yds (1 SD)" });
   return (
     <div className="mt-4 w-full rounded-2xl border border-border bg-card px-4 py-4 text-left">
-      <p className="text-[13px] font-bold uppercase tracking-[0.2em] text-muted-foreground">Where the misses went</p>
+      <p className="text-muted-foreground type-label">Where the misses went</p>
       <MissGrid misses={s.misses} hits={s.hits} />
-      <p className="mt-3 text-[14px] font-semibold">
+      <p className="mt-3 text-[15px] font-semibold">
         {pattern ?? (totalMisses === 0 ? "No misses. Every logged ball finished in the circle." : `${totalMisses} ${totalMisses === 1 ? "miss" : "misses"}. Not enough to call a pattern yet.`)}
       </p>
       {tip && <p className="mt-1 text-[13px] text-muted-foreground">{tip}</p>}
@@ -147,14 +147,14 @@ export function SimReport({ shots }: { shots: SimShot[] }) {
         <div className="mt-3 grid grid-cols-2 gap-2.5">
           {items.map((it) => (
             <div key={it.label} className="rounded-2xl border border-border bg-background p-3">
-              <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-muted-foreground">{it.label}</p>
+              <p className="text-muted-foreground type-label">{it.label}</p>
               <p className="mt-1 font-stats text-[28px] leading-none tabular-nums text-primary">{it.value}</p>
-              <p className="mt-0.5 text-[12px] font-semibold text-muted-foreground">{it.sub}</p>
+              <p className="mt-0.5 text-[13px] font-semibold text-muted-foreground">{it.sub}</p>
             </div>
           ))}
         </div>
       )}
-      <p className="mt-3 text-[12px] text-muted-foreground">From {shots.length} logged {shots.length === 1 ? "ball" : "balls"} in scored blocks.</p>
+      <p className="mt-3 text-[13px] text-muted-foreground">From {shots.length} logged {shots.length === 1 ? "ball" : "balls"} in scored blocks.</p>
     </div>
   );
 }

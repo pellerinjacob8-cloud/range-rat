@@ -94,8 +94,8 @@ function DialInPage() {
   return (
     <AppShell showBack>
       <div className="pb-10">
-        <p className="pt-2 text-[13px] font-bold uppercase tracking-[0.2em] text-muted-foreground">Yardages</p>
-        <h1 className="mt-2 font-display text-[42px] leading-[0.98] tracking-[-0.01em]">Dial in yardages.</h1>
+        <p className="pt-2 text-muted-foreground type-label">Yardages</p>
+        <h1 className="mt-2 type-title">Dial in yardages</h1>
         <p className="mt-3 text-[15px] leading-snug text-muted-foreground">
           Know exactly how far each club carries. Hit a few shots, we drop the mishits and save a stock number you can trust.
         </p>
@@ -103,12 +103,12 @@ function DialInPage() {
         {clubs.length === 0 ? (
           <div className="mt-6 rounded-2xl border border-border bg-card p-6 text-center">
             <Ruler className="mx-auto h-8 w-8 text-muted-foreground" />
-            <p className="mt-3 font-display text-[24px] leading-tight">Set up your bag first</p>
-            <p className="mt-1 text-[14px] text-muted-foreground">Pick the clubs you carry, then come back to dial them in.</p>
+            <p className="mt-3 type-card">Set up your bag first</p>
+            <p className="mt-1 text-[15px] text-muted-foreground">Pick the clubs you carry, then come back to dial them in.</p>
             <button
               type="button"
               onClick={() => navigate({ to: "/profile", search: { view: "bag" } })}
-              className="mt-5 h-12 w-full rounded-[14px] bg-primary text-primary-foreground font-bold text-[14px] uppercase tracking-[0.06em] active:opacity-90"
+              className="mt-5 h-12 w-full rounded-[14px] bg-primary text-primary-foreground active:opacity-90 type-button"
             >
               Set up your bag
             </button>
@@ -118,7 +118,7 @@ function DialInPage() {
             {/* Progress */}
             <div className="mt-6 rounded-[22px] border border-border bg-card p-4">
               <div className="flex items-baseline justify-between">
-                <p className="text-[14px] font-bold">
+                <p className="text-[15px] font-bold">
                   {allDone ? "Every club dialed in" : `${dialedCount} of ${clubs.length} clubs dialed in`}
                 </p>
                 <p className="text-[13px] font-semibold tabular-nums text-muted-foreground">{Math.round(pct)}%</p>
@@ -133,7 +133,7 @@ function DialInPage() {
                     if (dialedCount === 0 && !draftClub) track("dial_in_started", { clubs: clubs.length });
                     openClub(resume.id, draftClub && draft ? draft.swing : "full");
                   }}
-                  className="mt-4 h-14 w-full rounded-[14px] bg-primary text-primary-foreground text-[15px] font-bold active:opacity-90"
+                  className="type-button mt-4 h-14 w-full rounded-[14px] bg-primary text-primary-foreground active:opacity-90"
                 >
                   {draftClub ? `Pick up with ${resume.name}` : dialedCount === 0 ? `Start with ${resume.name}` : `Next: ${resume.name}`}
                 </button>
@@ -149,7 +149,7 @@ function DialInPage() {
                 ].map(([title, sub]) => (
                   <li key={title} className="flex gap-3">
                     <Check className="mt-0.5 h-4 w-4 shrink-0 text-primary" strokeWidth={3} />
-                    <span className="text-[14px] leading-snug">
+                    <span className="text-[15px] leading-snug">
                       <span className="font-bold">{title}.</span> <span className="text-muted-foreground">{sub}</span>
                     </span>
                   </li>
@@ -158,7 +158,7 @@ function DialInPage() {
             )}
 
             {/* Clubs */}
-            <p className="mt-7 text-[11px] font-bold uppercase tracking-[0.2em] text-muted-foreground">Your clubs</p>
+            <p className="mt-7 text-muted-foreground type-label">Your clubs</p>
             <div className="mt-3 overflow-hidden rounded-[22px] border border-border bg-card">
               {clubs.map((c, i) => (
                 <ClubRow
@@ -180,7 +180,7 @@ function DialInPage() {
             >
               <span>
                 <span className="block text-[15px] font-bold">Quick setup</span>
-                <span className="block text-[12.5px] text-muted-foreground">Already know your numbers? Type them in, about a minute.</span>
+                <span className="block text-[13px] text-muted-foreground">Already know your numbers? Type them in, about a minute.</span>
               </span>
               <ChevronRight className="h-5 w-5 text-muted-foreground" />
             </button>
@@ -214,8 +214,8 @@ function ClubRow({ club, first, yardages, dialIns, isNext, onOpen }: {
           {dialed && <Check className="h-3.5 w-3.5" strokeWidth={3} />}
         </span>
         <span className="min-w-0 flex-1">
-          <span className="block truncate text-[16px] font-semibold">{club.name}</span>
-          <span className="block text-[12.5px] text-muted-foreground tabular-nums">
+          <span className="block truncate text-[15px] font-semibold">{club.name}</span>
+          <span className="block text-[13px] text-muted-foreground tabular-nums">
             {dialed ? "Full swing dialed in" : y?.fullSwing ? "Typed in, not dialed yet" : isNext ? "Up next" : "Not yet"}
           </span>
         </span>
@@ -236,7 +236,7 @@ function ClubRow({ club, first, yardages, dialIns, isNext, onOpen }: {
                 done ? "border-primary/40 bg-primary/[0.05]" : "border-border",
               )}
             >
-              <span className="text-[12px] font-bold text-muted-foreground">{s.label}</span>
+              <span className="text-[13px] font-bold text-muted-foreground">{s.label}</span>
               <span className={cn("font-stats text-[20px] leading-none tabular-nums", done ? "text-primary" : v ? "text-foreground" : "text-muted-foreground/40")}>
                 {v ? roundYds(v) : "--"}
               </span>
@@ -330,7 +330,7 @@ function ClubView({ club, index, total, swing, yardages, dialIns, nextClub, onSw
             <span className="flex h-14 w-14 items-center justify-center rounded-full bg-primary text-primary-foreground">
               <Check className="h-7 w-7" strokeWidth={3} />
             </span>
-            <p className="mt-5 text-[13px] font-bold uppercase tracking-[0.2em] text-muted-foreground">{club.name} · {info.long}</p>
+            <p className="mt-5 text-muted-foreground type-label">{club.name} · {info.long}</p>
             <p className="mt-2 font-stats text-[104px] leading-none tabular-nums text-foreground">
               {roundYds(saved.carry)}<span className="ml-1.5 text-[40px] text-muted-foreground">yds</span>
             </p>
@@ -344,7 +344,7 @@ function ClubView({ club, index, total, swing, yardages, dialIns, nextClub, onSw
               <button
                 type="button"
                 onClick={() => onOpenClub(nextClub.id, "full")}
-                className="h-14 w-full rounded-[14px] bg-primary text-primary-foreground text-[15px] font-bold active:opacity-90"
+                className="type-button h-14 w-full rounded-[14px] bg-primary text-primary-foreground active:opacity-90"
               >
                 Next: {nextClub.name}
               </button>
@@ -353,12 +353,12 @@ function ClubView({ club, index, total, swing, yardages, dialIns, nextClub, onSw
               <button
                 type="button"
                 onClick={() => onSwing(missingSwing.key)}
-                className="h-12 w-full rounded-[14px] border border-border bg-card text-[14px] font-bold text-primary active:bg-muted"
+                className="type-button h-12 w-full rounded-[14px] border border-border bg-card text-primary active:bg-muted"
               >
                 Add the {missingSwing.long} for {club.name}
               </button>
             )}
-            <button type="button" onClick={onBack} className="h-12 w-full text-[14px] font-bold text-muted-foreground active:text-foreground">
+            <button type="button" onClick={onBack} className="h-12 w-full text-[15px] font-bold text-muted-foreground active:text-foreground">
               {nextClub ? "Done for now" : "See all clubs"}
             </button>
           </div>
@@ -370,11 +370,11 @@ function ClubView({ club, index, total, swing, yardages, dialIns, nextClub, onSw
   return (
     <AppShell showBack onBack={onBack}>
       <div className="pb-8">
-        <button type="button" onClick={onBack} className="-ml-1 mb-3 flex items-center gap-1 text-[14px] font-semibold text-primary">
+        <button type="button" onClick={onBack} className="-ml-1 mb-3 flex items-center gap-1 text-[15px] font-semibold text-primary">
           <ChevronLeft className="h-5 w-5" /> All clubs
         </button>
-        <p className="text-[13px] font-bold uppercase tracking-[0.2em] text-muted-foreground tabular-nums">Club {index + 1} of {total}</p>
-        <h1 className="mt-1 font-display text-[40px] leading-[1] tracking-[-0.01em]">{club.name}</h1>
+        <p className="text-muted-foreground tabular-nums type-label">Club {index + 1} of {total}</p>
+        <h1 className="mt-1 type-title">{club.name}</h1>
 
         {/* Swing */}
         <div className="mt-4 grid grid-cols-3 gap-1 rounded-full bg-muted p-1" role="tablist" aria-label="Swing">
@@ -387,7 +387,7 @@ function ClubView({ club, index, total, swing, yardages, dialIns, nextClub, onSw
                 aria-selected={swing === s.key}
                 onClick={() => onSwing(s.key)}
                 className={cn(
-                  "h-9 rounded-full text-[14px] font-bold transition-colors disabled:opacity-40",
+                  "h-9 rounded-full text-[15px] font-bold transition-colors disabled:opacity-40",
                   swing === s.key ? "bg-background text-foreground shadow-sm" : "text-muted-foreground",
                 )}
               >
@@ -403,7 +403,7 @@ function ClubView({ club, index, total, swing, yardages, dialIns, nextClub, onSw
         </p>
 
         {/* Shots */}
-        <p className="mt-6 text-[11px] font-bold uppercase tracking-[0.14em] text-muted-foreground">
+        <p className="mt-6 text-muted-foreground type-label">
           Carry for each shot
         </p>
         <div className="mt-2 grid grid-cols-3 gap-2">
@@ -411,7 +411,7 @@ function ClubView({ club, index, total, swing, yardages, dialIns, nextClub, onSw
             const dropped = droppedBoxes.has(i);
             return (
               <div key={i} className="relative">
-                <span className="pointer-events-none absolute left-2.5 top-1.5 text-[10.5px] font-bold text-muted-foreground tabular-nums">{i + 1}</span>
+                <span className="pointer-events-none absolute left-2.5 top-1.5 text-[10px] font-bold text-muted-foreground tabular-nums">{i + 1}</span>
                 <input
                   ref={(el) => { inputs.current[i] = el; }}
                   type="text"
@@ -434,7 +434,7 @@ function ClubView({ club, index, total, swing, yardages, dialIns, nextClub, onSw
                   )}
                 />
                 {dropped && (
-                  <span className="pointer-events-none absolute bottom-1 left-0 right-0 text-center text-[9.5px] font-bold uppercase tracking-[0.1em] text-muted-foreground">
+                  <span className="pointer-events-none absolute bottom-1 left-0 right-0 text-center text-muted-foreground type-tag">
                     Dropped
                   </span>
                 )}
@@ -449,7 +449,7 @@ function ClubView({ club, index, total, swing, yardages, dialIns, nextClub, onSw
               setShots((prev) => [...prev, ""]);
               window.setTimeout(() => inputs.current[shots.length]?.focus(), 50);
             }}
-            className="mt-2 inline-flex h-10 items-center gap-1.5 rounded-full px-2 text-[14px] font-bold text-primary active:bg-muted"
+            className="mt-2 inline-flex h-10 items-center gap-1.5 rounded-full px-2 text-[15px] font-bold text-primary active:bg-muted"
           >
             <Plus className="h-4 w-4" /> Add a shot
           </button>
@@ -457,7 +457,7 @@ function ClubView({ club, index, total, swing, yardages, dialIns, nextClub, onSw
 
         {/* Stock number */}
         <div className="mt-5 rounded-[22px] border border-border bg-card p-5 text-center">
-          <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-muted-foreground">Stock carry</p>
+          <p className="text-muted-foreground type-label">Stock carry</p>
           {result.stock !== null ? (
             <>
               <p className="mt-1 font-stats text-[72px] leading-none tabular-nums text-primary">
@@ -477,7 +477,7 @@ function ClubView({ club, index, total, swing, yardages, dialIns, nextClub, onSw
             </>
           )}
           {last && (
-            <p className="mt-2 text-[12.5px] font-semibold text-muted-foreground tabular-nums">
+            <p className="mt-2 text-[13px] font-semibold text-muted-foreground tabular-nums">
               Last dialed in at {roundYds(last.carry)} on {fmtDate(last.createdAt)}
             </p>
           )}
@@ -487,7 +487,7 @@ function ClubView({ club, index, total, swing, yardages, dialIns, nextClub, onSw
           type="button"
           onClick={save}
           disabled={result.stock === null || saving}
-          className="mt-4 h-14 w-full rounded-[14px] bg-primary text-primary-foreground text-[15px] font-bold active:opacity-90 disabled:opacity-40"
+          className="type-button mt-4 h-14 w-full rounded-[14px] bg-primary text-primary-foreground active:opacity-90 disabled:opacity-40"
         >
           {saving ? "Saving..." : result.stock !== null ? `Save ${roundYds(result.stock)} yds to my bag` : `Save after ${MIN_SHOTS} shots`}
         </button>
@@ -496,14 +496,14 @@ function ClubView({ club, index, total, swing, yardages, dialIns, nextClub, onSw
         {history.length > 0 && (
           isPro ? (
             <div className="mt-7">
-              <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-muted-foreground">{club.name} over time</p>
+              <p className="text-muted-foreground type-label">{club.name} over time</p>
               <div className="mt-3 overflow-hidden rounded-[18px] border border-border bg-card">
                 {[...history].reverse().map((h, i, arr) => {
                   const prev = arr[i + 1];
                   const delta = prev ? h.carry - prev.carry : null;
                   return (
                     <div key={h.id} className={cn("flex items-center justify-between px-4 py-3", i > 0 && "border-t border-border")}>
-                      <span className="text-[14px] font-semibold">{fmtDate(h.createdAt)}</span>
+                      <span className="text-[15px] font-semibold">{fmtDate(h.createdAt)}</span>
                       <span className="flex items-baseline gap-2 tabular-nums">
                         {delta !== null && delta !== 0 && (
                           <span className={cn("text-[13px] font-bold", delta > 0 ? "text-primary" : "text-muted-foreground")}>
@@ -526,7 +526,7 @@ function ClubView({ club, index, total, swing, yardages, dialIns, nextClub, onSw
               <Lock className="h-4 w-4 shrink-0 text-gold" />
               <span className="flex-1">
                 <span className="block text-[15px] font-bold">See {club.name} over time</span>
-                <span className="block text-[12.5px] text-muted-foreground">Every dial in is kept. Pro shows how your numbers change.</span>
+                <span className="block text-[13px] text-muted-foreground">Every dial in is kept. Pro shows how your numbers change.</span>
               </span>
               <ChevronRight className="h-5 w-5 text-muted-foreground" />
             </button>

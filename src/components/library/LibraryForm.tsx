@@ -55,18 +55,18 @@ export function LibraryForm({
     <Dialog open={open} onOpenChange={(o) => { if (!o) onClose(); }}>
       <DialogContent className="mx-4 max-h-[90vh] overflow-y-auto rounded-2xl">
         <DialogHeader>
-          <DialogTitle className="font-display text-2xl">{title}</DialogTitle>
+          <DialogTitle className="type-card">{title}</DialogTitle>
         </DialogHeader>
 
-        <label className="block text-[12px] font-bold uppercase tracking-[0.14em] text-muted-foreground">Name</label>
+        <label className="block text-muted-foreground type-label">Name</label>
         <input
           value={fields.name}
           maxLength={80}
           onChange={(e) => setFields((f) => ({ ...f, name: e.target.value }))}
-          className="-mt-2 w-full rounded-xl border border-border bg-background px-4 py-3 text-sm font-semibold outline-none focus:border-primary"
+          className="-mt-2 w-full rounded-xl border border-border bg-background px-4 py-3 text-[15px] font-semibold outline-none focus:border-primary"
         />
 
-        <p className="text-[12px] font-bold uppercase tracking-[0.14em] text-muted-foreground">Skill (pick any)</p>
+        <p className="text-muted-foreground type-label">Skill (pick any)</p>
         <div className="-mt-2 flex flex-wrap gap-2">
           {LIBRARY_SKILLS.map((s) => {
             const active = fields.skills.includes(s.value);
@@ -79,7 +79,7 @@ export function LibraryForm({
           })}
         </div>
 
-        <p className="text-[12px] font-bold uppercase tracking-[0.14em] text-muted-foreground">Level</p>
+        <p className="text-muted-foreground type-label">Level</p>
         <div className="-mt-2 flex flex-wrap gap-2">
           {LIBRARY_LEVELS.map((l) => (
             <button key={l.value} type="button" aria-pressed={fields.level === l.value} onClick={() => setFields((f) => ({ ...f, level: l.value }))} className={chip(fields.level === l.value)}>
@@ -90,20 +90,20 @@ export function LibraryForm({
 
         <p className="text-[13px] text-muted-foreground">Length: <span className="font-semibold text-foreground">{balls} balls</span></p>
 
-        <label className="block text-[12px] font-bold uppercase tracking-[0.14em] text-muted-foreground">Short description (optional)</label>
+        <label className="block text-muted-foreground type-label">Short description (optional)</label>
         <textarea
           value={fields.description}
           maxLength={MAX_LIBRARY_DESCRIPTION}
           rows={3}
           onChange={(e) => setFields((f) => ({ ...f, description: e.target.value }))}
-          className="-mt-2 w-full resize-none rounded-xl border border-border bg-background px-4 py-3 text-sm outline-none focus:border-primary"
+          className="-mt-2 w-full resize-none rounded-xl border border-border bg-background px-4 py-3 text-[15px] outline-none focus:border-primary"
         />
 
         <div className="flex gap-2 pt-1">
           <button
             type="button"
             onClick={onClose}
-            className="flex-1 rounded-xl border border-border py-3 text-sm font-bold text-muted-foreground active:bg-muted"
+            className="type-button flex-1 rounded-xl border border-border py-3 text-muted-foreground active:bg-muted"
           >
             Cancel
           </button>
@@ -111,7 +111,7 @@ export function LibraryForm({
             type="button"
             onClick={save}
             disabled={!canSave}
-            className="flex-1 rounded-xl bg-primary py-3 text-sm font-bold text-primary-foreground disabled:opacity-40 active:opacity-90"
+            className="type-button flex-1 rounded-xl bg-primary py-3 text-primary-foreground disabled:opacity-40 active:opacity-90"
           >
             {saving ? "Saving..." : saveLabel}
           </button>

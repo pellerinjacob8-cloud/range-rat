@@ -49,9 +49,9 @@ export function StartSheet({ open, step: initial = "root", onClose }: StartSheet
         <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-border" />
         <div className="mb-4 flex items-center justify-between">
           {step === "root" ? (
-            <h2 className="font-display text-[28px] leading-none">What are we doing?</h2>
+            <h2 className="type-card">What are we doing?</h2>
           ) : (
-            <button type="button" onClick={() => setStep("root")} className="-ml-1 flex min-h-[40px] items-center gap-1 text-left font-display text-[26px] leading-tight">
+            <button type="button" onClick={() => setStep("root")} className="-ml-1 flex min-h-[40px] items-center gap-1 text-left type-card">
               <ChevronLeft className="h-6 w-6 shrink-0 text-primary" />
               {step === "practice" ? "Where are you practicing?" : "Play"}
             </button>
@@ -80,8 +80,8 @@ export function StartSheet({ open, step: initial = "root", onClose }: StartSheet
                   <RotateCcw className="h-5 w-5" />
                 </span>
                 <span className="min-w-0 flex-1">
-                  <span className="block text-[12px] font-bold uppercase tracking-[0.16em] text-muted-foreground">Your usual</span>
-                  <span className="mt-0.5 block truncate text-[16px] font-semibold">{usual.label}</span>
+                  <span className="block text-muted-foreground type-label">Your usual</span>
+                  <span className="mt-0.5 block truncate text-[15px] font-semibold">{usual.label}</span>
                 </span>
                 <ChevronRight className="h-5 w-5 shrink-0 text-muted-foreground" />
               </button>
@@ -108,7 +108,7 @@ export function StartSheet({ open, step: initial = "root", onClose }: StartSheet
               />
             </div>
 
-            <p className="mt-5 mb-2 text-[11px] font-bold uppercase tracking-[0.18em] text-muted-foreground">Or test your game</p>
+            <p className="mt-5 mb-2 text-muted-foreground type-label">Or test your game</p>
             <div className="overflow-hidden rounded-[20px] border border-border bg-card">
               <Row Icon={Crosshair} title="Take a test" sub="Stock tests, putting tests and the Combine" onClick={() => go("test", () => navigate({ to: "/tests" }))} />
             </div>
@@ -117,7 +117,7 @@ export function StartSheet({ open, step: initial = "root", onClose }: StartSheet
 
         {step === "play" && (
           <div>
-            <p className="mb-2 text-[11px] font-bold uppercase tracking-[0.18em] text-muted-foreground">Log a round</p>
+            <p className="mb-2 text-muted-foreground type-label">Log a round</p>
             <div className="grid grid-cols-2 gap-2.5">
               <BigChoice Icon={ClipboardPen} title="Course" sub="18 or 9 holes outside" onClick={() => go("log_course", () => navigate({ to: "/stats", search: { log: true, where: "course" } }))} />
               <BigChoice Icon={Monitor} title="Sim" sub="A round on a simulator" onClick={() => go("log_sim", () => navigate({ to: "/stats", search: { log: true, where: "sim" } }))} />
@@ -142,7 +142,7 @@ function BigChoice({ Icon, title, sub, onClick }: { Icon: React.ComponentType<{ 
       <span className="flex h-11 w-11 items-center justify-center rounded-[13px] bg-primary text-primary-foreground">
         <Icon className="h-5 w-5" />
       </span>
-      <span className="mt-3 font-display text-[24px] leading-none">{title}</span>
+      <span className="mt-3 type-card">{title}</span>
       <span className="mt-1 text-[13px] leading-snug text-muted-foreground">{sub}</span>
     </button>
   );
@@ -159,8 +159,8 @@ function Row({ Icon, title, sub, onClick, first = true }: { Icon: React.Componen
         <Icon className="h-[18px] w-[18px]" />
       </span>
       <span className="min-w-0 flex-1">
-        <span className="block text-[14.5px] font-semibold">{title}</span>
-        <span className="block text-[12.5px] text-muted-foreground">{sub}</span>
+        <span className="block text-[15px] font-semibold">{title}</span>
+        <span className="block text-[13px] text-muted-foreground">{sub}</span>
       </span>
       <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
     </button>

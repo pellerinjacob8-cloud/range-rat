@@ -120,13 +120,13 @@ function ResetPasswordPage() {
         <div className="w-16 h-16 rounded-full bg-primary/10 flex items-center justify-center mb-5">
           <Check className="h-8 w-8 text-primary" />
         </div>
-        <h1 className="font-display text-[34px] leading-tight mb-3">Password updated</h1>
+        <h1 className="type-title mb-3">Password updated</h1>
         <p className="text-[15px] text-muted-foreground leading-relaxed max-w-xs mb-8">
           Your password has been changed. You're now signed in.
         </p>
         <button
           onClick={() => navigate({ to: "/" })}
-          className="h-14 w-full max-w-xs rounded-[14px] bg-primary text-white font-bold text-[14px] uppercase tracking-[0.06em]"
+          className="h-14 w-full max-w-xs rounded-[14px] bg-primary text-white type-button"
         >
           Go to App
         </button>
@@ -141,13 +141,13 @@ function ResetPasswordPage() {
         <div className="w-16 h-16 rounded-full bg-destructive/10 flex items-center justify-center mb-5">
           <AlertCircle className="h-8 w-8 text-destructive" />
         </div>
-        <h1 className="font-display text-[34px] leading-tight mb-3">Link expired</h1>
+        <h1 className="type-title mb-3">Link expired</h1>
         <p className="text-[15px] text-muted-foreground leading-relaxed max-w-xs mb-8">
           This reset link is invalid or expired. Please request a new one.
         </p>
         <Link
           to="/login"
-          className="h-14 w-full max-w-xs rounded-[14px] bg-primary text-white font-bold text-[14px] uppercase tracking-[0.06em] flex items-center justify-center"
+          className="h-14 w-full max-w-xs rounded-[14px] bg-primary text-white flex items-center justify-center type-button"
         >
           Back to Sign In
         </Link>
@@ -160,7 +160,7 @@ function ResetPasswordPage() {
     return (
       <div className="min-h-screen bg-background flex flex-col items-center justify-center">
         <div className="h-8 w-8 rounded-full border-2 border-primary border-t-transparent animate-spin mb-4" />
-        <p className="text-[14px] text-muted-foreground">Verifying reset link...</p>
+        <p className="text-[15px] text-muted-foreground">Verifying reset link...</p>
       </div>
     );
   }
@@ -176,10 +176,10 @@ function ResetPasswordPage() {
         />
         <img src="/brand/logo-white-solid.png" alt="Range Rat" className="h-16 w-auto self-start mb-8 hidden dark:block" />
 
-        <h1 className="font-display text-[38px] leading-[0.95] tracking-[-0.015em] mb-2">
+        <h1 className="type-title mb-2">
           New password
         </h1>
-        <p className="text-sm text-muted-foreground mb-8">
+        <p className="text-[15px] text-muted-foreground mb-8">
           Choose a strong password for your account.
         </p>
 
@@ -213,7 +213,7 @@ function ResetPasswordPage() {
 
         {/* Match indicator */}
         {confirm.length > 0 && (
-          <p className={`mt-2 text-[12px] font-medium flex items-center gap-1 ${password === confirm ? "text-[var(--ok)]" : "text-destructive"}`}>
+          <p className={`mt-2 text-[13px] font-medium flex items-center gap-1 ${password === confirm ? "text-[var(--ok)]" : "text-destructive"}`}>
             {password === confirm ? <><Check className="h-3.5 w-3.5" /> Passwords match</> : "Passwords do not match"}
           </p>
         )}
@@ -227,7 +227,7 @@ function ResetPasswordPage() {
         <button
           onClick={submit}
           disabled={loading || password.length < 8 || password !== confirm}
-          className="mt-6 h-14 w-full rounded-[14px] bg-primary text-white font-bold text-[14px] uppercase tracking-[0.06em] disabled:opacity-40 active:opacity-90 transition-opacity"
+          className="mt-6 h-14 w-full rounded-[14px] bg-primary text-white disabled:opacity-40 active:opacity-90 transition-opacity type-button"
         >
           {loading ? (
             <span className="flex items-center justify-center gap-2">

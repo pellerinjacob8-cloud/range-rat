@@ -63,13 +63,13 @@ function UpgradePage() {
         <div className="w-16 h-16 rounded-full bg-gold-bg border border-gold-border flex items-center justify-center mb-5">
           <Zap className="h-8 w-8 text-gold" />
         </div>
-        <h1 className="font-display text-[34px] leading-tight mb-3">You're Pro!</h1>
+        <h1 className="type-title mb-3">You're Pro!</h1>
         <p className="text-[15px] text-muted-foreground max-w-xs mb-8">
           You have full access to all Range Rat Pro features.
         </p>
         <button
           onClick={() => navigate({ to: "/" })}
-          className="h-14 w-full max-w-xs rounded-[14px] bg-primary text-primary-foreground font-bold text-[14px] uppercase tracking-[0.06em]"
+          className="h-14 w-full max-w-xs rounded-[14px] bg-primary text-primary-foreground type-button"
         >
           Go to App
         </button>
@@ -92,12 +92,12 @@ function UpgradePage() {
 
       {/* Hero */}
       <div className="mt-6 text-center">
-        <div className="inline-flex items-center gap-1.5 bg-gold-bg border border-gold-border text-gold rounded-full px-3 py-1 text-[11px] font-bold uppercase tracking-[0.14em] mb-4">
+        <div className="inline-flex items-center gap-1.5 bg-gold-bg border border-gold-border text-gold rounded-full px-3 py-1 mb-4 type-chip">
           <Zap className="h-3 w-3" />
           Range Rat Pro
         </div>
-        <h1 className="font-display text-[42px] leading-[0.95] tracking-[-0.015em]">
-          Practice what<br />your rounds need.
+        <h1 className="type-title">
+          Practice what<br />your rounds need
         </h1>
         <div className="mx-auto mt-4 h-[2px] w-11 rounded-full bg-gold-line opacity-80" />
         <p className="mt-4 text-[15px] text-muted-foreground leading-relaxed max-w-xs mx-auto">
@@ -113,7 +113,7 @@ function UpgradePage() {
               {i + 1}
             </div>
             <div className="min-w-0">
-              <p className="text-[14.5px] font-bold leading-tight">{step.title}</p>
+              <p className="text-[15px] font-bold leading-tight">{step.title}</p>
               <p className="mt-0.5 text-[13px] leading-snug text-muted-foreground">{step.body}</p>
             </div>
           </div>
@@ -123,8 +123,8 @@ function UpgradePage() {
       {/* Founding member offer */}
       {founding && (
         <div className="mt-8 rounded-[16px] border border-gold-border bg-gold-bg px-4 py-3.5">
-          <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-gold">Founding member</p>
-          <p className="mt-1 text-[14.5px] font-bold leading-snug">
+          <p className="text-gold type-label">Founding member</p>
+          <p className="mt-1 text-[15px] font-bold leading-snug">
             {foundingPrice(founding)}/mo {foundingTerm(founding)}
           </p>
           <p className="mt-0.5 text-[13px] text-muted-foreground leading-snug">
@@ -144,20 +144,20 @@ function UpgradePage() {
           }`}
         >
           {founding && (
-            <div className="absolute -top-2.5 right-3 bg-gold text-white text-[10px] font-bold uppercase tracking-[0.1em] px-2 py-0.5 rounded-full">
+            <div className="absolute -top-2.5 right-3 bg-gold text-white px-2 py-0.5 rounded-full type-tag">
               Founding
             </div>
           )}
-          <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-muted-foreground mb-1">Monthly</p>
+          <p className="text-muted-foreground mb-1 type-label">Monthly</p>
           {founding ? (
-            <p className="font-display text-[28px] leading-none">
+            <p className="font-stats text-[28px] leading-none">
               {foundingPrice(founding)}{" "}
               <span className="text-[15px] text-muted-foreground line-through">$4.99</span>
             </p>
           ) : (
-            <p className="font-display text-[28px] leading-none">$4.99</p>
+            <p className="font-stats text-[28px] leading-none">$4.99</p>
           )}
-          <p className="text-[12px] text-muted-foreground mt-1">per month</p>
+          <p className="text-[13px] text-muted-foreground mt-1">per month</p>
         </button>
 
         <button
@@ -168,12 +168,12 @@ function UpgradePage() {
               : "border-border bg-card"
           }`}
         >
-          <div className="absolute -top-2.5 right-3 bg-gold text-white text-[10px] font-bold uppercase tracking-[0.1em] px-2 py-0.5 rounded-full">
+          <div className="absolute -top-2.5 right-3 bg-gold text-white px-2 py-0.5 rounded-full type-tag">
             Save 17%
           </div>
-          <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-muted-foreground mb-1">Yearly</p>
-          <p className="font-display text-[28px] leading-none">$49.99</p>
-          <p className="text-[12px] text-muted-foreground mt-1">per year</p>
+          <p className="text-muted-foreground mb-1 type-label">Yearly</p>
+          <p className="font-stats text-[28px] leading-none">$49.99</p>
+          <p className="text-[13px] text-muted-foreground mt-1">per year</p>
         </button>
       </div>
 
@@ -184,7 +184,7 @@ function UpgradePage() {
             <div className="h-5 w-5 rounded-full bg-primary/10 flex items-center justify-center shrink-0">
               <Check className="h-3 w-3 text-primary" />
             </div>
-            <p className="text-[14px] text-foreground">{f}</p>
+            <p className="text-[15px] text-foreground">{f}</p>
           </div>
         ))}
       </div>
@@ -202,7 +202,7 @@ function UpgradePage() {
         <button
           onClick={handleUpgrade}
           disabled={loading}
-          className="h-14 w-full rounded-[14px] bg-primary text-primary-foreground font-bold text-[14px] uppercase tracking-[0.06em] disabled:opacity-40 active:opacity-90 transition-opacity"
+          className="h-14 w-full rounded-[14px] bg-primary text-primary-foreground disabled:opacity-40 active:opacity-90 transition-opacity type-button"
         >
           {loading ? (
             <span className="flex items-center justify-center gap-2">
@@ -212,7 +212,7 @@ function UpgradePage() {
           ) : `Upgrade to Pro`}
         </button>
 
-        <p className="mt-3 text-center text-[12px] text-muted-foreground">
+        <p className="mt-3 text-center text-[13px] text-muted-foreground">
           {plan === "yearly"
             ? "$49.99/yr"
             : founding

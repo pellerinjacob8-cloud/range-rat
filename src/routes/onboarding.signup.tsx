@@ -165,7 +165,7 @@ function CodeEntryScreen({
         <MailCheck className="h-8 w-8 text-primary" />
       </div>
 
-      <h1 className="font-display text-[34px] leading-tight mb-3">Enter your code</h1>
+      <h1 className="type-title mb-3">Enter your code</h1>
 
       <p className="text-[15px] text-muted-foreground leading-relaxed max-w-xs mb-2">
         We sent a 6-digit code to
@@ -199,16 +199,16 @@ function CodeEntryScreen({
         </p>
       )}
       {error && !verifying && (
-        <p className="text-sm font-semibold text-destructive mb-4 max-w-xs">{error}</p>
+        <p className="text-[15px] font-semibold text-destructive mb-4 max-w-xs">{error}</p>
       )}
       {resent && (
-        <p className="text-sm font-semibold text-[var(--ok)] mb-4 flex items-center justify-center gap-1.5"><Check className="h-4 w-4" /> New code sent</p>
+        <p className="text-[15px] font-semibold text-[var(--ok)] mb-4 flex items-center justify-center gap-1.5"><Check className="h-4 w-4" /> New code sent</p>
       )}
 
       <button
         onClick={() => submitCode(digits.join(""))}
         disabled={!allFilled || verifying}
-        className="h-14 w-full max-w-xs rounded-[14px] bg-primary text-white font-bold text-[14px] uppercase tracking-[0.06em] mb-4 disabled:opacity-40 active:opacity-90 transition-opacity"
+        className="h-14 w-full max-w-xs rounded-[14px] bg-primary text-white mb-4 disabled:opacity-40 active:opacity-90 transition-opacity type-button"
       >
         Verify
       </button>
@@ -296,15 +296,15 @@ function OnboardingSignup() {
         >
           <ChevronLeft className="h-6 w-6" />
         </button>
-        <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-muted-foreground">Step 1 of 3</p>
+        <p className="text-muted-foreground type-label">Step 1 of 3</p>
         <div className="w-8" />
       </div>
 
       {/* Headline */}
       <div className="mt-8">
-        <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-muted-foreground">Create account</p>
-        <h1 className="mt-2 font-display text-[38px] leading-[1.0] tracking-[-0.01em]">
-          Let's get<br />you set up.
+        <p className="text-muted-foreground type-label">Create account</p>
+        <h1 className="mt-2 type-title">
+          Let's get<br />you set up
         </h1>
       </div>
 
@@ -313,7 +313,7 @@ function OnboardingSignup() {
 
         {/* Email */}
         <div>
-          <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-muted-foreground mb-2">Email</p>
+          <p className="text-muted-foreground mb-2 type-tag">Email</p>
           <input
             type="email"
             autoComplete="email"
@@ -329,13 +329,13 @@ function OnboardingSignup() {
             }`}
           />
           {touched.email && !emailValid && (
-            <p className="mt-1.5 text-[12px] text-destructive font-medium">Enter a valid email address.</p>
+            <p className="mt-1.5 text-[13px] text-destructive font-medium">Enter a valid email address.</p>
           )}
         </div>
 
         {/* Password */}
         <div>
-          <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-muted-foreground mb-2">Password</p>
+          <p className="text-muted-foreground mb-2 type-tag">Password</p>
           <PasswordInput
             value={password}
             onChange={v => { setPassword(v); setTouched(t => ({ ...t, password: true })); }}
@@ -363,13 +363,13 @@ function OnboardingSignup() {
             </div>
           )}
           {touched.password && !passwordLongEnough && password.length > 0 && (
-            <p className="mt-1.5 text-[12px] text-destructive font-medium">Must be at least 8 characters.</p>
+            <p className="mt-1.5 text-[13px] text-destructive font-medium">Must be at least 8 characters.</p>
           )}
         </div>
 
         {/* Confirm Password */}
         <div>
-          <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-muted-foreground mb-2">Confirm password</p>
+          <p className="text-muted-foreground mb-2 type-tag">Confirm password</p>
           <PasswordInput
             value={confirm}
             onChange={v => { setConfirm(v); setTouched(t => ({ ...t, confirm: true })); }}
@@ -379,10 +379,10 @@ function OnboardingSignup() {
             hasError={confirmMismatch}
           />
           {confirmMismatch && (
-            <p className="mt-1.5 text-[12px] text-destructive font-medium">Passwords do not match.</p>
+            <p className="mt-1.5 text-[13px] text-destructive font-medium">Passwords do not match.</p>
           )}
           {touched.confirm && passwordsMatch && (
-            <p className="mt-1.5 text-[12px] text-[var(--ok)] font-medium flex items-center gap-1"><Check className="h-3.5 w-3.5" /> Passwords match</p>
+            <p className="mt-1.5 text-[13px] text-[var(--ok)] font-medium flex items-center gap-1"><Check className="h-3.5 w-3.5" /> Passwords match</p>
           )}
         </div>
 
@@ -405,7 +405,7 @@ function OnboardingSignup() {
         <button
           onClick={submit}
           disabled={!canSubmit}
-          className="h-14 w-full rounded-[14px] bg-primary text-white font-bold text-[14px] uppercase tracking-[0.06em] disabled:opacity-40 active:opacity-90 transition-opacity"
+          className="h-14 w-full rounded-[14px] bg-primary text-white disabled:opacity-40 active:opacity-90 transition-opacity type-button"
         >
           {loading ? (
             <span className="flex items-center justify-center gap-2">
@@ -414,12 +414,12 @@ function OnboardingSignup() {
             </span>
           ) : "Continue"}
         </button>
-        <p className="mt-3 text-center text-[11.5px] leading-relaxed text-muted-foreground">
+        <p className="mt-3 text-center text-[11px] leading-relaxed text-muted-foreground">
           By creating an account you agree to our{" "}
           <Link to="/terms" className="text-primary font-semibold">Terms</Link>{" "}and{" "}
           <Link to="/privacy" className="text-primary font-semibold">Privacy Policy</Link>.
         </p>
-        <div className="mt-3 flex items-center justify-center gap-1 text-[12.5px] text-muted-foreground">
+        <div className="mt-3 flex items-center justify-center gap-1 text-[13px] text-muted-foreground">
           <span>Already have an account ·</span>
           <button onClick={() => navigate({ to: "/login" })} className="text-primary font-semibold">Sign in</button>
         </div>

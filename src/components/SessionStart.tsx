@@ -30,8 +30,8 @@ export function StartButtons({
       onClick={() => start(mode)}
       disabled={disabled}
       className={cn(
-        "flex items-center justify-center gap-1.5 rounded-xl font-bold disabled:opacity-60",
-        size === "lg" ? "h-14 rounded-[14px] text-[14px] uppercase tracking-[0.04em]" : "py-3 text-sm",
+        "type-button flex items-center justify-center gap-1.5 rounded-xl disabled:opacity-60",
+        size === "lg" ? "h-14 rounded-[14px]" : "py-3",
         last === mode
           ? "bg-primary text-primary-foreground active:opacity-90"
           : "border border-primary/40 bg-background text-primary active:bg-muted",
@@ -81,7 +81,7 @@ function BlockList({ drills }: { drills: SessionDrill[] }) {
                 <span className="w-4 shrink-0 pt-0.5 text-center font-stats text-[14px] text-muted-foreground">{i + 1}</span>
                 <div className="min-w-0 flex-1">
                   <div className="flex items-baseline justify-between gap-2">
-                    <p className="truncate text-[14px] font-bold">
+                    <p className="truncate text-[15px] font-bold">
                       {d.short ? (d.short.kind === "putt" ? "Putt" : d.club) : d.club}
                       {d.short
                         ? <span className="font-semibold text-muted-foreground"> · {shortTag(d.short)}</span>
@@ -89,13 +89,13 @@ function BlockList({ drills }: { drills: SessionDrill[] }) {
                         ? <span className="font-semibold text-muted-foreground"> · random {roundYds(d.random.min)} to {roundYds(d.random.max)} yds</span>
                         : d.yards ? <span className="font-semibold text-muted-foreground"> · {roundYds(d.yards)} yds</span> : null}
                     </p>
-                    <p className="shrink-0 text-[12.5px] font-semibold tabular-nums text-muted-foreground">
+                    <p className="shrink-0 text-[13px] font-semibold tabular-nums text-muted-foreground">
                       {d.balls} {unit === "balls" ? (d.balls === 1 ? "ball" : "balls") : unit}
                     </p>
                   </div>
-                  {d.drillName && <p className="truncate text-[12.5px] text-muted-foreground">{d.drillName}</p>}
+                  {d.drillName && <p className="truncate text-[13px] text-muted-foreground">{d.drillName}</p>}
                   {d.score && (
-                    <p className="mt-0.5 inline-flex items-center gap-1 text-[12px] font-bold text-gold">
+                    <p className="mt-0.5 inline-flex items-center gap-1 text-[13px] font-bold text-gold">
                       <Target className="h-3 w-3" />
                       {oneShot ? "One shot" : `Pass ${d.score.need} of ${d.balls}`}
                       {ruleTag(d.score, d.short) ? ` · ${ruleTag(d.score, d.short)}` : ""}

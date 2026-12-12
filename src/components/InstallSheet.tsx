@@ -12,7 +12,7 @@ interface InstallSheetProps {
 
 function StepNum({ n }: { n: number }) {
   return (
-    <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-primary/10 text-[12px] font-bold text-primary">
+    <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-primary/10 text-[13px] font-bold text-primary">
       {n}
     </span>
   );
@@ -30,37 +30,37 @@ export function InstallSheet({ open, onClose, onMarkInstalled, canInstall, onIns
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between mb-2">
-          <h2 className="font-display text-[24px] leading-tight">Add to Home Screen</h2>
+          <h2 className="type-card">Add to Home Screen</h2>
           <button onClick={onClose} aria-label="Close" className="text-muted-foreground -mr-1 p-1">
             <X className="h-5 w-5" />
           </button>
         </div>
-        <p className="text-[14px] text-muted-foreground leading-relaxed mb-5">
+        <p className="text-[15px] text-muted-foreground leading-relaxed mb-5">
           Install Range Rat for full-screen, app-like access right from your home screen.
         </p>
 
         {canInstall && onInstall ? (
           <button
             onClick={onInstall}
-            className="h-14 w-full rounded-[14px] bg-primary text-white font-bold text-[14px] uppercase tracking-[0.06em] mb-3 active:opacity-90 transition-opacity"
+            className="h-14 w-full rounded-[14px] bg-primary text-white mb-3 active:opacity-90 transition-opacity type-button"
           >
             Install
           </button>
         ) : (
           <ol className="space-y-3.5 mb-6">
-            <li className="flex items-center gap-3 text-[14px] text-foreground">
+            <li className="flex items-center gap-3 text-[15px] text-foreground">
               <StepNum n={1} />
               <span className="flex items-center gap-1.5">
                 Tap the <Share className="h-4 w-4 text-primary" /> Share icon in your browser.
               </span>
             </li>
-            <li className="flex items-center gap-3 text-[14px] text-foreground">
+            <li className="flex items-center gap-3 text-[15px] text-foreground">
               <StepNum n={2} />
               <span className="flex items-center gap-1.5">
                 Choose <span className="font-semibold">Add to Home Screen</span> <SquarePlus className="h-4 w-4 text-primary" />.
               </span>
             </li>
-            <li className="flex items-center gap-3 text-[14px] text-foreground">
+            <li className="flex items-center gap-3 text-[15px] text-foreground">
               <StepNum n={3} />
               <span>Tap <span className="font-semibold">Add</span> to finish.</span>
             </li>
@@ -69,7 +69,7 @@ export function InstallSheet({ open, onClose, onMarkInstalled, canInstall, onIns
 
         <button
           onClick={onMarkInstalled}
-          className="h-14 w-full rounded-[14px] border border-border bg-card text-foreground font-bold text-[14px] uppercase tracking-[0.06em] active:bg-muted transition-colors flex items-center justify-center gap-2"
+          className="h-14 w-full rounded-[14px] border border-border bg-card text-foreground active:bg-muted transition-colors flex items-center justify-center gap-2 type-button"
         >
           <Check className="h-4 w-4" /> I've added it
         </button>

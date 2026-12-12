@@ -13,15 +13,15 @@ function NotFoundComponent() {
   return (
     <div className="flex min-h-screen items-center justify-center bg-background px-4">
       <div className="max-w-md text-center">
-        <h1 className="text-7xl font-bold text-foreground">404</h1>
-        <h2 className="mt-4 text-xl font-semibold text-foreground">Page not found</h2>
-        <p className="mt-2 text-sm text-muted-foreground">
+        <h1 className="type-hero text-foreground">404</h1>
+        <h2 className="mt-4 type-card text-foreground">Page not found</h2>
+        <p className="mt-2 text-[15px] text-muted-foreground">
           The page you're looking for doesn't exist or has been moved.
         </p>
         <div className="mt-6">
           <Link
             to="/"
-            className="inline-flex items-center justify-center rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
+            className="inline-flex items-center justify-center rounded-md bg-primary px-4 py-2 text-[15px] font-medium text-primary-foreground transition-colors hover:bg-primary/90"
           >
             Go home
           </Link>
@@ -190,14 +190,14 @@ class ErrorBoundary extends Component<{ children: ReactNode }, { hasError: boole
             <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-destructive/10">
               <span className="text-2xl">!</span>
             </div>
-            <h1 className="font-display text-[28px] leading-tight">Something went wrong</h1>
-            <p className="mt-2 text-sm text-muted-foreground">
+            <h1 className="type-card">Something went wrong</h1>
+            <p className="mt-2 text-[15px] text-muted-foreground">
               An unexpected error occurred. Tap below to reload.
             </p>
             <button
               type="button"
               onClick={() => window.location.reload()}
-              className="mt-6 h-12 w-full rounded-[14px] bg-primary text-primary-foreground font-bold text-[14px] uppercase tracking-[0.06em] active:opacity-90 transition-opacity"
+              className="mt-6 h-12 w-full rounded-[14px] bg-primary text-primary-foreground active:opacity-90 transition-opacity type-button"
             >
               Reload app
             </button>

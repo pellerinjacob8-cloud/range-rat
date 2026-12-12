@@ -20,8 +20,8 @@ function OnboardingWelcome() {
         />
         <img src="/brand/logo-white-solid.png" alt="Range Rat" className="h-14 w-auto self-start mb-8 hidden dark:block" />
 
-        <h1 className="font-display text-[56px] leading-[0.95] tracking-[-0.015em]">
-          Grind.<br />Practice.<br /><em className="italic">Improve.</em>
+        <h1 className="type-hero">
+          Grind.<br />Practice.<br />Improve.
         </h1>
 
         <p className="mt-5 text-[15px] text-muted-foreground leading-[1.45] max-w-[300px]">
@@ -32,12 +32,12 @@ function OnboardingWelcome() {
       <div className="pb-10">
         <button
           onClick={() => navigate({ to: "/onboarding/signup" })}
-          className="h-14 w-full rounded-[14px] bg-primary text-white font-bold text-[14px] uppercase tracking-[0.06em] active:opacity-90 transition-opacity"
+          className="h-14 w-full rounded-[14px] bg-primary text-white active:opacity-90 transition-opacity type-button"
         >
           Get Started
         </button>
 
-        <p className="mt-3 text-center text-[12.5px] text-muted-foreground">
+        <p className="mt-3 text-center text-[13px] text-muted-foreground">
           I have an account ·{" "}
           {/* padding enlarges the tap target without shifting the layout */}
           <button onClick={() => navigate({ to: "/login" })} className="text-primary font-semibold p-2 -m-2">Sign in</button>

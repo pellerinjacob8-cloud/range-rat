@@ -32,9 +32,9 @@ function GamesPage() {
   return (
     <AppShell>
       <div className="pt-2">
-        <p className="text-xs font-bold uppercase tracking-[0.2em] text-muted-foreground">Compete</p>
-        <h1 className="mt-1 font-display text-[38px] leading-[0.98] tracking-[-0.01em]">Games</h1>
-        <p className="mt-2.5 text-[13.5px] text-muted-foreground">Friendly bets and bragging rights.</p>
+        <p className="text-muted-foreground type-label">Compete</p>
+        <h1 className="mt-1 type-title">Games</h1>
+        <p className="mt-2.5 text-[13px] text-muted-foreground">Friendly bets and bragging rights.</p>
       </div>
 
       <div className="mt-6 space-y-4">
@@ -48,9 +48,9 @@ function GamesPage() {
               <Flag className="h-6 w-6" />
             </div>
             <div className="flex-1 min-w-0">
-              <p className="text-[9.5px] font-bold tracking-[0.18em] uppercase text-primary">2 PLAYERS · QUICK</p>
-              <h2 className="font-display text-[22px] leading-none tracking-[-0.005em]">Closest to Pin</h2>
-              <p className="mt-1.5 text-sm text-muted-foreground">
+              <p className="text-primary type-tag">2 PLAYERS · QUICK</p>
+              <h2 className="type-card">Closest to Pin</h2>
+              <p className="mt-1.5 text-[15px] text-muted-foreground">
                 Two players. First to the target score wins.
               </p>
             </div>
@@ -69,9 +69,9 @@ function GamesPage() {
               <CircleDot className="h-6 w-6" />
             </div>
             <div className="flex-1 min-w-0">
-              <p className="text-[9.5px] font-bold tracking-[0.18em] uppercase text-primary">2 TO 4 PLAYERS · CHIPPING</p>
-              <h2 className="font-display text-[22px] leading-none tracking-[-0.005em]">Up and Down</h2>
-              <p className="mt-1.5 text-sm text-muted-foreground">
+              <p className="text-primary type-tag">2 TO 4 PLAYERS · CHIPPING</p>
+              <h2 className="type-card">Up and Down</h2>
+              <p className="mt-1.5 text-[15px] text-muted-foreground">
                 Par 2 every hole. Win the hole, pick the next spot.
               </p>
             </div>
@@ -90,9 +90,9 @@ function GamesPage() {
                 <Grid3x3 className="h-6 w-6" />
               </div>
               <div className="flex-1 min-w-0">
-                <p className="text-[9.5px] font-bold tracking-[0.18em] uppercase text-primary">2 PLAYERS · RAT/RANGE</p>
-                <h2 className="font-display text-[22px] leading-none tracking-[-0.005em]">Grid Game</h2>
-                <p className="mt-1.5 text-sm text-muted-foreground">
+                <p className="text-primary type-tag">2 PLAYERS · RAT/RANGE</p>
+                <h2 className="type-card">Grid Game</h2>
+                <p className="mt-1.5 text-[15px] text-muted-foreground">
                   RAT or RANGE. Call your square, don't get spelled out.
                 </p>
               </div>
@@ -107,16 +107,16 @@ function GamesPage() {
           >
             <div className="absolute top-3 right-3 flex items-center gap-1 rounded-full bg-gold-bg border border-gold-border px-2 py-0.5">
               <Lock className="h-3 w-3 text-gold" />
-              <span className="text-[10px] font-bold text-gold uppercase tracking-wide">Pro</span>
+              <span className="text-gold type-tag">Pro</span>
             </div>
             <div className="flex items-center gap-4">
               <div className="flex h-[52px] w-[52px] shrink-0 items-center justify-center rounded-xl bg-muted text-muted-foreground">
                 <Grid3x3 className="h-6 w-6" />
               </div>
               <div className="flex-1 min-w-0">
-                <p className="text-[9.5px] font-bold tracking-[0.18em] uppercase text-muted-foreground">2 PLAYERS · RAT/RANGE</p>
-                <h2 className="font-display text-[22px] leading-none tracking-[-0.005em]">Grid Game</h2>
-                <p className="mt-1.5 text-sm text-muted-foreground">
+                <p className="text-muted-foreground type-tag">2 PLAYERS · RAT/RANGE</p>
+                <h2 className="type-card">Grid Game</h2>
+                <p className="mt-1.5 text-[15px] text-muted-foreground">
                   RAT or RANGE. Call your square, don't get spelled out.
                 </p>
               </div>
@@ -136,9 +136,9 @@ function GamesPage() {
                 <Target className="h-6 w-6" />
               </div>
               <div className="flex-1 min-w-0">
-                <p className="text-[9.5px] font-bold tracking-[0.18em] uppercase text-primary">SOLO · TRACKING</p>
-                <h2 className="font-display text-[22px] leading-none tracking-[-0.005em]">Fairway Game</h2>
-                <p className="mt-1.5 text-sm text-muted-foreground">
+                <p className="text-primary type-tag">SOLO · TRACKING</p>
+                <h2 className="type-card">Fairway Game</h2>
+                <p className="mt-1.5 text-[15px] text-muted-foreground">
                   Pick two markers. Hit your fairway. Track your %.
                 </p>
               </div>
@@ -153,16 +153,16 @@ function GamesPage() {
           >
             <div className="absolute top-3 right-3 flex items-center gap-1 rounded-full bg-gold-bg border border-gold-border px-2 py-0.5">
               <Zap className="h-3 w-3 text-gold" />
-              <span className="text-[10px] font-bold text-gold uppercase tracking-wide">Pro</span>
+              <span className="text-gold type-tag">Pro</span>
             </div>
             <div className="flex items-center gap-4">
               <div className="flex h-[52px] w-[52px] shrink-0 items-center justify-center rounded-xl bg-muted text-muted-foreground">
                 <Target className="h-6 w-6" />
               </div>
               <div className="flex-1 min-w-0">
-                <p className="text-[9.5px] font-bold tracking-[0.18em] uppercase text-muted-foreground">SOLO · TRACKING</p>
-                <h2 className="font-display text-[22px] leading-none tracking-[-0.005em]">Fairway Game</h2>
-                <p className="mt-1.5 text-sm text-muted-foreground">
+                <p className="text-muted-foreground type-tag">SOLO · TRACKING</p>
+                <h2 className="type-card">Fairway Game</h2>
+                <p className="mt-1.5 text-[15px] text-muted-foreground">
                   Pick two markers. Hit your fairway. Track your %.
                 </p>
               </div>
@@ -182,9 +182,9 @@ function GamesPage() {
                 <Shuffle className="h-6 w-6" />
               </div>
               <div className="flex-1 min-w-0">
-                <p className="text-[9.5px] font-bold tracking-[0.18em] uppercase text-primary">SOLO OR 2 PLAYERS · ROULETTE</p>
-                <h2 className="font-display text-[22px] leading-none tracking-[-0.005em]">Random Practice</h2>
-                <p className="mt-1.5 text-sm text-muted-foreground">
+                <p className="text-primary type-tag">SOLO OR 2 PLAYERS · ROULETTE</p>
+                <h2 className="type-card">Random Practice</h2>
+                <p className="mt-1.5 text-[15px] text-muted-foreground">
                   Shot roulette: random club, shape, and distance.
                 </p>
               </div>
@@ -199,16 +199,16 @@ function GamesPage() {
           >
             <div className="absolute top-3 right-3 flex items-center gap-1 rounded-full bg-gold-bg border border-gold-border px-2 py-0.5">
               <Zap className="h-3 w-3 text-gold" />
-              <span className="text-[10px] font-bold text-gold uppercase tracking-wide">Pro</span>
+              <span className="text-gold type-tag">Pro</span>
             </div>
             <div className="flex items-center gap-4">
               <div className="flex h-[52px] w-[52px] shrink-0 items-center justify-center rounded-xl bg-muted text-muted-foreground">
                 <Shuffle className="h-6 w-6" />
               </div>
               <div className="flex-1 min-w-0">
-                <p className="text-[9.5px] font-bold tracking-[0.18em] uppercase text-muted-foreground">SOLO OR 2 PLAYERS · ROULETTE</p>
-                <h2 className="font-display text-[22px] leading-none tracking-[-0.005em]">Random Practice</h2>
-                <p className="mt-1.5 text-sm text-muted-foreground">
+                <p className="text-muted-foreground type-tag">SOLO OR 2 PLAYERS · ROULETTE</p>
+                <h2 className="type-card">Random Practice</h2>
+                <p className="mt-1.5 text-[15px] text-muted-foreground">
                   Shot roulette: random club, shape, and distance.
                 </p>
               </div>
@@ -218,7 +218,7 @@ function GamesPage() {
         )}
       </div>
 
-      <p className="mt-6 text-center text-[11px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">More coming soon</p>
+      <p className="mt-6 text-center text-muted-foreground type-label">More coming soon</p>
 
       <ProModal
         open={proFeature !== null}

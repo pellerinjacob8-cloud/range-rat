@@ -369,9 +369,9 @@ function LobbyView({ attempts, isPro, onPick, onRunAgain, custom }: {
   return (
     <AppShell>
       <div className="pb-8">
-        <p className="pt-2 text-[13px] font-bold uppercase tracking-[0.2em] text-muted-foreground">Test</p>
-        <h1 className="mt-2 font-display text-[42px] leading-[0.98] tracking-[-0.01em]">
-          Test your<br />game.
+        <p className="pt-2 text-muted-foreground type-label">Test</p>
+        <h1 className="mt-2 type-title">
+          Test your<br />game
         </h1>
         <p className="mt-3 text-[15px] text-muted-foreground">
           Same test, same targets, every time. See if the work is paying off.
@@ -492,8 +492,8 @@ function PuttingCombineCard({ attempts, onStart }: { attempts: CustomTestAttempt
           <CircleDot className="h-5 w-5" />
         </div>
         <div className="min-w-0 flex-1">
-          <h2 className="font-display text-[24px] leading-none">Putting Combine</h2>
-          <p className="mt-1 text-[14px] leading-snug text-muted-foreground">
+          <h2 className="type-card">Putting Combine</h2>
+          <p className="mt-1 text-[15px] leading-snug text-muted-foreground">
             {last
               ? `Last ${combineScore(last)} · Best ${best}. 30 putts, 3 to 40 ft.`
               : "30 putts from 3 to 40 ft. Makes and lags, scored out of 100."}
@@ -521,9 +521,9 @@ function BuiltInTestCard({ test, attempts, onStart }: { test: BuiltInTest; attem
           {pressure ? <Zap className="h-5 w-5" /> : test.id === "putt-lag" ? <ArrowUp className="h-5 w-5" /> : <CircleDot className="h-5 w-5" />}
         </div>
         <div className="min-w-0 flex-1">
-          <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-primary">{test.focus}</p>
-          <h2 className="mt-0.5 font-display text-[24px] leading-none">{test.name}</h2>
-          <p className="mt-1.5 text-[14px] leading-snug text-muted-foreground">{test.blurb}</p>
+          <p className="text-primary type-label">{test.focus}</p>
+          <h2 className="mt-0.5 type-card">{test.name}</h2>
+          <p className="mt-1.5 text-[15px] leading-snug text-muted-foreground">{test.blurb}</p>
         </div>
         <button type="button" aria-label="Share test" onClick={() => shareCustomTest(test.name, testBlocks(test.blocks))} className="shrink-0 rounded-full p-2 text-muted-foreground active:text-primary">
           <Share className="h-4 w-4" />
@@ -553,7 +553,7 @@ function BuiltInTestCard({ test, attempts, onStart }: { test: BuiltInTest; attem
         <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground">
           <Play className="h-3.5 w-3.5 fill-current" />
         </span>
-        <span className="min-w-0 flex-1 text-[14px] font-bold text-primary">{last ? "Run again" : "Start test"}</span>
+        <span className="min-w-0 flex-1 text-[15px] font-bold text-primary">{last ? "Run again" : "Start test"}</span>
         <ChevronRight className="h-4 w-4 shrink-0 text-primary" />
       </button>
     </div>
@@ -588,8 +588,8 @@ function LobbyRow({ id, open, onToggle, Icon, title, sub, children }: {
           <Icon className="h-5 w-5" />
         </span>
         <span className="min-w-0 flex-1">
-          <span className="block font-display text-[24px] leading-none">{title}</span>
-          <span className="mt-1 block truncate text-[13.5px] text-muted-foreground">{sub}</span>
+          <span className="block type-card">{title}</span>
+          <span className="mt-1 block truncate text-[13px] text-muted-foreground">{sub}</span>
         </span>
         <ChevronDown className={cn("h-5 w-5 shrink-0 text-muted-foreground transition-transform", isOpen && "rotate-180")} />
       </button>
@@ -617,7 +617,7 @@ function SubRow({ id, open, onToggle, Icon, title, sub, children }: {
           <Icon className="h-4 w-4" />
         </span>
         <span className="min-w-0 flex-1">
-          <span className="block font-display text-[20px] leading-none">{title}</span>
+          <span className="block type-card">{title}</span>
           <span className="mt-1 block truncate text-[13px] text-muted-foreground">{sub}</span>
         </span>
         <ChevronDown className={cn("h-5 w-5 shrink-0 text-muted-foreground transition-transform", isOpen && "rotate-180")} />
@@ -644,8 +644,8 @@ function CombineCard({ attempts, isPro }: { attempts: CombineAttempt[]; isPro: b
           <Trophy className="h-5 w-5 text-white" />
         </div>
         <div className="min-w-0 flex-1">
-          <h2 className="font-display text-[24px] leading-none text-white">Range Rat Combine</h2>
-          <p className="mt-1 text-[14px] leading-snug text-white/70">
+          <h2 className="type-card text-white">Range Rat Combine</h2>
+          <p className="mt-1 text-[15px] leading-snug text-white/70">
             {last
               ? `Last ${last.overallScore} · Best ${best}. 33 shots, every club.`
               : isPro ? "33 shots across wedges, irons and driver. Scored out of 100." : "33 shots across every club. Your first one is free."}
@@ -654,7 +654,7 @@ function CombineCard({ attempts, isPro }: { attempts: CombineAttempt[]; isPro: b
         {locked ? (
           <span className="flex shrink-0 items-center gap-1 rounded-full border border-gold-border bg-gold-bg px-2 py-0.5">
             <Zap className="h-3 w-3 text-gold" />
-            <span className="text-[10px] font-bold uppercase tracking-wide text-gold">Pro</span>
+            <span className="text-gold type-tag">Pro</span>
           </span>
         ) : (
           <ChevronRight className="h-5 w-5 shrink-0 text-white/70" />
@@ -709,9 +709,9 @@ function TestCard({ def, attempts, onPick, onRunAgain }: {
             {def.id === "fairway" ? <Target className="h-5 w-5" /> : def.id === "ladder" ? <ArrowUp className="h-5 w-5" /> : <Crosshair className="h-5 w-5" />}
           </div>
           <div className="min-w-0 flex-1">
-            <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-primary">{def.focus}</p>
-            <h2 className="mt-0.5 font-display text-[24px] leading-none">{def.name}</h2>
-            <p className="mt-1.5 text-[14px] leading-snug text-muted-foreground">{def.blurb}</p>
+            <p className="text-primary type-label">{def.focus}</p>
+            <h2 className="mt-0.5 type-card">{def.name}</h2>
+            <p className="mt-1.5 text-[15px] leading-snug text-muted-foreground">{def.blurb}</p>
           </div>
           <ChevronRight className="mt-3 h-5 w-5 shrink-0 text-muted-foreground" />
         </div>
@@ -737,8 +737,8 @@ function TestCard({ def, attempts, onPick, onRunAgain }: {
             <Play className="h-3.5 w-3.5 fill-current" />
           </span>
           <span className="min-w-0 flex-1">
-            <span className="block text-[14px] font-bold text-primary">Run again</span>
-            <span className="block truncate text-[12.5px] text-muted-foreground">{describeConfig(configOf(last))}</span>
+            <span className="block text-[15px] font-bold text-primary">Run again</span>
+            <span className="block truncate text-[13px] text-muted-foreground">{describeConfig(configOf(last))}</span>
           </span>
           <ChevronRight className="h-4 w-4 shrink-0 text-primary" />
         </button>
@@ -821,19 +821,19 @@ function CustomTestCard({ test, attempts, onStart, onDelete }: {
           <ClipboardCheck className="h-5 w-5" />
         </div>
         <div className="min-w-0 flex-1">
-          <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-primary">
+          <p className="text-primary type-label">
             {isOwnTest(test) ? "Your test" : test.sharedBy ? `From ${test.sharedBy}` : "Shared test"}
           </p>
-          <h2 className="mt-0.5 truncate font-display text-[24px] leading-none">{test.name}</h2>
-          <p className="mt-1.5 text-[13.5px] text-muted-foreground tabular-nums">
+          <h2 className="mt-0.5 truncate type-card">{test.name}</h2>
+          <p className="mt-1.5 text-[13px] text-muted-foreground tabular-nums">
             {test.blocks.length} block{test.blocks.length !== 1 ? "s" : ""} · {balls} balls · Pass every block
           </p>
         </div>
         <div className="flex shrink-0 items-center">
           {confirm ? (
             <div className="flex gap-1">
-              <button type="button" onClick={() => { setConfirm(false); onDelete(); }} className="rounded-full bg-destructive px-3 py-1 text-xs font-bold text-white active:opacity-80">Remove</button>
-              <button type="button" onClick={() => setConfirm(false)} className="rounded-full border border-border px-3 py-1 text-xs font-bold text-muted-foreground active:bg-muted">Keep</button>
+              <button type="button" onClick={() => { setConfirm(false); onDelete(); }} className="rounded-full bg-destructive px-3 py-1 text-[13px] font-bold text-white active:opacity-80">Remove</button>
+              <button type="button" onClick={() => setConfirm(false)} className="rounded-full border border-border px-3 py-1 text-[13px] font-bold text-muted-foreground active:bg-muted">Keep</button>
             </div>
           ) : (
             <>
@@ -863,7 +863,7 @@ function CustomTestCard({ test, attempts, onStart, onDelete }: {
         <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground">
           <Play className="h-3.5 w-3.5 fill-current" />
         </span>
-        <span className="min-w-0 flex-1 text-[14px] font-bold text-primary">{last ? "Run again" : "Start test"}</span>
+        <span className="min-w-0 flex-1 text-[15px] font-bold text-primary">{last ? "Run again" : "Start test"}</span>
         <ChevronRight className="h-4 w-4 shrink-0 text-primary" />
       </button>
     </div>
@@ -889,7 +889,7 @@ function CustomResultsView({ attempt, run, attempts, isPro, onAgain, onDone }: {
   return (
     <AppShell showBack onBack={onDone}>
       <div className="pb-36">
-        <p className="pt-2 text-[13px] font-bold uppercase tracking-[0.2em] text-muted-foreground">{attempt.name}</p>
+        <p className="pt-2 text-muted-foreground type-label">{attempt.name}</p>
 
         <div className="mt-3 flex items-end gap-4">
           <span className="font-stats text-[84px] leading-none tabular-nums text-primary">
@@ -897,7 +897,7 @@ function CustomResultsView({ attempt, run, attempts, isPro, onAgain, onDone }: {
           </span>
           <div className="pb-2">
             <span className={cn(
-              "inline-flex items-center gap-1 rounded-full px-3 py-1 text-[12px] font-bold uppercase tracking-[0.1em]",
+              "inline-flex items-center gap-1 rounded-full px-3 py-1 type-chip",
               allPassed ? "bg-ok/15 text-ok" : "bg-muted text-muted-foreground",
             )}>
               {isCombine ? "Score" : allPassed ? <><Check className="h-3.5 w-3.5" /> Passed</> : "Not passed"}
@@ -930,12 +930,12 @@ function CustomResultsView({ attempt, run, attempts, isPro, onAgain, onDone }: {
             <div key={i} className="flex items-center gap-3 border-b border-border py-3 last:border-b-0">
               <span className="w-5 shrink-0 font-stats text-[16px] tabular-nums text-muted-foreground">{i + 1}</span>
               <div className="min-w-0 flex-1">
-                <p className="truncate text-[14px] font-bold">{b.club}</p>
-                <p className="truncate text-[12.5px] text-muted-foreground">{b.target || b.cue} · pass {b.need}</p>
+                <p className="truncate text-[15px] font-bold">{b.club}</p>
+                <p className="truncate text-[13px] text-muted-foreground">{b.target || b.cue} · pass {b.need}</p>
               </div>
               <p className="shrink-0 text-[15px] font-bold tabular-nums">{b.hits}/{b.balls}</p>
               <span className={cn(
-                "w-[58px] shrink-0 rounded-full py-1 text-center text-[11px] font-bold uppercase tracking-[0.1em]",
+                "w-[58px] shrink-0 rounded-full py-1 text-center type-chip",
                 blockPassed(b) ? "bg-ok/15 text-ok" : "bg-muted text-muted-foreground",
               )}>
                 {blockPassed(b) ? "Pass" : "Miss"}
@@ -954,8 +954,8 @@ function CustomResultsView({ attempt, run, attempts, isPro, onAgain, onDone }: {
               <Zap className="h-4 w-4 text-gold" />
             </div>
             <div className="min-w-0 flex-1">
-              <p className="text-sm font-bold">Is it getting better?</p>
-              <p className="text-xs text-muted-foreground mt-0.5">Pro tracks every run of your tests: trend, best and history.</p>
+              <p className="text-[15px] font-bold">Is it getting better?</p>
+              <p className="text-[13px] text-muted-foreground mt-0.5">Pro tracks every run of your tests: trend, best and history.</p>
             </div>
             <ChevronRight className="h-4 w-4 text-muted-foreground shrink-0" />
           </button>
@@ -964,7 +964,7 @@ function CustomResultsView({ attempt, run, attempts, isPro, onAgain, onDone }: {
         <button
           type="button"
           onClick={() => shareCustomTest(attempt.name, run.blocks, { hits: attempt.hits, total: attempt.total })}
-          className="mt-4 w-full flex items-center justify-center gap-2 rounded-[14px] border border-primary/40 bg-primary/5 py-3.5 text-[14px] font-bold uppercase tracking-[0.06em] text-primary active:opacity-80"
+          className="mt-4 w-full flex items-center justify-center gap-2 rounded-[14px] border border-primary/40 bg-primary/5 py-3.5 text-primary active:opacity-80 type-button"
         >
           <Share className="h-4 w-4" /> {ch ? "Send it back" : "Challenge a friend"}
         </button>
@@ -972,10 +972,10 @@ function CustomResultsView({ attempt, run, attempts, isPro, onAgain, onDone }: {
 
       <BottomBar>
         <div className="flex gap-2">
-          <button type="button" onClick={onAgain} className="flex flex-1 items-center justify-center gap-1.5 h-14 rounded-[14px] border border-border bg-card text-[14px] font-bold uppercase tracking-[0.06em] active:bg-muted">
+          <button type="button" onClick={onAgain} className="flex flex-1 items-center justify-center gap-1.5 h-14 rounded-[14px] border border-border bg-card active:bg-muted type-button">
             <RotateCcw className="h-4 w-4" /> Again
           </button>
-          <button type="button" onClick={onDone} className="flex-[2] h-14 rounded-[14px] bg-primary text-primary-foreground text-[15px] font-bold uppercase tracking-[0.06em] active:opacity-90">
+          <button type="button" onClick={onDone} className="flex-[2] h-14 rounded-[14px] bg-primary text-primary-foreground active:opacity-90 type-button">
             Done
           </button>
         </div>
@@ -1018,7 +1018,7 @@ export function CustomTestProgress({ attempts }: { attempts: CustomTestAttempt[]
       <div className="rounded-[22px] border border-border bg-card p-4">
         <div className="flex items-baseline justify-between gap-3">
           <p className="truncate text-[15px] font-bold">{latest.name}</p>
-          <p className="shrink-0 text-[12px] font-semibold text-muted-foreground">% hit</p>
+          <p className="shrink-0 text-[13px] font-semibold text-muted-foreground">% hit</p>
         </div>
         <TrendChart points={pcts.slice(-12)} />
         <div className="mt-3 grid grid-cols-3 gap-2">
@@ -1032,9 +1032,9 @@ export function CustomTestProgress({ attempts }: { attempts: CustomTestAttempt[]
         {[...list].reverse().slice(0, 10).map((a) => (
           <div key={a.id} className="flex items-center gap-3 border-t border-border px-4 py-2.5">
             <div className="min-w-0 flex-1">
-              <p className="text-[14px] font-semibold">
+              <p className="text-[15px] font-semibold">
                 {new Date(a.completedAt).toLocaleDateString(undefined, { month: "short", day: "numeric" })}
-                <span className="ml-2 text-[12px] font-medium text-muted-foreground">{blocksPassed(a)} of {a.blocks.length} blocks</span>
+                <span className="ml-2 text-[13px] font-medium text-muted-foreground">{blocksPassed(a)} of {a.blocks.length} blocks</span>
               </p>
             </div>
             <span className="font-stats text-[22px] leading-none tabular-nums">{a.hits}/{a.total}</span>
@@ -1141,8 +1141,8 @@ function SetupView({ testId, onBack, onStart }: { testId: TestId; onBack: () => 
   return (
     <AppShell showBack onBack={onBack}>
       <div className="pb-36">
-        <p className="pt-2 text-[13px] font-bold uppercase tracking-[0.2em] text-muted-foreground">{def.focus}</p>
-        <h1 className="mt-2 font-display text-[40px] leading-[0.98] tracking-[-0.01em]">{def.name}.</h1>
+        <p className="pt-2 text-muted-foreground type-label">{def.focus}</p>
+        <h1 className="mt-2 type-title">{def.name}</h1>
         <p className="mt-3 text-[15px] text-muted-foreground">{def.blurb}</p>
 
         <Section label={testId === "ladder" ? "Wedge" : "Club"}>
@@ -1228,7 +1228,7 @@ function SetupView({ testId, onBack, onStart }: { testId: TestId; onBack: () => 
         </Section>
 
         <div className="mt-6 rounded-2xl border border-border bg-muted/40 px-4 py-3">
-          <p className="text-[14px] font-semibold">
+          <p className="text-[15px] font-semibold">
             Pass: {passMark(def, balls)} of {balls} {testId === "fairway" ? `in a ${effectiveWindow} yd fairway` : `within ${effectiveWindow} yds`}.
           </p>
           <p className="mt-0.5 text-[13px] text-muted-foreground">No mulligans. Every ball counts.</p>
@@ -1240,7 +1240,7 @@ function SetupView({ testId, onBack, onStart }: { testId: TestId; onBack: () => 
           type="button"
           disabled={!ready}
           onClick={() => onStart(config)}
-          className="h-14 w-full rounded-[14px] bg-primary text-primary-foreground font-bold text-[15px] uppercase tracking-[0.06em] active:opacity-90 disabled:opacity-40"
+          className="h-14 w-full rounded-[14px] bg-primary text-primary-foreground active:opacity-90 disabled:opacity-40 type-button"
         >
           Start test
         </button>
@@ -1316,10 +1316,10 @@ function RunView({ initial, onFinish, onQuit }: { initial: ActiveRun; onFinish: 
 
       <div className="pt-4 pb-40">
         <div className="flex items-center justify-between">
-          <p className="text-[13px] font-bold uppercase tracking-[0.2em] text-muted-foreground tabular-nums">
+          <p className="text-muted-foreground tabular-nums type-label">
             Ball {idx + 1} of {total}
           </p>
-          <span className="rounded-full border border-border bg-muted px-3 py-1 text-[12px] font-bold uppercase tracking-[0.1em] text-muted-foreground">
+          <span className="rounded-full border border-border bg-muted px-3 py-1 text-muted-foreground type-chip">
             {def.name}
           </span>
         </div>
@@ -1331,7 +1331,7 @@ function RunView({ initial, onFinish, onQuit }: { initial: ActiveRun; onFinish: 
               {target !== null ? (
                 <>
                   <span key={target} className="font-stats text-[56px] leading-none tabular-nums text-primary motion-safe:animate-in motion-safe:fade-in duration-300">{target}</span>
-                  <span className="text-[15px] font-bold uppercase tracking-[0.1em] text-muted-foreground">yds</span>
+                  <span className="text-muted-foreground type-button">yds</span>
                 </>
               ) : (
                 <span className="font-stats text-[44px] leading-none text-primary">{config.club}</span>
@@ -1339,7 +1339,7 @@ function RunView({ initial, onFinish, onQuit }: { initial: ActiveRun; onFinish: 
             </div>
             <div className="text-right">
               <p className="font-stats text-[36px] leading-none tabular-nums">{hits}<span className="text-muted-foreground">/{idx}</span></p>
-              <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-muted-foreground">In so far</p>
+              <p className="text-muted-foreground type-label">In so far</p>
             </div>
           </div>
           <div className="mt-3 flex flex-wrap gap-2">
@@ -1350,7 +1350,7 @@ function RunView({ initial, onFinish, onQuit }: { initial: ActiveRun; onFinish: 
 
           {/* Current set of 10 */}
           <div className="mt-4">
-            <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-muted-foreground mb-1.5">
+            <p className="text-muted-foreground mb-1.5 type-label">
               Set {setStart / SET_SIZE + 1} of {Math.ceil(total / SET_SIZE)}
             </p>
             <div className="flex gap-1.5">
@@ -1381,7 +1381,7 @@ function RunView({ initial, onFinish, onQuit }: { initial: ActiveRun; onFinish: 
             key={flash.key}
             role="status"
             className={cn(
-              "mb-2 flex items-center justify-center gap-2 rounded-[14px] py-2 text-[14px] font-bold motion-safe:animate-in motion-safe:fade-in motion-safe:zoom-in-95 duration-200",
+              "mb-2 flex items-center justify-center gap-2 rounded-[14px] py-2 text-[15px] font-bold motion-safe:animate-in motion-safe:fade-in motion-safe:zoom-in-95 duration-200",
               flash.good ? "bg-ok/15 text-ok" : "bg-muted text-foreground",
             )}
           >
@@ -1394,14 +1394,14 @@ function RunView({ initial, onFinish, onQuit }: { initial: ActiveRun; onFinish: 
             type="button"
             disabled={idx === 0}
             onClick={undo}
-            className="flex flex-1 items-center justify-center gap-1.5 rounded-[14px] border border-border bg-card py-3.5 text-[13px] font-bold uppercase tracking-[0.06em] text-muted-foreground disabled:opacity-30 active:bg-muted"
+            className="flex flex-1 items-center justify-center gap-1.5 rounded-[14px] border border-border bg-card py-3.5 text-muted-foreground disabled:opacity-30 active:bg-muted type-chip"
           >
             <Undo2 className="h-4 w-4" /> Undo
           </button>
           <button
             type="button"
             onClick={() => setConfirmQuit(true)}
-            className="flex flex-1 items-center justify-center rounded-[14px] border border-border bg-card py-3.5 text-[13px] font-bold uppercase tracking-[0.06em] text-muted-foreground active:bg-muted"
+            className="flex flex-1 items-center justify-center rounded-[14px] border border-border bg-card py-3.5 text-muted-foreground active:bg-muted type-chip"
           >
             End test
           </button>
@@ -1411,13 +1411,13 @@ function RunView({ initial, onFinish, onQuit }: { initial: ActiveRun; onFinish: 
       {confirmQuit && (
         <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 px-4 pb-8" onClick={(e) => { if (e.target === e.currentTarget) setConfirmQuit(false); }}>
           <div className="w-full max-w-[430px] rounded-[24px] bg-background p-5">
-            <p className="font-display text-[26px] leading-none">End this test?</p>
-            <p className="mt-2 text-[14px] text-muted-foreground">
+            <p className="type-card">End this test?</p>
+            <p className="mt-2 text-[15px] text-muted-foreground">
               Tests only count when every ball is hit, so this one won't be saved.
             </p>
             <div className="mt-4 flex gap-2">
-              <button type="button" onClick={() => setConfirmQuit(false)} className="flex-1 h-12 rounded-[14px] bg-primary text-primary-foreground text-[14px] font-bold uppercase tracking-[0.06em]">Keep going</button>
-              <button type="button" onClick={onQuit} className="flex-1 h-12 rounded-[14px] border border-border text-[14px] font-bold uppercase tracking-[0.06em] text-destructive">End test</button>
+              <button type="button" onClick={() => setConfirmQuit(false)} className="flex-1 h-12 rounded-[14px] bg-primary text-primary-foreground type-button">Keep going</button>
+              <button type="button" onClick={onQuit} className="flex-1 h-12 rounded-[14px] border border-border text-destructive type-button">End test</button>
             </div>
           </div>
         </div>
@@ -1459,7 +1459,7 @@ function PadBtn({ children, onClick, Icon, primary }: { children: React.ReactNod
       type="button"
       onClick={onClick}
       className={cn(
-        "flex h-[92px] flex-col items-center justify-center gap-1 rounded-[20px] border text-[15px] font-bold uppercase tracking-[0.06em] transition select-none",
+        "flex h-[92px] flex-col items-center justify-center gap-1 rounded-[20px] border transition select-none type-button",
         primary
           ? "border-ok bg-ok text-white shadow-[0_10px_24px_-12px_rgba(0,0,0,0.45)]"
           : "border-border bg-card text-foreground active:bg-muted",
@@ -1501,7 +1501,7 @@ function MonitorEntry({ config, target, onLog }: { config: TestConfig; target: n
     <div className="mt-5 space-y-3">
       <div className="grid grid-cols-2 gap-2.5">
         <label className="rounded-2xl border border-border bg-card px-4 py-3">
-          <span className="text-[11px] font-bold uppercase tracking-[0.14em] text-muted-foreground">Carry{needCarry ? "" : " (optional)"}</span>
+          <span className="text-muted-foreground type-label">Carry{needCarry ? "" : " (optional)"}</span>
           <input
             ref={carryRef}
             inputMode="decimal"
@@ -1512,7 +1512,7 @@ function MonitorEntry({ config, target, onLog }: { config: TestConfig; target: n
           />
         </label>
         <div className="rounded-2xl border border-border bg-card px-4 py-3">
-          <span className="text-[11px] font-bold uppercase tracking-[0.14em] text-muted-foreground">Offline</span>
+          <span className="text-muted-foreground type-label">Offline</span>
           <div className="mt-1 flex items-center gap-2">
             <input
               inputMode="decimal"
@@ -1542,7 +1542,7 @@ function MonitorEntry({ config, target, onLog }: { config: TestConfig; target: n
         disabled={!valid}
         onClick={log}
         className={cn(
-          "h-14 w-full rounded-[14px] text-[15px] font-bold uppercase tracking-[0.06em] transition-colors disabled:opacity-40",
+          "h-14 w-full rounded-[14px] transition-colors disabled:opacity-40 type-button",
           preview === "in" ? "bg-ok text-white" : "bg-primary text-primary-foreground",
         )}
       >
@@ -1574,7 +1574,7 @@ function ResultsView({ attempt, attempts, isPro, onAgain, onDone }: {
   return (
     <AppShell showBack onBack={onDone}>
       <div className="pb-36">
-        <p className="pt-2 text-[13px] font-bold uppercase tracking-[0.2em] text-muted-foreground">{def.name} · {attempt.club}</p>
+        <p className="pt-2 text-muted-foreground type-label">{def.name} · {attempt.club}</p>
 
         <div className="mt-3 flex items-end gap-4">
           <span className="font-stats text-[84px] leading-none tabular-nums text-primary">
@@ -1582,7 +1582,7 @@ function ResultsView({ attempt, attempts, isPro, onAgain, onDone }: {
           </span>
           <div className="pb-2">
             <span className={cn(
-              "inline-flex items-center gap-1 rounded-full px-3 py-1 text-[12px] font-bold uppercase tracking-[0.1em]",
+              "inline-flex items-center gap-1 rounded-full px-3 py-1 type-chip",
               passed ? "bg-ok/15 text-ok" : "bg-muted text-muted-foreground",
             )}>
               {passed ? <><Check className="h-3.5 w-3.5" /> Passed</> : `Pass is ${mark}`}
@@ -1602,7 +1602,7 @@ function ResultsView({ attempt, attempts, isPro, onAgain, onDone }: {
         <div className="mt-5 grid gap-2.5" style={{ gridTemplateColumns: `repeat(${s.sets.length}, minmax(0, 1fr))` }}>
           {s.sets.map((set, i) => (
             <div key={i} className="rounded-2xl border border-border bg-card p-3 text-center">
-              <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-muted-foreground">Set {i + 1}</p>
+              <p className="text-muted-foreground type-label">Set {i + 1}</p>
               <p className="mt-1 font-stats text-[30px] leading-none tabular-nums">{set.hits}<span className="text-muted-foreground/60 text-[20px]">/{set.total}</span></p>
             </div>
           ))}
@@ -1613,9 +1613,9 @@ function ResultsView({ attempt, attempts, isPro, onAgain, onDone }: {
 
         {/* Miss compass */}
         <div className="mt-4 rounded-2xl border border-border bg-card p-4">
-          <p className="text-[13px] font-bold uppercase tracking-[0.2em] text-muted-foreground">Where the misses went</p>
+          <p className="text-muted-foreground type-label">Where the misses went</p>
           <MissCompass misses={s.misses} hits={s.hits} fairway={attempt.testId === "fairway"} />
-          {pattern && <p className="mt-3 text-[14px] font-semibold">{pattern}</p>}
+          {pattern && <p className="mt-3 text-[15px] font-semibold">{pattern}</p>}
           {tip && <p className="mt-1 text-[13px] text-muted-foreground">{tip}</p>}
         </div>
 
@@ -1633,8 +1633,8 @@ function ResultsView({ attempt, attempts, isPro, onAgain, onDone }: {
               <Zap className="h-4 w-4 text-gold" />
             </div>
             <div className="min-w-0 flex-1">
-              <p className="text-sm font-bold">Is it getting tighter?</p>
-              <p className="text-xs text-muted-foreground mt-0.5">Pro tracks every test: trend, carry spread and your miss pattern over time.</p>
+              <p className="text-[15px] font-bold">Is it getting tighter?</p>
+              <p className="text-[13px] text-muted-foreground mt-0.5">Pro tracks every test: trend, carry spread and your miss pattern over time.</p>
             </div>
             <ChevronRight className="h-4 w-4 text-muted-foreground shrink-0" />
           </button>
@@ -1645,10 +1645,10 @@ function ResultsView({ attempt, attempts, isPro, onAgain, onDone }: {
 
       <BottomBar>
         <div className="flex gap-2">
-          <button type="button" onClick={onAgain} className="flex flex-1 items-center justify-center gap-1.5 h-14 rounded-[14px] border border-border bg-card text-[14px] font-bold uppercase tracking-[0.06em] active:bg-muted">
+          <button type="button" onClick={onAgain} className="flex flex-1 items-center justify-center gap-1.5 h-14 rounded-[14px] border border-border bg-card active:bg-muted type-button">
             <RotateCcw className="h-4 w-4" /> Again
           </button>
-          <button type="button" onClick={onDone} className="flex-[2] h-14 rounded-[14px] bg-primary text-primary-foreground text-[15px] font-bold uppercase tracking-[0.06em] active:opacity-90">
+          <button type="button" onClick={onDone} className="flex-[2] h-14 rounded-[14px] bg-primary text-primary-foreground active:opacity-90 type-button">
             Done
           </button>
         </div>
@@ -1667,14 +1667,14 @@ function LadderBreakdown({ attempt }: { attempt: TestAttempt }) {
   const rungs = ladderRungs(attempt);
   return (
     <div className="mt-4 rounded-2xl border border-border bg-card p-4">
-      <p className="text-[13px] font-bold uppercase tracking-[0.2em] text-muted-foreground mb-3">Rung by rung</p>
+      <p className="text-muted-foreground mb-3 type-label">Rung by rung</p>
       <div className="space-y-2">
         {rungs.map((y, i) => {
           const shots = attempt.shots.slice(i * ballsPerRung(attempt), (i + 1) * ballsPerRung(attempt));
           const h = shots.filter((s) => s.result === "in").length;
           return (
             <div key={y} className="flex items-center gap-3">
-              <span className="w-14 font-stats text-[20px] leading-none tabular-nums">{y}<span className="text-[12px] text-muted-foreground"> yd</span></span>
+              <span className="w-14 font-stats text-[20px] leading-none tabular-nums">{y}<span className="text-[13px] text-muted-foreground"> yd</span></span>
               <div className="flex flex-1 gap-1.5">
                 {shots.map((s, j) => (
                   <span key={j} className={cn("h-2.5 flex-1 rounded-full", s.result === "in" ? "bg-ok" : "bg-destructive/60")} />
@@ -1696,7 +1696,7 @@ function MissCompass({ misses, hits, fairway }: { misses: TestSummary["misses"];
       center ? "bg-ok/15 text-ok" : n > 0 ? "bg-muted" : "bg-muted/40 text-muted-foreground",
     )}>
       <span className="font-stats text-[26px] leading-none tabular-nums">{n}</span>
-      <span className="mt-0.5 text-[11px] font-bold uppercase tracking-[0.1em]">{label}</span>
+      <span className="mt-0.5 type-label">{label}</span>
     </div>
   );
   if (fairway) {
@@ -1730,9 +1730,9 @@ function MonitorStats({ s, testId }: { s: TestSummary; testId: TestId }) {
     <div className="mt-4 grid grid-cols-2 gap-2.5">
       {items.map((it) => (
         <div key={it.label} className="rounded-2xl border border-border bg-card p-3.5">
-          <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-muted-foreground">{it.label}</p>
+          <p className="text-muted-foreground type-label">{it.label}</p>
           <p className="mt-1 font-stats text-[30px] leading-none tabular-nums text-primary">{it.value}</p>
-          {it.sub && <p className="mt-0.5 text-[12px] font-semibold text-muted-foreground">{it.sub}</p>}
+          {it.sub && <p className="mt-0.5 text-[13px] font-semibold text-muted-foreground">{it.sub}</p>}
         </div>
       ))}
     </div>
@@ -1767,7 +1767,7 @@ function ShareButton({ attempt }: { attempt: TestAttempt }) {
     <button
       type="button"
       onClick={share}
-      className="mt-4 w-full flex items-center justify-center gap-2 rounded-[14px] border border-primary/40 bg-primary/5 py-3.5 text-[14px] font-bold uppercase tracking-[0.06em] text-primary active:opacity-80"
+      className="mt-4 w-full flex items-center justify-center gap-2 rounded-[14px] border border-primary/40 bg-primary/5 py-3.5 text-primary active:opacity-80 type-button"
     >
       <Share className="h-4 w-4" /> Share my score
     </button>
@@ -1805,12 +1805,12 @@ export function ProgressSection({ attempts, combine, isPro }: { attempts: TestAt
           <div className="flex h-11 w-11 items-center justify-center rounded-2xl border border-gold-border bg-gold-bg">
             <Lock className="h-5 w-5 text-gold" />
           </div>
-          <p className="mt-2 text-[16px] font-bold">See your trend over time</p>
+          <p className="mt-2 text-[15px] font-bold">See your trend over time</p>
           <p className="mt-1 text-[13px] text-muted-foreground">Every test and Combine saved, per club, with carry spread and miss pattern.</p>
           <button
             type="button"
             onClick={() => setShowPro(true)}
-            className="mt-3 inline-flex items-center gap-1.5 rounded-[12px] bg-primary px-4 py-2.5 text-[13px] font-bold uppercase tracking-[0.06em] text-primary-foreground"
+            className="mt-3 inline-flex items-center gap-1.5 rounded-[12px] bg-primary px-4 py-2.5 text-primary-foreground type-chip"
           >
             <Zap className="h-3.5 w-3.5" /> Unlock with Pro
           </button>
@@ -1877,18 +1877,18 @@ export function ProgressSection({ attempts, combine, isPro }: { attempts: TestAt
       <div className="rounded-[22px] border border-border bg-card p-4">
         <div className="flex items-baseline justify-between">
           <p className="text-[15px] font-bold">{first.testId === "ladder" ? def.name : `${def.name} · ${first.club}`}</p>
-          <p className="text-[12px] font-semibold text-muted-foreground">% in</p>
+          <p className="text-[13px] font-semibold text-muted-foreground">% in</p>
         </div>
         <TrendChart points={pcts.slice(-12)} short={list.slice(-12).map((a) => !isFullLength(a))} pass={Math.round(def.passPct * 100)} />
-        {list.some((a) => !isFullLength(a)) && <p className="mt-1 text-[12px] text-muted-foreground">Hollow dots are shorter tests, a rougher read.</p>}
-        {windows.size > 1 && <p className="mt-1 text-[12px] text-muted-foreground">Includes tests at different windows ({[...windows].sort((a, b) => a - b).join(", ")} yds).</p>}
+        {list.some((a) => !isFullLength(a)) && <p className="mt-1 text-[13px] text-muted-foreground">Hollow dots are shorter tests, a rougher read.</p>}
+        {windows.size > 1 && <p className="mt-1 text-[13px] text-muted-foreground">Includes tests at different windows ({[...windows].sort((a, b) => a - b).join(", ")} yds).</p>}
         <div className="mt-3 grid grid-cols-3 gap-2">
           <MiniStat label="Tests" value={String(list.length)} />
           <MiniStat label="Last 5 avg" value={`${avgRecent}%`} />
           <MiniStat label="Best" value={`${best}%`} />
         </div>
         {change !== null && change !== 0 && (
-          <p className={cn("mt-3 text-[14px] font-semibold", change > 0 ? "text-ok" : "text-foreground")}>
+          <p className={cn("mt-3 text-[15px] font-semibold", change > 0 ? "text-ok" : "text-foreground")}>
             {change > 0 ? `Up ${change} points since your first tests.` : `Down ${Math.abs(change)} points since your first tests.`}
           </p>
         )}
@@ -1898,7 +1898,7 @@ export function ProgressSection({ attempts, combine, isPro }: { attempts: TestAt
         <div className="rounded-[22px] border border-border bg-card p-4">
           <div className="flex items-baseline justify-between">
             <p className="text-[15px] font-bold">Carry spread</p>
-            <p className="text-[12px] font-semibold text-muted-foreground">yds, lower is better</p>
+            <p className="text-[13px] font-semibold text-muted-foreground">yds, lower is better</p>
           </div>
           <TrendChart points={spreads.slice(-12)} invert />
           <p className="mt-1 text-[13px] text-muted-foreground tabular-nums">
@@ -1910,7 +1910,7 @@ export function ProgressSection({ attempts, combine, isPro }: { attempts: TestAt
       <div className="rounded-[22px] border border-border bg-card p-4">
         <p className="text-[15px] font-bold">Miss pattern, all tests</p>
         <MissCompass misses={all.misses} hits={all.hits} fairway={first.testId === "fairway"} />
-        {pattern && <p className="mt-3 text-[14px] font-semibold">{pattern}</p>}
+        {pattern && <p className="mt-3 text-[15px] font-semibold">{pattern}</p>}
       </div>
 
       <div className="rounded-[22px] border border-border bg-card overflow-hidden">
@@ -1918,9 +1918,9 @@ export function ProgressSection({ attempts, combine, isPro }: { attempts: TestAt
         {[...list].reverse().slice(0, 10).map((a) => (
           <div key={a.id} className="flex items-center gap-3 border-t border-border px-4 py-2.5">
             <div className="min-w-0 flex-1">
-              <p className="text-[14px] font-semibold">
+              <p className="text-[15px] font-semibold">
                 {new Date(a.completedAt).toLocaleDateString(undefined, { month: "short", day: "numeric" })}
-                <span className="ml-2 text-[12px] font-medium text-muted-foreground">{windowLabel(a.testId, a.window)}{!isFullLength(a) ? ` · ${a.total} balls` : ""}{a.monitor ? " · monitor" : ""}</span>
+                <span className="ml-2 text-[13px] font-medium text-muted-foreground">{windowLabel(a.testId, a.window)}{!isFullLength(a) ? ` · ${a.total} balls` : ""}{a.monitor ? " · monitor" : ""}</span>
               </p>
             </div>
             <span className="font-stats text-[22px] leading-none tabular-nums">{a.hits}/{a.total}</span>
@@ -1941,7 +1941,7 @@ function CombineTrend({ attempts }: { attempts: CombineAttempt[] }) {
     <div className="rounded-[22px] border border-border bg-card p-4">
       <div className="flex items-baseline justify-between">
         <p className="text-[15px] font-bold">Combine score</p>
-        <p className="text-[12px] font-semibold text-muted-foreground">out of 100</p>
+        <p className="text-[13px] font-semibold text-muted-foreground">out of 100</p>
       </div>
       <TrendChart points={scores.slice(-12)} />
       <div className="mt-3 grid grid-cols-3 gap-2">
@@ -1950,7 +1950,7 @@ function CombineTrend({ attempts }: { attempts: CombineAttempt[] }) {
         <MiniStat label="Best" value={String(best)} />
       </div>
       {prev !== null && last !== prev && (
-        <p className={cn("mt-3 text-[14px] font-semibold", last > prev ? "text-ok" : "text-foreground")}>
+        <p className={cn("mt-3 text-[15px] font-semibold", last > prev ? "text-ok" : "text-foreground")}>
           {last > prev ? `Up ${last - prev} on your last Combine.` : `Down ${prev - last} on your last Combine.`}
         </p>
       )}
@@ -1962,7 +1962,7 @@ function MiniStat({ label, value }: { label: string; value: string }) {
   return (
     <div className="rounded-xl bg-muted/60 p-2.5 text-center">
       <p className="font-stats text-[24px] leading-none tabular-nums">{value}</p>
-      <p className="mt-1 text-[11px] font-bold uppercase tracking-[0.1em] text-muted-foreground">{label}</p>
+      <p className="mt-1 text-muted-foreground type-label">{label}</p>
     </div>
   );
 }
@@ -2010,7 +2010,7 @@ function BottomBar({ children }: { children: React.ReactNode }) {
 function Section({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div className="mt-6">
-      <p className="text-[13px] font-bold uppercase tracking-[0.2em] text-muted-foreground mb-2">{label}</p>
+      <p className="text-muted-foreground mb-2 type-label">{label}</p>
       {children}
     </div>
   );
@@ -2030,7 +2030,7 @@ function PillBtn({ active, onClick, children, block }: { active: boolean; onClic
       type="button"
       onClick={onClick}
       className={cn(
-        "shrink-0 whitespace-nowrap rounded-full border px-4 py-2 text-[14px] font-semibold transition-colors",
+        "shrink-0 whitespace-nowrap rounded-full border px-4 py-2 text-[15px] font-semibold transition-colors",
         block && "w-full",
         active ? "border-primary bg-primary text-primary-foreground" : "border-border bg-muted text-foreground active:opacity-80",
       )}
@@ -2080,7 +2080,7 @@ function Stepper({ value, unit, step, min, max, onChange, typeable, typeLabel }:
         ) : (
           <span className="font-stats text-[40px] leading-none tabular-nums text-primary">{value}</span>
         )}
-        <span className="ml-1.5 text-[13px] font-bold uppercase tracking-[0.08em] text-muted-foreground">{unit}</span>
+        <span className="ml-1.5 text-muted-foreground type-label">{unit}</span>
       </div>
       <button type="button" aria-label="More" onClick={() => onChange(clamp(value + step))} className="flex h-12 w-12 items-center justify-center rounded-[14px] border border-border bg-card active:bg-muted">
         <Plus className="h-5 w-5" />

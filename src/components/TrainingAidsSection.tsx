@@ -32,15 +32,15 @@ export function TrainingAidsSection() {
 
   return (
     <section id="training-aids" className="mt-10 scroll-mt-6">
-      <h2 className="font-display text-[26px] leading-tight">Training Aids</h2>
-      <p className="mt-1 text-[13.5px] text-muted-foreground">
+      <h2 className="type-card">Training Aids</h2>
+      <p className="mt-1 text-[13px] text-muted-foreground">
         Add the aids you own, like alignment sticks or impact tape. When you build a session, you can put one on any block.
       </p>
 
       {aids.length > 0 && (
         <div className="mt-4 flex flex-wrap gap-2">
           {aids.map((a) => (
-            <span key={a} className="inline-flex items-center gap-1 rounded-full border border-border bg-card pl-3 pr-1 py-1 text-[13.5px] font-semibold">
+            <span key={a} className="inline-flex items-center gap-1 rounded-full border border-border bg-card pl-3 pr-1 py-1 text-[13px] font-semibold">
               {a}
               <button
                 type="button"
@@ -71,7 +71,7 @@ export function TrainingAidsSection() {
             type="button"
             onClick={add}
             disabled={!draft.trim()}
-            className="h-11 shrink-0 rounded-[12px] bg-primary px-4 text-[14px] font-bold text-primary-foreground disabled:opacity-40 active:opacity-90 inline-flex items-center gap-1.5"
+            className="type-button h-11 shrink-0 rounded-[12px] bg-primary px-4 text-primary-foreground disabled:opacity-40 active:opacity-90 inline-flex items-center gap-1.5"
           >
             <Plus className="h-4 w-4" /> Add
           </button>
