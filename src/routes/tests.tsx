@@ -24,7 +24,7 @@ import { PUTTING_COMBINE, PUTTING_COMBINE_ID, PUTTING_TESTS, builtInTest, combin
 import { ProModal } from "@/components/ProModal";
 import { useAuth } from "@/context/AuthContext";
 import { cn } from "@/lib/utils";
-import { CARD_SUB, IconTile } from "@/components/NavCard";
+import { CARD_SUB, IconTile, SOFT_TILE } from "@/components/NavCard";
 import { PreviewSheet, minutesLabel, roughMinutes, type PreviewData, type PreviewFact } from "@/components/PreviewSheet";
 import { track } from "@/lib/trackEvent";
 import { saveActiveMarker, clearActiveSession, loadActiveMarker } from "@/lib/active-session";
@@ -485,10 +485,6 @@ function LobbyView({ attempts, isPro, onPick, onRunAgain, custom }: {
     </AppShell>
   );
 }
-
-// Small soft icon for cards inside an open row, so the row title stays the
-// boldest thing on screen.
-const SOFT_TILE = "bg-primary/10 text-primary";
 
 // Putting Combine: a second benchmark next to the full swing Combine. Free
 // to take any time; the trend lives under Your progress (Pro).
