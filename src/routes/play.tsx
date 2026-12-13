@@ -99,7 +99,7 @@ function RangePicker() {
     savePlayRange(r);
   };
   const chip = (active: boolean) => cn(
-    "h-10 rounded-full border px-2 text-[13px] font-bold tabular-nums transition-colors",
+    "h-10 rounded-full border px-2 type-chip tabular-nums transition-colors",
     active ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card active:bg-muted",
   );
   return (
@@ -124,9 +124,9 @@ function RangePicker() {
       {custom && range && (
         <div className="mt-2.5 flex items-center justify-center gap-2">
           <YardsBox label="Shortest" value={range.min} onCommit={(n) => choose({ min: Math.min(n, range.max - 1), max: range.max }, true)} />
-          <span className="text-[15px] font-bold text-muted-foreground">to</span>
+          <span className="text-[15px] font-normal text-muted-foreground">to</span>
           <YardsBox label="Longest" value={range.max} onCommit={(n) => choose({ min: range.min, max: Math.max(n, range.min + 1) }, true)} />
-          <span className="text-[15px] font-bold text-muted-foreground">yds</span>
+          <span className="text-[15px] font-normal text-muted-foreground">yds</span>
         </div>
       )}
       <p className="mt-2 text-[13px] text-muted-foreground">

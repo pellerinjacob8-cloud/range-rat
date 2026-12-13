@@ -113,7 +113,7 @@ function UpgradePage() {
               {i + 1}
             </div>
             <div className="min-w-0">
-              <p className="text-[15px] font-bold leading-tight">{step.title}</p>
+              <p className="type-item leading-tight">{step.title}</p>
               <p className="mt-0.5 text-[13px] leading-snug text-muted-foreground">{step.body}</p>
             </div>
           </div>
@@ -124,7 +124,7 @@ function UpgradePage() {
       {founding && (
         <div className="mt-8 rounded-[16px] border border-gold-border bg-gold-bg px-4 py-3.5">
           <p className="text-gold type-label">Founding member</p>
-          <p className="mt-1 text-[15px] font-bold leading-snug">
+          <p className="mt-1 type-item leading-snug">
             {foundingPrice(founding)}/mo {foundingTerm(founding)}
           </p>
           <p className="mt-0.5 text-[13px] text-muted-foreground leading-snug">

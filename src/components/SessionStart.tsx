@@ -81,7 +81,7 @@ export function BlockList({ drills }: { drills: SessionDrill[] }) {
                 <span className="w-4 shrink-0 pt-0.5 text-center font-stats text-[14px] text-muted-foreground">{i + 1}</span>
                 <div className="min-w-0 flex-1">
                   <div className="flex items-baseline justify-between gap-2">
-                    <p className="truncate text-[15px] font-bold">
+                    <p className="truncate type-item">
                       {d.short ? (d.short.kind === "putt" ? "Putt" : d.club) : d.club}
                       {d.short
                         ? <span className="font-semibold text-muted-foreground"> · {shortTag(d.short)}</span>

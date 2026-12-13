@@ -82,7 +82,7 @@ function ModeToggle({ mode, onChange }: { mode: RunMode; onChange: (m: RunMode) 
           aria-selected={mode === m}
           onClick={() => onChange(m)}
           className={cn(
-            "h-8 rounded-full px-4 text-[13px] font-bold transition-colors",
+            "h-8 rounded-full px-4 type-chip transition-colors",
             mode === m ? "bg-background text-foreground shadow-sm" : "text-muted-foreground",
           )}
         >
@@ -314,7 +314,7 @@ export function BlockSessionView({ blocks, index, onIndexChange, taps, onTapsCha
                     aria-label={w.club}
                     onClick={() => { if (!on) onPickWedge!(safeIndex, w.club); }}
                     className={cn(
-                      "h-9 min-w-[52px] rounded-full border px-3 text-[13px] font-bold transition-colors",
+                      "h-9 min-w-[52px] rounded-full border px-3 type-chip transition-colors",
                       on ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card text-foreground active:bg-muted",
                     )}
                   >
@@ -329,7 +329,7 @@ export function BlockSessionView({ blocks, index, onIndexChange, taps, onTapsCha
           )}
 
           {shownRule ? (
-            <p className="mt-3 text-[20px] font-extrabold text-foreground">{shownRule}</p>
+            <p className="mt-3 text-[20px] font-semibold text-foreground">{shownRule}</p>
           ) : null}
 
           {tally && oneShot ? (
@@ -645,7 +645,7 @@ function ChecklistView({
                   </span>
                   <span className="min-w-0 flex-1">
                     <span className="flex items-baseline gap-2">
-                      <span className={cn("truncate text-[15px] font-bold", isDone && "text-muted-foreground line-through decoration-2")}>
+                      <span className={cn("truncate type-item", isDone && "text-muted-foreground line-through decoration-2")}>
                         {b.short ? shortTag(b.short) : b.random ? (b.random.mode === "mix" ? "Club and yardage" : b.random.mode === "club" ? `${b.club}, random` : "Random") : b.altClub ? `${b.club} or ${b.altClub}` : b.club}
                       </span>
                       <span className="shrink-0 text-[13px] font-semibold tabular-nums text-muted-foreground">

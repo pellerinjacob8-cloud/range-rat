@@ -22,7 +22,7 @@ export function RoundingToggle({ className }: { className?: string }) {
           aria-checked={rounding === r}
           onClick={() => saveYardRounding(r)}
           className={cn(
-            "h-8 rounded-full px-3 text-[13px] font-bold transition-colors",
+            "h-8 rounded-full px-3 type-chip transition-colors",
             rounding === r ? "bg-background text-foreground shadow-sm" : "text-muted-foreground",
           )}
         >

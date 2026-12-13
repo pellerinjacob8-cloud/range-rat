@@ -315,7 +315,7 @@ export function PuttingSessionView({
             {categoryLabel(station.category)}
           </p>
           <h1 className="mt-2 font-stats text-[64px] leading-none">{stationLabel(station)}</h1>
-          <p className="mt-1 text-[15px] font-bold text-muted-foreground">{stationBreakLabel(station)}</p>
+          <p className="mt-1 type-item text-muted-foreground">{stationBreakLabel(station)}</p>
 
           {/* Set progress: big, unmissable, with a segment tracker underneath. */}
           <div className="mt-5 flex flex-col items-center gap-2.5">

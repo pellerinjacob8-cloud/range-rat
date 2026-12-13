@@ -270,7 +270,7 @@ function ChippingHome({ history, loaded, onStart, onUpDown }: {
                     {active && <Check className="h-3 w-3 text-primary-foreground" strokeWidth={3} />}
                   </span>
                   <div className="min-w-0 flex-1">
-                    <p className="text-[15px] font-bold">{m.label}</p>
+                    <p className="type-item">{m.label}</p>
                     <p className="mt-0.5 text-[13px] leading-snug text-muted-foreground">{m.blurb}</p>
                     {loaded && last !== null && (
                       <p className="mt-1.5 text-[13px] font-semibold text-primary">Last time: {last}% inside the circle. Beat it.</p>
@@ -326,7 +326,7 @@ function ChippingHome({ history, loaded, onStart, onUpDown }: {
         {/* Preview */}
         <div className="mt-5 rounded-2xl border border-border bg-card overflow-hidden">
           <div className="flex items-baseline justify-between px-4 pt-3.5 pb-2">
-            <p className="text-[15px] font-bold">{stations.length} shots · {SETS_PER_STATION} sets each</p>
+            <p className="type-item">{stations.length} shots · {SETS_PER_STATION} sets each</p>
             <p className="text-[13px] font-semibold text-muted-foreground tabular-nums">
               {stations.length * SETS_PER_STATION * config.balls} balls · about {minutes} min
             </p>
@@ -570,7 +570,7 @@ function PracticeResults({ config, stations, results, history, onAgain, onDone }
               <div key={r.stationId} className="rounded-2xl border border-border bg-card px-4 py-3">
                 <div className="flex items-center justify-between">
                   <div className="min-w-0">
-                    <p className="text-[15px] font-bold">{config.mode === "ladder" ? st.distance : st.name}</p>
+                    <p className="type-item">{config.mode === "ladder" ? st.distance : st.name}</p>
                     <p className="text-[13px] text-muted-foreground">Inside {st.circleFt} ft</p>
                   </div>
                   <p className="font-stats text-[26px] leading-none tabular-nums">
@@ -589,7 +589,7 @@ function PracticeResults({ config, stations, results, history, onAgain, onDone }
 
         {weak && (
           <div className="mt-4 rounded-2xl border border-primary/25 bg-primary/5 px-4 py-3.5">
-            <p className="text-[15px] font-bold">Work on: {config.mode === "ladder" ? weak.distance : weak.name}</p>
+            <p className="type-item">Work on: {config.mode === "ladder" ? weak.distance : weak.name}</p>
             <p className="mt-1 text-[13px] leading-relaxed text-muted-foreground">{weak.cue}</p>
           </div>
         )}
@@ -685,7 +685,7 @@ function UpDownSetup({ initialPlayers, onBack, onStart }: { initialPlayers: numb
         </div>
 
         <div className="mt-6 rounded-2xl border border-border bg-card px-4 py-3.5">
-          <p className="text-[15px] font-bold">How it works</p>
+          <p className="type-item">How it works</p>
           <ul className="mt-2 list-disc space-y-1.5 pl-4 text-[15px] leading-snug text-muted-foreground">
             {multi ? (
               <>
@@ -824,7 +824,7 @@ function UpDownRunner({ active, onUpdate, onFinish, onQuit }: {
             return (
               <div key={pi} className="rounded-2xl border border-border bg-card p-3.5">
                 <div className="flex items-baseline justify-between">
-                  <p className="text-[15px] font-bold">{solo ? "How many shots?" : p.name}</p>
+                  <p className="type-item">{solo ? "How many shots?" : p.name}</p>
                   <p className="text-[13px] font-semibold text-muted-foreground tabular-nums">
                     {sc.played > 0 ? `${sc.upAndDowns}/${sc.played} saved · ${toParLabel(sc.toPar)}` : "Even"}
                   </p>
@@ -987,7 +987,7 @@ function UpDownResults({ players, history, onAgain, onDone }: {
             <p className="mt-1 text-[15px] text-muted-foreground tabular-nums">
               {me.total} shots · {toParLabel(me.toPar)}{me.chipIns > 0 ? ` · ${me.chipIns} chip-in${me.chipIns > 1 ? "s" : ""}` : ""}
             </p>
-            {isPb && <p className="mt-2 flex items-center gap-1 text-[15px] font-bold text-gold"><Trophy className="h-4 w-4" /> New best</p>}
+            {isPb && <p className="mt-2 flex items-center gap-1 type-item text-gold"><Trophy className="h-4 w-4" /> New best</p>}
           </>
         ) : (
           <>
@@ -998,7 +998,7 @@ function UpDownResults({ players, history, onAgain, onDone }: {
               {[...scores].sort((a, b) => a.s.total - b.s.total).map(({ p, s }, i) => (
                 <div key={i} className={cn("flex items-center justify-between rounded-2xl border px-4 py-3", s.total === low ? "border-primary bg-primary/5" : "border-border bg-card")}>
                   <div>
-                    <p className="text-[15px] font-bold">{p.name}</p>
+                    <p className="type-item">{p.name}</p>
                     <p className="text-[13px] text-muted-foreground">{s.upAndDowns} of {holes} saved{s.chipIns > 0 ? ` · ${s.chipIns} chip-in${s.chipIns > 1 ? "s" : ""}` : ""}</p>
                   </div>
                   <p className="font-stats text-[30px] leading-none tabular-nums">{toParLabel(s.toPar)}</p>

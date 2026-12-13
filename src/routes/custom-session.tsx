@@ -808,7 +808,7 @@ function ModeSwitch({ sim, onChange }: { sim: boolean; onChange: (on: boolean) =
             aria-selected={sim === on}
             onClick={() => onChange(on)}
             className={cn(
-              "h-9 rounded-full text-[13px] font-bold transition-colors",
+              "h-9 rounded-full type-chip transition-colors",
               sim === on ? "bg-primary text-primary-foreground shadow-sm" : "text-muted-foreground",
             )}
           >
@@ -896,8 +896,8 @@ function NameStepSheet({
   const blank = text.trim().length === 0;
   const ask = editing && !!step?.changed;
   const verb = step?.andRun ? "and start" : "";
-  const primary = "h-14 w-full rounded-[14px] bg-primary text-primary-foreground text-[15px] font-bold disabled:opacity-50 active:opacity-90";
-  const secondary = "h-14 w-full rounded-[14px] border-2 border-border bg-background text-[15px] font-bold disabled:opacity-50 active:bg-muted";
+  const primary = "h-14 w-full rounded-[14px] bg-primary text-primary-foreground type-button disabled:opacity-50 active:opacity-90";
+  const secondary = "h-14 w-full rounded-[14px] border-2 border-border bg-background type-button disabled:opacity-50 active:bg-muted";
   const spinner = <span className="inline-block h-4 w-4 rounded-full border-2 border-current border-t-transparent animate-spin align-middle" />;
 
   return (
@@ -1121,7 +1121,7 @@ function BlockCard({
             <span className="w-5 shrink-0 text-center font-stats text-[17px] text-muted-foreground">{index + 1}</span>
             {block.kind !== "full" ? (
               <>
-                <span className="truncate text-[15px] font-bold">{block.kind === "putt" ? "Putt" : block.club || ANY_CLUB}</span>
+                <span className="truncate type-item">{block.kind === "putt" ? "Putt" : block.club || ANY_CLUB}</span>
                 <span className="shrink-0 text-[13px] font-semibold tabular-nums text-muted-foreground">
                   {shortTag({ kind: block.kind, dist: block.dist, ...(block.kind === "putt" ? { brk: block.brk } : {}) })}
                 </span>
@@ -1129,13 +1129,13 @@ function BlockCard({
             ) : block.random ? (
               <>
                 <Shuffle className="h-4 w-4 shrink-0 text-primary" aria-label="Random" />
-                <span className="truncate text-[15px] font-bold">{block.rmode === "mix" ? "Club and yardage" : "Random"}</span>
+                <span className="truncate type-item">{block.rmode === "mix" ? "Club and yardage" : "Random"}</span>
                 <span className="shrink-0 text-[13px] font-semibold tabular-nums text-muted-foreground">
                   {Math.min(block.rmin, block.rmax)} to {Math.max(block.rmin, block.rmax)}
                 </span>
               </>
             ) : (
-              <span className="truncate text-[15px] font-bold">{block.club || ANY_CLUB}</span>
+              <span className="truncate type-item">{block.club || ANY_CLUB}</span>
             )}
             {block.kind === "full" && !block.random && block.yards && block.club !== ANY_CLUB && (
               <span className="shrink-0 text-[13px] font-semibold tabular-nums text-muted-foreground">{roundYds(block.yards)} yds</span>
@@ -1246,7 +1246,7 @@ function Chip({ active, onClick, children, label, className }: { active: boolean
       aria-pressed={active}
       aria-label={label}
       className={cn(
-        "h-9 min-w-[44px] shrink-0 rounded-full border px-3 text-[13px] font-bold tabular-nums transition-colors",
+        "h-9 min-w-[44px] shrink-0 rounded-full border px-3 type-chip tabular-nums transition-colors",
         active ? "border-primary bg-primary text-primary-foreground" : "border-border bg-background text-foreground active:bg-muted",
         className,
       )}
@@ -1319,7 +1319,7 @@ function BlockEditor({
             aria-selected={value.kind === k.value}
             onClick={() => setKind(k.value)}
             className={cn(
-              "h-9 rounded-full text-[13px] font-bold transition-colors",
+              "h-9 rounded-full type-chip transition-colors",
               value.kind === k.value ? "bg-primary text-primary-foreground shadow-sm" : "text-muted-foreground",
             )}
           >
@@ -1344,7 +1344,7 @@ function BlockEditor({
             aria-selected={value.random === r}
             onClick={() => setRandom(r)}
             className={cn(
-              "inline-flex h-9 items-center justify-center gap-1.5 rounded-full text-[13px] font-bold transition-colors",
+              "inline-flex h-9 items-center justify-center gap-1.5 rounded-full type-chip transition-colors",
               value.random === r ? "bg-background text-foreground shadow-sm" : "text-muted-foreground",
             )}
           >
@@ -1424,11 +1424,11 @@ function BlockEditor({
       {/* Score this block */}
       <div className="mt-4 rounded-[14px] border border-border bg-background px-3.5 py-3">
         {forceScored ? (
-          <p className="text-[15px] font-bold">Scoring</p>
+          <p className="type-item">Scoring</p>
         ) : (
           <label className="flex items-center justify-between gap-3">
             <span>
-              <span className="block text-[15px] font-bold">Score this block</span>
+              <span className="block type-item">Score this block</span>
               <span className="block text-[13px] text-muted-foreground">
                 {value.kind === "putt" ? "Tap Made or Miss on each putt." : "Tap Hit or Miss on each ball."}
               </span>
@@ -1461,7 +1461,7 @@ function DistanceField({ value, onChange, unit, chips, label }: {
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-1">
           <BigStepper value={value} onChange={onChange} label={label.toLowerCase()} max={200} />
-          <span className="text-[15px] font-bold text-muted-foreground">{unit}</span>
+          <span className="text-[15px] font-normal text-muted-foreground">{unit}</span>
         </div>
         <div className="flex gap-1.5 overflow-x-auto">
           {chips.map((n) => (
@@ -1557,7 +1557,7 @@ function ShortScoreFields({ value, onChange }: { value: BlockValue; onChange: (p
     : value.updown ? "Hit = chip and one putt. Play each ball out." : `Hit = finishes inside ${value.chipCircle} ft.`;
   return (
     <div className="mt-3 border-t border-border pt-3">
-      <p className="mb-2 text-[15px] font-bold">Counts as a hit</p>
+      <p className="mb-2 type-item">Counts as a hit</p>
       <div className={cn("grid gap-1.5", value.kind === "putt" ? "grid-cols-2" : "grid-cols-4")}>
         {opts.map((o) => (
           <Chip key={o.key} active={o.active} onClick={() => onChange(o.patch)} className="w-full px-1">{o.label}</Chip>
@@ -1609,7 +1609,7 @@ function RandomFields({
               value.rmode === m ? "border-primary bg-primary/5" : "border-border bg-background active:bg-muted",
             )}
           >
-            <span className={cn("block text-[15px] font-bold", value.rmode === m && "text-primary")}>{title}</span>
+            <span className={cn("block type-item", value.rmode === m && "text-primary")}>{title}</span>
             <span className="block text-[13px] leading-snug text-muted-foreground">{sub}</span>
           </button>
         ))}
@@ -1638,9 +1638,9 @@ function RandomFields({
       {(custom || !preset) && (
         <div className="mt-2.5 flex items-center justify-center gap-2">
           <YardsInput label="Shortest target" value={min} onCommit={(n) => onRange(n, max)} />
-          <span className="text-[15px] font-bold text-muted-foreground">to</span>
+          <span className="text-[15px] font-normal text-muted-foreground">to</span>
           <YardsInput label="Longest target" value={max} onCommit={(n) => onRange(min, n)} />
-          <span className="text-[15px] font-bold text-muted-foreground">yds</span>
+          <span className="text-[15px] font-normal text-muted-foreground">yds</span>
         </div>
       )}
       <p className="mt-2 text-center text-[13px] font-semibold text-muted-foreground">
@@ -1733,7 +1733,7 @@ function TargetField({
           >
             <Plus className="h-4 w-4" />
           </button>
-          <span className="ml-1 text-[15px] font-bold text-muted-foreground">yds</span>
+          <span className="ml-1 text-[15px] font-normal text-muted-foreground">yds</span>
         </div>
         {carry !== undefined && yards !== carry && (
           <Chip active={false} onClick={() => onChange(carry)} label={`Back to your ${carry} yard carry`}>
@@ -1770,7 +1770,7 @@ function ScoreFields({ value, onChange, yards }: { value: BlockValue; onChange: 
       {!isRandom(value) && (
         <label className="mt-3 flex items-center justify-between gap-3 border-t border-border pt-3">
           <span>
-            <span className="block text-[15px] font-bold">One shot</span>
+            <span className="block type-item">One shot</span>
             <span className="block text-[13px] text-muted-foreground">One ball, Make or Miss. A pressure shot.</span>
           </span>
           <Switch checked={value.oneShot} onCheckedChange={(on) => onChange({ oneShot: on })} aria-label="One shot" />
@@ -1779,10 +1779,10 @@ function ScoreFields({ value, onChange, yards }: { value: BlockValue; onChange: 
 
       {!oneShot && (
         <div className="mt-3 flex items-center justify-between gap-2 border-t border-border pt-3">
-          <span className="text-[15px] font-bold">Pass</span>
+          <span className="type-item">Pass</span>
           <div className="flex items-center gap-1.5">
             <BigStepper value={Math.min(value.need, value.balls)} onChange={(n) => onChange({ need: n })} label="hits to pass" max={value.balls} />
-            <span className="text-[15px] font-bold tabular-nums text-muted-foreground">of {value.balls}</span>
+            <span className="text-[15px] font-normal tabular-nums text-muted-foreground">of {value.balls}</span>
           </div>
         </div>
       )}
@@ -1987,7 +1987,7 @@ function DrillBrowser({ onPick, onClose }: { onPick: (d: LibraryDrill) => void; 
             onClick={() => setCategory(c)}
             aria-pressed={category === c}
             className={cn(
-              "h-8 shrink-0 rounded-full border px-3 text-[13px] font-bold",
+              "h-8 shrink-0 rounded-full border px-3 type-chip",
               category === c ? "border-primary bg-primary text-primary-foreground" : "border-border text-muted-foreground",
             )}
           >

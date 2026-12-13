@@ -109,7 +109,7 @@ function SharedSessionPage() {
                   <span className="w-5 shrink-0 pt-0.5 font-stats text-[16px] tabular-nums text-muted-foreground">{i + 1}</span>
                   <div className="min-w-0 flex-1">
                     <div className="flex items-baseline justify-between gap-3">
-                      <p className="text-[15px] font-bold truncate">
+                      <p className="type-item truncate">
                         {b.short ? (b.short.kind === "putt" ? "Putt" : b.club) : b.club}
                         {b.short
                           ? <span className="ml-1.5 font-semibold text-muted-foreground tabular-nums">{shortTag(b.short)}</span>

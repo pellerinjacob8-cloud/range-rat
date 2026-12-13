@@ -389,7 +389,7 @@ function StatsPage() {
                       <p className="text-muted-foreground type-tag">{fmtDate(entry.recordedAt)}</p>
                       {entry.kind === "round" ? (
                         <>
-                          <p className="font-stats text-[32px] font-bold text-primary leading-none mt-[2px]">
+                          <p className="font-stats text-[32px] text-primary leading-none mt-[2px]">
                             {entry.roundType === "sim" ? "Sim" : "Course"}
                           </p>
                           <p className="text-[10px] text-muted-foreground">
@@ -399,7 +399,7 @@ function StatsPage() {
                         </>
                       ) : (
                         <>
-                          <p className="font-stats text-[32px] font-bold text-primary leading-none mt-[2px]">{fmtHdx(entry.handicap ?? 0)}</p>
+                          <p className="font-stats text-[32px] text-primary leading-none mt-[2px]">{fmtHdx(entry.handicap ?? 0)}</p>
                           <p className="text-[10px] text-muted-foreground">Index update</p>
                         </>
                       )}
@@ -436,7 +436,7 @@ function StatsPage() {
                       ].map(({ label, value }) => (
                         <div key={label} className="text-center">
                           <p className="text-muted-foreground type-tag">{label}</p>
-                          <p className={cn("mt-[3px] font-stats text-[20px] font-bold text-foreground leading-none", locked && value !== "–" && "blur-[5px] select-none")} aria-hidden={locked && value !== "–"}>{value}</p>
+                          <p className={cn("mt-[3px] font-stats text-[20px] text-foreground leading-none", locked && value !== "–" && "blur-[5px] select-none")} aria-hidden={locked && value !== "–"}>{value}</p>
                         </div>
                       ))}
                     </div>
@@ -550,7 +550,7 @@ function StatsPage() {
                 aria-selected={range === r}
                 onClick={() => setRange(r)}
                 className={cn(
-                  "h-9 rounded-full text-[13px] font-bold transition-colors",
+                  "h-9 rounded-full type-chip transition-colors",
                   range === r ? "bg-background text-foreground shadow-sm" : "text-muted-foreground",
                 )}
               >
@@ -573,7 +573,7 @@ function StatsPage() {
               aria-selected={tab === t.value}
               onClick={() => setTab(t.value)}
               className={cn(
-                "h-10 shrink-0 rounded-full border px-4 text-[13px] font-bold transition-colors",
+                "h-10 shrink-0 rounded-full border px-4 type-chip transition-colors",
                 tab === t.value ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card text-muted-foreground active:bg-muted",
               )}
             >
@@ -695,7 +695,7 @@ function StatsPage() {
             <div className="mb-[18px]">
               <p className="text-muted-foreground mb-[6px] type-tag">Date played</p>
               <label className="relative flex h-[44px] items-center justify-between rounded-[13px] border-[1.5px] border-border bg-card px-3">
-                <span className="text-[15px] font-bold">
+                <span className="type-item">
                   {roundInputs.date === localToday() ? "Today" : roundInputs.date ? fmtPickedDate(roundInputs.date) : "Pick a day"}
                 </span>
                 <span className="text-[13px] font-semibold text-primary">Change</span>
@@ -727,7 +727,7 @@ function StatsPage() {
                     {options.map(([value, text]) => (
                       <button key={String(value)} type="button"
                         onClick={() => setRoundInputs(p => ({ ...p, [key]: value }))}
-                        className={cn("flex-1 rounded-[9px] text-[13px] font-bold transition-colors",
+                        className={cn("flex-1 rounded-[9px] type-chip transition-colors",
                           roundInputs[key] === value ? "bg-primary text-primary-foreground" : "text-muted-foreground")}>
                         {text}
                       </button>
@@ -774,12 +774,12 @@ function StatsPage() {
 
             <div className="flex gap-[9px]">
               <button type="button" onClick={() => setLogOpen(false)}
-                className="flex-1 h-[50px] rounded-[14px] border border-border text-muted-foreground bg-transparent type-chip">
+                className="flex-1 h-[50px] rounded-[14px] border border-border text-muted-foreground bg-transparent type-button">
                 Cancel
               </button>
               <button type="button" onMouseDown={e => { e.preventDefault(); saveRound(); }}
                 disabled={!roundValid}
-                className="flex-[2] h-[50px] rounded-[14px] bg-primary text-primary-foreground disabled:opacity-40 type-chip">
+                className="flex-[2] h-[50px] rounded-[14px] bg-primary text-primary-foreground disabled:opacity-40 type-button">
                 Save Round
               </button>
             </div>
@@ -833,19 +833,19 @@ function StatsPage() {
                 }}
                 onKeyDown={e => { if (e.key === "Enter") saveIndex(); }}
                 placeholder="22.8"
-                className="flex-1 min-w-0 bg-transparent outline-none font-stats text-[40px] font-bold leading-none text-primary placeholder:text-muted-foreground/30"
+                className="flex-1 min-w-0 bg-transparent outline-none font-stats text-[40px] leading-none text-primary placeholder:text-muted-foreground/30"
               />
               <span className="text-muted-foreground mt-1 type-label">HDX</span>
             </div>
             <p className="mt-2 mb-[18px] text-[13px] text-muted-foreground">Tap + for a plus handicap.</p>
             <div className="flex gap-[9px]">
               <button type="button" onClick={() => setIndexOpen(false)}
-                className="flex-1 h-[50px] rounded-[14px] border border-border text-muted-foreground bg-transparent type-chip">
+                className="flex-1 h-[50px] rounded-[14px] border border-border text-muted-foreground bg-transparent type-button">
                 Cancel
               </button>
               <button type="button" onMouseDown={e => { e.preventDefault(); saveIndex(); }}
                 disabled={!indexValid}
-                className="flex-[2] h-[50px] rounded-[14px] bg-primary text-primary-foreground disabled:opacity-40 type-chip">
+                className="flex-[2] h-[50px] rounded-[14px] bg-primary text-primary-foreground disabled:opacity-40 type-button">
                 Save Index
               </button>
             </div>
@@ -1133,7 +1133,7 @@ function RoundsPane({ isPro, playedRounds, courseRounds, indexCount, onLog, onIn
                     <p className="text-muted-foreground type-tag">{cfg.short}</p>
                     {isPro && <ChevronRight className="h-3 w-3 text-muted-foreground/60" />}
                   </div>
-                  <p className="mt-1 font-stats text-[28px] font-bold text-primary leading-none">
+                  <p className="mt-1 font-stats text-[28px] text-primary leading-none">
                     {cur !== undefined ? cfg.fmt(cur) : "–"}
                   </p>
                   <p className="mt-1 text-[10px] font-semibold h-[12px]">
@@ -1183,7 +1183,7 @@ function HandicapPane({ handicap, indexHistory, onIndex }: { handicap?: number; 
   return (
     <div className="rounded-[22px] border border-border bg-card p-[18px]">
       <p className="text-muted-foreground type-label">Handicap index</p>
-      <p className="mt-1 font-stats text-[44px] font-bold leading-none text-primary">{handicap !== undefined ? fmtHdx(handicap) : "--"}</p>
+      <p className="mt-1 font-stats text-[44px] leading-none text-primary">{handicap !== undefined ? fmtHdx(handicap) : "--"}</p>
       {indexHistory.length === 0 && (
         <p className="mt-2 text-[15px] text-muted-foreground leading-snug">Add your handicap index to see it here. Range Rat isn't a handicap tracker, so update it whenever it changes.</p>
       )}
@@ -1251,7 +1251,7 @@ function TestsPane({ isPro, data, onPro }: {
   return (
     <div className="space-y-3">
       <div className="rounded-[22px] border border-border bg-card overflow-hidden">
-        <p className="px-4 pt-3.5 pb-2 text-[15px] font-bold">Latest scores</p>
+        <p className="px-4 pt-3.5 pb-2 type-item">Latest scores</p>
         {rows.map((r) => (
           <div key={r.key} className="flex items-center gap-3 border-t border-border px-4 py-2.5">
             <div className="min-w-0 flex-1">
@@ -1300,7 +1300,7 @@ function MissesPane({ isPro, sources, range, onPro }: {
     <div className="space-y-3">
       <div className="rounded-[22px] border border-border bg-card p-4">
         <p className="text-muted-foreground type-label">Last time, {fmtDay(latest.at)}</p>
-        <p className="mt-0.5 text-[15px] font-bold">{latest.label}</p>
+        <p className="mt-0.5 type-item">{latest.label}</p>
         <MissGrid misses={latestSum.misses} hits={latestSum.hits} />
         <p className="mt-3 text-[15px] font-semibold">{missPattern(latestSum.misses) ?? "Not enough misses to call a pattern yet."}</p>
       </div>
@@ -1311,7 +1311,7 @@ function MissesPane({ isPro, sources, range, onPro }: {
             <p className="mt-2 text-[15px] text-muted-foreground">Nothing logged in this range. Try a longer one.</p>
           ) : (
             <>
-              <p className="mt-0.5 text-[15px] font-bold">{inR.length} {inR.length === 1 ? "session" : "sessions"}, {overall.total} balls</p>
+              <p className="mt-0.5 type-item">{inR.length} {inR.length === 1 ? "session" : "sessions"}, {overall.total} balls</p>
               <MissGrid misses={overall.misses} hits={overall.hits} />
               <p className="mt-3 text-[15px] font-semibold">{missPattern(overall.misses) ?? "Not enough misses to call a pattern yet."}</p>
               {missTip(overall.misses) && <p className="mt-1 text-[13px] text-muted-foreground leading-snug">{missTip(overall.misses)}</p>}
@@ -1401,7 +1401,7 @@ function StatDetailSheet({ statKey, history, onClose }: {
           ].map(({ label, value }) => (
             <div key={label} className="rounded-[13px] border border-border bg-muted p-[10px_12px] text-center">
               <p className="text-muted-foreground type-tag">{label}</p>
-              <p className="mt-1 font-stats text-[26px] font-bold text-primary leading-none">
+              <p className="mt-1 font-stats text-[26px] text-primary leading-none">
                 {value !== undefined ? cfg.fmt(value) : "–"}
               </p>
             </div>
