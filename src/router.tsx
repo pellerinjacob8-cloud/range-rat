@@ -56,6 +56,16 @@ function DefaultErrorComponent({ error, reset }: { error: Error; reset: () => vo
   );
 }
 
+// Shown only when a screen's code takes more than a moment to download
+// (slow signal at the range). Quick loads keep the current screen up instead.
+function PendingScreen() {
+  return (
+    <div className="flex min-h-[60vh] items-center justify-center bg-background">
+      <div className="h-6 w-6 rounded-full border-[2.5px] border-border border-t-primary animate-spin" />
+    </div>
+  );
+}
+
 export const getRouter = () => {
   const router = createRouter({
     routeTree,
@@ -63,6 +73,10 @@ export const getRouter = () => {
     scrollRestoration: true,
     defaultPreloadStaleTime: 0,
     defaultErrorComponent: DefaultErrorComponent,
+    defaultPendingComponent: PendingScreen,
+    defaultPendingMs: 400,
+    // Start downloading a screen's code as soon as a link is touched.
+    defaultPreload: "intent",
   });
 
   return router;

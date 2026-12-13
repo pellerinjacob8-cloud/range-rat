@@ -24,6 +24,7 @@ import { PUTTING_COMBINE, PUTTING_COMBINE_ID, PUTTING_TESTS, builtInTest, combin
 import { ProModal } from "@/components/ProModal";
 import { useAuth } from "@/context/AuthContext";
 import { cn } from "@/lib/utils";
+import { CARD_SUB, IconTile } from "@/components/NavCard";
 import { track } from "@/lib/trackEvent";
 import { saveActiveMarker, clearActiveSession, loadActiveMarker } from "@/lib/active-session";
 import { fetchPlayableBag, fetchYardages, type Club, type YardageMap } from "@/lib/db";
@@ -370,9 +371,7 @@ function LobbyView({ attempts, isPro, onPick, onRunAgain, custom }: {
     <AppShell>
       <div className="pb-8">
         <p className="pt-2 text-muted-foreground type-label">Test</p>
-        <h1 className="mt-2 type-title">
-          Test your<br />game
-        </h1>
+        <h1 className="mt-2 type-title">Test your game</h1>
         <p className="mt-3 text-[15px] text-muted-foreground">
           Same test, same targets, every time. See if the work is paying off.
         </p>
@@ -488,12 +487,12 @@ function PuttingCombineCard({ attempts, onStart }: { attempts: CustomTestAttempt
       className="w-full rounded-[22px] border-2 border-primary bg-card p-4 text-left transition"
     >
       <div className="flex items-center gap-3.5">
-        <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-primary text-primary-foreground">
+        <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-[14px] bg-primary text-primary-foreground">
           <CircleDot className="h-5 w-5" />
         </div>
         <div className="min-w-0 flex-1">
           <h2 className="type-card">Putting Combine</h2>
-          <p className="mt-1 text-[15px] leading-snug text-muted-foreground">
+          <p className="mt-1 text-[13px] leading-snug text-muted-foreground">
             {last
               ? `Last ${combineScore(last)} · Best ${best}. 30 putts, 3 to 40 ft.`
               : "30 putts from 3 to 40 ft. Makes and lags, scored out of 100."}
@@ -582,14 +581,12 @@ function LobbyRow({ id, open, onToggle, Icon, title, sub, children }: {
         type="button"
         onClick={() => onToggle(id)}
         aria-expanded={isOpen}
-        className="flex w-full items-center gap-3.5 p-4 text-left active:bg-muted/60 rounded-[22px]"
+        className="flex min-h-[76px] w-full items-center gap-3.5 p-4 text-left active:bg-muted/60 rounded-[22px]"
       >
-        <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[14px] bg-primary text-primary-foreground">
-          <Icon className="h-5 w-5" />
-        </span>
+        <IconTile Icon={Icon} size="lg" />
         <span className="min-w-0 flex-1">
           <span className="block type-card">{title}</span>
-          <span className="mt-1 block truncate text-[13px] text-muted-foreground">{sub}</span>
+          <span className={cn("mt-1 block truncate", CARD_SUB)}>{sub}</span>
         </span>
         <ChevronDown className={cn("h-5 w-5 shrink-0 text-muted-foreground transition-transform", isOpen && "rotate-180")} />
       </button>
@@ -611,14 +608,12 @@ function SubRow({ id, open, onToggle, Icon, title, sub, children }: {
         type="button"
         onClick={() => onToggle(id)}
         aria-expanded={isOpen}
-        className="flex w-full items-center gap-3 p-3 text-left active:bg-muted/60 rounded-[18px]"
+        className="flex min-h-[64px] w-full items-center gap-3 p-3 text-left active:bg-muted/60 rounded-[18px]"
       >
-        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[12px] bg-primary/10 text-primary">
-          <Icon className="h-4 w-4" />
-        </span>
+        <IconTile Icon={Icon} size="sm" />
         <span className="min-w-0 flex-1">
-          <span className="block type-card">{title}</span>
-          <span className="mt-1 block truncate text-[13px] text-muted-foreground">{sub}</span>
+          <span className="block type-card-sm">{title}</span>
+          <span className={cn("mt-0.5 block truncate", CARD_SUB)}>{sub}</span>
         </span>
         <ChevronDown className={cn("h-5 w-5 shrink-0 text-muted-foreground transition-transform", isOpen && "rotate-180")} />
       </button>
@@ -640,12 +635,12 @@ function CombineCard({ attempts, isPro }: { attempts: CombineAttempt[]; isPro: b
       className="w-full rounded-[22px] bg-primary p-4 text-left shadow-[0_12px_30px_-14px_rgba(13,45,90,0.5)] transition"
     >
       <div className="flex items-center gap-3.5">
-        <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-white/[0.18] bg-white/10">
+        <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-[14px] border border-white/[0.18] bg-white/10">
           <Trophy className="h-5 w-5 text-white" />
         </div>
         <div className="min-w-0 flex-1">
           <h2 className="type-card text-white">Range Rat Combine</h2>
-          <p className="mt-1 text-[15px] leading-snug text-white/70">
+          <p className="mt-1 text-[13px] leading-snug text-white/70">
             {last
               ? `Last ${last.overallScore} · Best ${best}. 33 shots, every club.`
               : isPro ? "33 shots across wedges, irons and driver. Scored out of 100." : "33 shots across every club. Your first one is free."}

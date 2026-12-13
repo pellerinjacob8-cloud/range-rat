@@ -92,7 +92,16 @@ export function AppShell({ children, showBack = false, onBack, hideTabBar = fals
       </main>
 
       {!hideTabBar && (
-        <nav className="fixed bottom-0 left-0 right-0 z-40 bg-background/94 backdrop-blur-md border-t border-border">
+        // While the Start menu is open the bar rises above its dimmed backdrop
+        // and fades out, leaving only the Start button (now an X) to close it.
+        <nav
+          className={cn(
+            "fixed bottom-0 left-0 right-0 border-t transition-[background-color,border-color] duration-200",
+            startOpen
+              ? "z-[60] border-transparent bg-transparent"
+              : "z-40 border-border bg-background/94 backdrop-blur-md",
+          )}
+        >
           <div className="mx-auto flex w-full max-w-[430px] items-end justify-around pt-2 pb-[calc(18px+env(safe-area-inset-bottom))]">
             {tabs.map(({ href, label, Icon, also }, i) => {
               const active = isActive(href, also);
@@ -100,7 +109,10 @@ export function AppShell({ children, showBack = false, onBack, hideTabBar = fals
                 <Link
                   key={href}
                   to={href}
-                  className="flex min-w-0 flex-1 flex-col items-center gap-0.5 px-1 py-1 transition-opacity active:opacity-60"
+                  className={cn(
+                    "flex min-w-0 flex-1 flex-col items-center gap-0.5 px-1 py-1 transition-opacity duration-200 active:opacity-60",
+                    startOpen && "pointer-events-none opacity-0",
+                  )}
                 >
                   <Icon
                     size={22}
@@ -123,14 +135,18 @@ export function AppShell({ children, showBack = false, onBack, hideTabBar = fals
                   <div className="flex min-w-0 flex-1 justify-center">
                     <button
                       type="button"
-                      onClick={() => setStartOpen(true)}
-                      aria-label="Start practice or log a round"
+                      onClick={() => setStartOpen((o) => !o)}
+                      aria-label={startOpen ? "Close" : "Start practice or log a round"}
+                      aria-expanded={startOpen}
                       className="-mt-6 flex flex-col items-center gap-0.5 active:opacity-80"
                     >
-                      <span className="flex h-14 w-14 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-[0_10px_24px_-8px_rgba(13,45,90,0.6)] ring-4 ring-background">
-                        <Plus className="h-7 w-7" strokeWidth={2.4} />
+                      <span className={cn("flex h-14 w-14 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-[0_10px_24px_-8px_rgba(13,45,90,0.6)] ring-4 transition-[box-shadow] duration-200", startOpen ? "ring-transparent" : "ring-background")}>
+                        <Plus
+                          className={cn("h-7 w-7 transition-transform duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)]", startOpen && "rotate-[135deg]")}
+                          strokeWidth={2.4}
+                        />
                       </span>
-                      <span className="text-[11px] font-bold uppercase tracking-[0.05em] text-primary">Start</span>
+                      <span className={cn("text-[11px] font-bold uppercase tracking-[0.05em] text-primary transition-opacity duration-200", startOpen && "opacity-0")}>Start</span>
                     </button>
                   </div>
                   {tab}
