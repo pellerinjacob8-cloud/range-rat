@@ -77,6 +77,7 @@ import { loadSharedSession, shareSession, SHARE_CODE_RE } from "@/lib/sessionSha
 import { FOR_YOU_BUCKET, freePlanThisWeek, usedForYouThisWeek } from "@/lib/freeTaste";
 import { loadUsual, saveUsual } from "@/lib/usual";
 import { PRACTICE_AREAS, YOUR_SESSIONS } from "@/components/PracticeAreas";
+import { CARD_SUB, IconTile, NavCard } from "@/components/NavCard";
 import { LibraryLink, useLibrarySave } from "@/components/library/LibraryButtons";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { useIsAdmin } from "@/lib/library";
@@ -1534,26 +1535,18 @@ function AreaPickerView({ onPick, sessionCount, onSessions }: {
       <div className="pb-8">
         <div className="pt-2 pb-2">
           <p className="text-muted-foreground type-label">Practice</p>
-          <h1 className="mt-1.5 type-title">Where are you<br />practicing?</h1>
+          <h1 className="mt-1.5 type-title">Where are you practicing?</h1>
         </div>
 
         <div className="mt-5 space-y-3">
           {PRACTICE_AREAS.map(({ key, Icon, label, sub }) => (
-            <button
+            <NavCard
               key={key}
-              type="button"
+              Icon={Icon}
+              title={label}
+              sub={sub}
               onClick={() => (key === "chipping" ? navigate({ to: "/chipping" }) : onPick(key))}
-              className="w-full flex items-center gap-4 rounded-[20px] border border-border bg-card px-5 py-5 text-left transition active:bg-muted"
-            >
-              <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-primary/10">
-                <Icon className="h-6 w-6 text-primary" />
-              </div>
-              <div className="min-w-0 flex-1">
-                <p className="type-button">{label}</p>
-                <p className="mt-0.5 text-[13px] text-muted-foreground">{sub}</p>
-              </div>
-              <ChevronRight className="h-5 w-5 shrink-0 text-muted-foreground" />
-            </button>
+            />
           ))}
         </div>
 
@@ -1562,15 +1555,15 @@ function AreaPickerView({ onPick, sessionCount, onSessions }: {
         <button
           type="button"
           onClick={onSessions}
-          className="mt-3 w-full rounded-[22px] bg-primary p-4 text-left shadow-[0_12px_30px_-14px_rgba(13,45,90,0.5)] transition"
+          className="mt-3 flex min-h-[76px] w-full items-center rounded-[22px] bg-primary p-4 text-left shadow-[0_12px_30px_-14px_rgba(13,45,90,0.5)] transition"
         >
-          <div className="flex items-center gap-3.5">
-            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-white/[0.18] bg-white/10">
+          <div className="flex w-full items-center gap-3.5">
+            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-[14px] border border-white/[0.18] bg-white/10">
               <Star className="h-5 w-5 text-white" />
             </div>
             <div className="min-w-0 flex-1">
               <h2 className="type-card text-white">{YOUR_SESSIONS.label}</h2>
-              <p className="mt-1 text-[15px] leading-snug text-white/70">{YOUR_SESSIONS.sub(sessionCount)}</p>
+              <p className="mt-1 truncate text-[13px] leading-snug text-white/70">{YOUR_SESSIONS.sub(sessionCount)}</p>
             </div>
             <ChevronRight className="h-5 w-5 shrink-0 text-white/70" />
           </div>
@@ -1589,14 +1582,12 @@ function AreaPickerView({ onPick, sessionCount, onSessions }: {
             <Link
               key={to}
               to={to}
-              className="flex min-h-[64px] items-center gap-3 rounded-[16px] border border-border bg-card px-3.5 py-3 transition active:bg-muted"
+              className="flex min-h-[64px] items-center gap-3 rounded-[18px] border border-border bg-card px-3.5 py-3 transition-colors active:bg-muted"
             >
-              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary/10">
-                <Icon className="h-[18px] w-[18px] text-primary" />
-              </span>
+              <IconTile Icon={Icon} size="sm" />
               <span className="min-w-0">
-                <span className="block truncate text-[15px] font-bold">{label}</span>
-                <span className="block truncate text-[13px] text-muted-foreground">{sub}</span>
+                <span className="block truncate type-card-sm">{label}</span>
+                <span className={cn("mt-0.5 block truncate", CARD_SUB)}>{sub}</span>
               </span>
             </Link>
           ))}

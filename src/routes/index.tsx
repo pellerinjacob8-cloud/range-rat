@@ -1,6 +1,8 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useState, useEffect, useCallback } from "react";
 import { Check, ChevronRight, Flag, Ruler, RotateCcw, Star, Target, X, Zap, AlertCircle } from "lucide-react";
+import { cn } from "@/lib/utils";
+import { CARD_SUB, CARD_SURFACE, IconTile } from "@/components/NavCard";
 import { AppShell } from "@/components/AppShell";
 import { loadProfileName } from "@/lib/profile";
 import { loadActiveMarker, clearActiveSession } from "@/lib/active-session";
@@ -166,7 +168,7 @@ function Home() {
           <button type="button" onClick={dismissMoved} aria-label="Got it" className="absolute right-3 top-3 text-muted-foreground">
             <X className="h-4 w-4" />
           </button>
-          <p className="text-[15px] font-bold">We moved things around</p>
+          <p className="type-card-sm">We moved things around</p>
           <p className="mt-1 text-[13px] leading-snug text-muted-foreground">
             Your handicap, rounds, streak and calendar now live in the new Stats tab. Profile is the circle at the top right. The Start button in the middle gets you practicing or logging a round.
           </p>
@@ -181,14 +183,14 @@ function Home() {
             onClick={() => navigate({ to: activeSession.route as "/" })}
             className="w-full rounded-[22px] bg-primary p-4 shadow-[0_12px_30px_-14px_rgba(13,45,90,0.5)] flex items-center gap-3.5 text-left active:opacity-90 transition-opacity"
           >
-            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-white/10 border border-white/[0.18]">
+            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-[14px] bg-white/10 border border-white/[0.18]">
               <RotateCcw className="h-5 w-5 text-white" />
             </div>
             <div className="flex-1 min-w-0">
               <p className="text-white/70 type-label">
                 RESUME
               </p>
-              <p className="mt-0.5 text-[17px] font-semibold text-white leading-tight truncate">
+              <p className="mt-0.5 type-card text-white truncate">
                 {activeSession.label}
               </p>
               <p className="text-[13px] text-white/60 mt-0.5">{activeSession.subtitle}</p>
@@ -216,15 +218,13 @@ function Home() {
             key={step}
             type="button"
             onClick={() => setStartStep(step)}
-            className="flex min-w-0 flex-col items-start rounded-[20px] bg-primary px-3.5 py-3 text-left shadow-[0_12px_30px_-14px_rgba(13,45,90,0.5)] transition"
+            className={cn(CARD_SURFACE, "flex min-w-0 flex-col items-start px-3.5 py-3.5 text-left transition-colors active:bg-muted")}
           >
             <span className="flex items-center gap-2.5">
-              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px] border border-white/[0.18] bg-white/10">
-                <Icon className="h-4 w-4 text-white" />
-              </span>
-              <span className="type-card text-white">{title}</span>
+              <IconTile Icon={Icon} size="sm" />
+              <span className="type-card">{title}</span>
             </span>
-            <span className="mt-1.5 w-full truncate text-[13px] leading-snug text-white/70">{sub}</span>
+            <span className={cn("mt-2 w-full truncate", CARD_SUB)}>{sub}</span>
           </button>
         ))}
       </div>
@@ -243,7 +243,7 @@ function Home() {
             <AlertCircle className="h-5 w-5 text-destructive" />
           </div>
           <div className="flex-1 min-w-0">
-            <p className="text-[15px] font-semibold">Couldn't load your stats</p>
+            <p className="type-card-sm">Couldn't load your stats</p>
             <p className="text-[13px] text-muted-foreground mt-0.5">Your data is safe. Check your connection.</p>
           </div>
           <button
@@ -267,12 +267,10 @@ function Home() {
           onClick={() => navigate({ to: "/practice", search: { start: "quick" } })}
           className="mt-4 w-full rounded-[22px] border border-border bg-card p-4 flex items-center gap-3.5 text-left active:bg-muted transition-colors"
         >
-          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-primary text-primary-foreground">
-            <Target className="h-5 w-5" />
-          </div>
+          <IconTile Icon={Target} size="lg" />
           <div className="flex-1 min-w-0">
             <p className="text-muted-foreground type-label">Get started</p>
-            <p className="mt-0.5 text-[17px] font-semibold leading-tight">Start your first session</p>
+            <p className="mt-0.5 type-card">Start your first session</p>
             <p className="text-[13px] text-muted-foreground mt-0.5">One quick range session. Tap to start.</p>
           </div>
           <ChevronRight className="h-5 w-5 text-muted-foreground shrink-0" />
@@ -323,16 +321,14 @@ function Home() {
       {/* Yardages: the on-course quick view */}
       <Link
         to="/yardages"
-        className="mt-4 flex items-center gap-3.5 rounded-[22px] border border-border bg-card p-3.5 transition active:bg-muted"
+        className={cn(CARD_SURFACE, "mt-4 flex min-h-[76px] items-center gap-3.5 p-4 transition-colors active:bg-muted")}
       >
-        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[12px] bg-primary text-primary-foreground">
-          <Ruler className="h-[18px] w-[18px]" />
-        </span>
+        <IconTile Icon={Ruler} size="lg" />
         <span className="min-w-0 flex-1">
           <span className="block type-card">Yardages</span>
-          <span className="mt-1 block text-[13px] leading-snug text-muted-foreground">Your carries, ready for the course</span>
+          <span className={cn("mt-1 block truncate", CARD_SUB)}>Your carries, ready for the course</span>
         </span>
-        <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
+        <ChevronRight className="h-5 w-5 shrink-0 text-muted-foreground" />
       </Link>
 
       {/* Upgrade nudge, free users only */}
@@ -346,7 +342,7 @@ function Home() {
             <Zap className="h-4 w-4 text-gold" />
           </div>
           <div className="flex-1 min-w-0">
-            <p className="text-[15px] font-bold">Unlock Pro features</p>
+            <p className="type-card-sm">Unlock Pro features</p>
             <p className="text-[13px] text-muted-foreground mt-0.5">Test trends, Combine retakes, round stats, and more. From $4.99/mo.</p>
           </div>
           <ChevronRight className="h-4 w-4 text-muted-foreground shrink-0" />
@@ -382,7 +378,7 @@ function YourSessionsCard({ usual, sessions }: { usual: Usual | null; sessions: 
   return (
     <div className="mt-4 rounded-[22px] border border-border bg-card overflow-hidden">
       <div className="flex items-baseline justify-between px-4 pt-3.5 pb-2">
-        <p className="text-[15px] font-bold">Your sessions</p>
+        <p className="type-card-sm">Your sessions</p>
         {sessions.length > 0 && (
           <Link
             to="/practice"
@@ -442,7 +438,7 @@ function SetupCard({ setup }: { setup: { bag: boolean; yardages: boolean; aids: 
   return (
     <div className="mt-4 rounded-[22px] border border-border bg-card overflow-hidden">
       <div className="flex items-baseline justify-between px-4 pt-3.5 pb-2">
-        <p className="text-[15px] font-bold">Finish your setup</p>
+        <p className="type-card-sm">Finish your setup</p>
         <p className="text-[13px] font-semibold text-muted-foreground tabular-nums">{doneCount} of {items.length} done</p>
       </div>
       {items.map((i) =>

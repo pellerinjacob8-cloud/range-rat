@@ -358,7 +358,7 @@ function autoName(blocks: BuilderBlock[], isTest: boolean): string {
 
 // ─── Page ─────────────────────────────────────────────────────────────────────
 
-export default function CustomSessionBuilderPage() {
+function CustomSessionBuilderPage() {
   const navigate = useNavigate();
   const search = Route.useSearch();
   const isTest = search.mode === "test";

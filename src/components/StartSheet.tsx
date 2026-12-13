@@ -6,6 +6,7 @@ import { loadFavoritesAsync } from "@/lib/favorites";
 import { PRACTICE_AREAS, YOUR_SESSIONS } from "@/components/PracticeAreas";
 import { track } from "@/lib/trackEvent";
 import { cn } from "@/lib/utils";
+import { CARD_SUB, IconTile, NavCard } from "@/components/NavCard";
 
 export type StartStep = "root" | "practice" | "play";
 
@@ -22,6 +23,9 @@ export function StartSheet({ open, step: initial = "root", onClose }: StartSheet
   const [step, setStep] = useState<StartStep>(initial);
   const usual = useUsual(open);
   const [sessionCount, setSessionCount] = useState(0);
+  // Stays mounted for the fold-back on close; `shown` drives the animation.
+  const [mounted, setMounted] = useState(open);
+  const [shown, setShown] = useState(false);
 
   useEffect(() => {
     if (!open) return;
@@ -29,7 +33,22 @@ export function StartSheet({ open, step: initial = "root", onClose }: StartSheet
     loadFavoritesAsync().then((f) => setSessionCount(f.length)).catch(() => {});
   }, [open, initial]);
 
-  if (!open) return null;
+  useEffect(() => {
+    if (open) {
+      setMounted(true);
+      // A light tap on phones that support it (Android). iPhone ignores it.
+      try { navigator.vibrate?.(8); } catch { /* not supported */ }
+      // Two frames so the closed state paints first and the pop can play.
+      let raf2 = 0;
+      const raf1 = requestAnimationFrame(() => { raf2 = requestAnimationFrame(() => setShown(true)); });
+      return () => { cancelAnimationFrame(raf1); cancelAnimationFrame(raf2); };
+    }
+    setShown(false);
+    const t = setTimeout(() => setMounted(false), 190);
+    return () => clearTimeout(t);
+  }, [open]);
+
+  if (!mounted) return null;
 
   const go = (choice: string, to: () => void) => {
     track("start_sheet_choice", { choice });
@@ -37,17 +56,24 @@ export function StartSheet({ open, step: initial = "root", onClose }: StartSheet
     to();
   };
 
+  // Cards pop in one after another, fast enough for many times a day.
+  const pop = (i: number): React.CSSProperties => ({ transitionDelay: `${40 + i * 45}ms` });
+
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center" onClick={onClose}>
-      <div className="absolute inset-0 bg-black/[0.44]" />
       <div
-        className="relative w-full max-w-[430px] max-h-[88dvh] overflow-y-auto rounded-t-[28px] bg-background px-5 pt-4 pb-[calc(24px+env(safe-area-inset-bottom))] shadow-2xl"
+        data-shown={shown}
+        className="rr-start-scrim absolute inset-0 bg-black/40 backdrop-blur-[6px]"
+      />
+      {/* Floats just above the Start button and grows out of it. */}
+      <div
+        data-shown={shown}
+        className="rr-start-panel relative mx-3 mb-[calc(108px+env(safe-area-inset-bottom))] w-[calc(100%-24px)] max-w-[406px] max-h-[calc(100dvh-140px)] overflow-y-auto rounded-[28px] bg-background px-4 pt-4 pb-4 shadow-[0_24px_60px_-20px_rgba(0,0,0,0.45)]"
         onClick={(e) => e.stopPropagation()}
         role="dialog"
         aria-label="Start"
       >
-        <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-border" />
-        <div className="mb-4 flex items-center justify-between">
+        <div className="mb-3.5 flex items-center justify-between pl-1">
           {step === "root" ? (
             <h2 className="type-card">What are we doing?</h2>
           ) : (
@@ -56,37 +82,35 @@ export function StartSheet({ open, step: initial = "root", onClose }: StartSheet
               {step === "practice" ? "Where are you practicing?" : "Play"}
             </button>
           )}
-          <button type="button" onClick={onClose} aria-label="Close" className="-mr-2 flex h-10 w-10 shrink-0 items-center justify-center text-muted-foreground">
+          <button type="button" onClick={onClose} aria-label="Close" className="-mr-1 flex h-10 w-10 shrink-0 items-center justify-center text-muted-foreground">
             <X className="h-5 w-5" />
           </button>
         </div>
 
         {step === "root" && (
           <div className="grid grid-cols-2 gap-2.5">
-            <BigChoice Icon={Target} title="Practice" sub="Range, putting, chipping or a test" onClick={() => setStep("practice")} />
-            <BigChoice Icon={Flag} title="Play" sub="Log a round you played" onClick={() => setStep("play")} />
+            <NavCard layout="stack" className="rr-start-card min-h-[150px]" style={pop(0)} Icon={Target} title="Practice" sub="Range, putting, chipping or a test" onClick={() => setStep("practice")} />
+            <NavCard layout="stack" className="rr-start-card min-h-[150px]" style={pop(1)} Icon={Flag} title="Play" sub="Log a round you played" onClick={() => setStep("play")} />
           </div>
         )}
 
         {step === "practice" && (
-          <div>
+          <div key="practice" className="rr-step-in">
             {usual && (
               <button
                 type="button"
                 onClick={() => go("usual", () => navigate({ to: "/practice", search: { usual: true } }))}
-                className="mb-2.5 flex w-full items-center gap-3.5 rounded-[20px] border-2 border-primary bg-card px-4 py-3.5 text-left transition active:bg-muted"
+                className="mb-2.5 flex w-full items-center gap-3.5 rounded-[22px] border-2 border-primary bg-card px-4 py-3.5 text-left transition-colors active:bg-muted"
               >
-                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-primary text-primary-foreground">
-                  <RotateCcw className="h-5 w-5" />
-                </span>
+                <IconTile Icon={RotateCcw} size="md" />
                 <span className="min-w-0 flex-1">
                   <span className="block text-muted-foreground type-label">Your usual</span>
-                  <span className="mt-0.5 block truncate text-[15px] font-semibold">{usual.label}</span>
+                  <span className="mt-0.5 block truncate type-card-sm">{usual.label}</span>
                 </span>
                 <ChevronRight className="h-5 w-5 shrink-0 text-muted-foreground" />
               </button>
             )}
-            <div className="overflow-hidden rounded-[20px] border border-border bg-card">
+            <div className="overflow-hidden rounded-[22px] border border-border bg-card">
               {PRACTICE_AREAS.map(({ key, Icon, label, sub }, i) => (
                 <Row
                   key={key}
@@ -108,21 +132,21 @@ export function StartSheet({ open, step: initial = "root", onClose }: StartSheet
               />
             </div>
 
-            <p className="mt-5 mb-2 text-muted-foreground type-label">Or test your game</p>
-            <div className="overflow-hidden rounded-[20px] border border-border bg-card">
+            <p className="mt-5 mb-2 pl-1 text-muted-foreground type-label">Or test your game</p>
+            <div className="overflow-hidden rounded-[22px] border border-border bg-card">
               <Row Icon={Crosshair} title="Take a test" sub="Stock tests, putting tests and the Combine" onClick={() => go("test", () => navigate({ to: "/tests" }))} />
             </div>
           </div>
         )}
 
         {step === "play" && (
-          <div>
-            <p className="mb-2 text-muted-foreground type-label">Log a round</p>
+          <div key="play" className="rr-step-in">
+            <p className="mb-2 pl-1 text-muted-foreground type-label">Log a round</p>
             <div className="grid grid-cols-2 gap-2.5">
-              <BigChoice Icon={ClipboardPen} title="Course" sub="18 or 9 holes outside" onClick={() => go("log_course", () => navigate({ to: "/stats", search: { log: true, where: "course" } }))} />
-              <BigChoice Icon={Monitor} title="Sim" sub="A round on a simulator" onClick={() => go("log_sim", () => navigate({ to: "/stats", search: { log: true, where: "sim" } }))} />
+              <NavCard layout="stack" Icon={ClipboardPen} title="Course" sub="18 or 9 holes outside" onClick={() => go("log_course", () => navigate({ to: "/stats", search: { log: true, where: "course" } }))} />
+              <NavCard layout="stack" Icon={Monitor} title="Sim" sub="A round on a simulator" onClick={() => go("log_sim", () => navigate({ to: "/stats", search: { log: true, where: "sim" } }))} />
             </div>
-            <p className="mt-3 text-[13px] text-muted-foreground leading-snug">
+            <p className={cn("mt-3 pl-1", CARD_SUB)}>
               Add your stats from the round. They show up in Stats, right next to your practice.
             </p>
           </div>
@@ -132,35 +156,17 @@ export function StartSheet({ open, step: initial = "root", onClose }: StartSheet
   );
 }
 
-function BigChoice({ Icon, title, sub, onClick }: { Icon: React.ComponentType<{ className?: string }>; title: string; sub: string; onClick: () => void }) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      className="flex flex-col items-start rounded-[22px] border border-border bg-card p-4 text-left transition active:bg-muted"
-    >
-      <span className="flex h-11 w-11 items-center justify-center rounded-[13px] bg-primary text-primary-foreground">
-        <Icon className="h-5 w-5" />
-      </span>
-      <span className="mt-3 type-card">{title}</span>
-      <span className="mt-1 text-[13px] leading-snug text-muted-foreground">{sub}</span>
-    </button>
-  );
-}
-
 function Row({ Icon, title, sub, onClick, first = true }: { Icon: React.ComponentType<{ className?: string }>; title: string; sub: string; onClick: () => void; first?: boolean }) {
   return (
     <button
       type="button"
       onClick={onClick}
-      className={cn("flex w-full items-center gap-3 px-4 py-3 text-left transition-colors active:bg-muted", !first && "border-t border-border")}
+      className={cn("flex w-full min-h-[64px] items-center gap-3 px-4 py-3 text-left transition-colors active:bg-muted", !first && "border-t border-border")}
     >
-      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[11px] bg-muted text-primary">
-        <Icon className="h-[18px] w-[18px]" />
-      </span>
+      <IconTile Icon={Icon} size="sm" />
       <span className="min-w-0 flex-1">
-        <span className="block text-[15px] font-semibold">{title}</span>
-        <span className="block text-[13px] text-muted-foreground">{sub}</span>
+        <span className="block type-card-sm">{title}</span>
+        <span className={cn("mt-0.5 block", CARD_SUB)}>{sub}</span>
       </span>
       <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
     </button>

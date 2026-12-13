@@ -22,3 +22,12 @@ createRoot(rootElement).render(
     </ThemeProvider>
   </StrictMode>
 );
+
+// Each screen downloads on its own. Once the app is up, quietly fetch the
+// main tabs so the first tap on them is instant.
+window.setTimeout(() => {
+  for (const path of ["/practice", "/tests", "/stats", "/profile"] as const) {
+    const route = router.routesByPath[path];
+    if (route) router.loadRouteChunk(route)?.catch(() => {});
+  }
+}, 2500);

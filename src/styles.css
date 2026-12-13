@@ -233,7 +233,8 @@
      Headings: Barlow Condensed bold caps. Everything else: Inter Tight. */
   .type-hero,
   .type-title,
-  .type-card {
+  .type-card,
+  .type-card-sm {
     font-family: var(--font-display);
     font-weight: 700;
     text-transform: uppercase;
@@ -242,6 +243,8 @@
   .type-hero { font-size: 56px; line-height: 0.92; }
   .type-title { font-size: 40px; line-height: 0.95; }
   .type-card { font-size: 24px; line-height: 1.05; }
+  /* Small card titles: Tools tiles, list rows, card headers */
+  .type-card-sm { font-size: 19px; line-height: 1.1; }
 
   .type-label,
   .type-tag,
@@ -332,6 +335,42 @@
   .rr-swing-letters, .rr-swing-ticks { animation: none; opacity: 1; }
   .rr-swing-path { animation: none; stroke-dashoffset: 0; }
   .rr-swing-ball { animation: none; opacity: 0; }
+}
+
+/* Start menu: the cards pop out of the Start button with a quick spring and
+   fold back on close. Each step change slides its content in. */
+.rr-start-panel {
+  transform-origin: 50% 100%;
+  transition: transform 300ms cubic-bezier(0.34, 1.45, 0.64, 1), opacity 160ms ease-out;
+}
+.rr-start-panel[data-shown="false"] {
+  transform: translateY(56px) scale(0.55);
+  opacity: 0;
+  transition: transform 170ms cubic-bezier(0.4, 0, 1, 1), opacity 150ms ease-in;
+}
+.rr-start-card {
+  transition: transform 320ms cubic-bezier(0.34, 1.6, 0.64, 1), opacity 180ms ease-out;
+}
+.rr-start-panel[data-shown="false"] .rr-start-card {
+  transform: translateY(18px) scale(0.85);
+  opacity: 0;
+  transition-duration: 120ms;
+  transition-delay: 0ms !important;
+}
+.rr-start-scrim {
+  transition: opacity 200ms ease-out, backdrop-filter 200ms ease-out;
+}
+.rr-start-scrim[data-shown="false"] { opacity: 0; }
+@keyframes rr-step-in {
+  0% { opacity: 0; transform: translateX(14px); }
+  100% { opacity: 1; transform: translateX(0); }
+}
+.rr-step-in { animation: rr-step-in 180ms ease-out both; }
+@media (prefers-reduced-motion: reduce) {
+  .rr-start-panel, .rr-start-panel[data-shown="false"],
+  .rr-start-card, .rr-start-scrim { transition: opacity 120ms linear; transform: none; }
+  .rr-start-panel[data-shown="false"] .rr-start-card { transform: none; }
+  .rr-step-in { animation: none; }
 }
 
 /* Scored blocks: a ball box pops when it fills. */
