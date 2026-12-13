@@ -25,6 +25,7 @@ import { ProModal } from "@/components/ProModal";
 import { useAuth } from "@/context/AuthContext";
 import { cn } from "@/lib/utils";
 import { CARD_SUB, IconTile } from "@/components/NavCard";
+import { PreviewSheet, minutesLabel, roughMinutes, type PreviewData, type PreviewFact } from "@/components/PreviewSheet";
 import { track } from "@/lib/trackEvent";
 import { saveActiveMarker, clearActiveSession, loadActiveMarker } from "@/lib/active-session";
 import { fetchPlayableBag, fetchYardages, type Club, type YardageMap } from "@/lib/db";
@@ -352,41 +353,45 @@ function LobbyView({ attempts, isPro, onPick, onRunAgain, custom }: {
   const [combine, setCombine] = useState<CombineAttempt[]>(loadCombineAttempts);
   useEffect(() => { syncCombineAttempts().then(setCombine); }, []);
   const [open, setOpen] = useState<string[]>(loadOpenRows);
+  // One section open at a time (and one group inside Stock tests).
   const toggle = (id: string) => {
     setOpen((prev) => {
-      const next = prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id];
+      const group = ROW_GROUPS.find((g) => g.includes(id)) ?? [id];
+      const next = prev.includes(id) ? prev.filter((x) => x !== id) : [...prev.filter((x) => !group.includes(x)), id];
       try { localStorage.setItem(ROWS_KEY, JSON.stringify(next)); } catch {}
       return next;
     });
   };
+  const [preview, setPreview] = useState<PreviewData | null>(null);
+  const tag = isPro ? undefined : "Free";
   const ownCount = custom.tests.length;
   const puttingCombine = custom.attempts.filter((a) => a.testId === PUTTING_COMBINE_ID);
   const lastCombine = combine[combine.length - 1];
   const lastPutting = puttingCombine[puttingCombine.length - 1];
   const combineSub = lastCombine || lastPutting
     ? [lastCombine && `Combine ${lastCombine.overallScore}`, lastPutting && `Putting ${combineScore(lastPutting)}`].filter(Boolean).join(" · ")
-    : "Full swing and putting, scored out of 100";
+    : "Full swing and putting, out of 100";
 
   return (
     <AppShell>
-      <div className="pb-8">
+      <div className="pb-16">
         <p className="pt-2 text-muted-foreground type-label">Test</p>
         <h1 className="mt-2 type-title">Test your game</h1>
         <p className="mt-3 text-[15px] text-muted-foreground">
           Same test, same targets, every time. See if the work is paying off.
         </p>
 
-        {/* Three rows, each one line until tapped open. */}
-        <div className="mt-7 space-y-3">
+        {/* Four rows, each one line until tapped open. */}
+        <div className="mt-7 space-y-2.5">
           <LobbyRow
             id="yours"
             open={open}
             onToggle={toggle}
             Icon={ClipboardCheck}
             title="Your tests"
-            sub={ownCount === 0 ? "Build your own test and challenge friends" : `${ownCount} test${ownCount !== 1 ? "s" : ""} · Build a test`}
+            sub={ownCount === 0 ? "Build one and challenge friends" : `${ownCount} test${ownCount !== 1 ? "s" : ""} · Build a test`}
           >
-            <YourTests custom={custom} isPro={isPro} />
+            <YourTests custom={custom} isPro={isPro} onPreview={setPreview} />
           </LobbyRow>
 
           <LobbyRow
@@ -398,21 +403,22 @@ function LobbyView({ attempts, isPro, onPick, onRunAgain, custom }: {
             sub="Driving range and putting"
           >
             {/* Two groups, each closed until tapped, so the row stays short. */}
-            <div className="space-y-2">
+            <div className="border-t border-border">
               <SubRow
                 id="stock-range"
                 open={open}
                 onToggle={toggle}
-                Icon={Target}
                 title="Driving range"
-                sub="Stock club, distance ladder, fairway finder"
+                sub="Stock club, ladder, fairway"
               >
-                <div className="space-y-3">
+                <div className="space-y-2.5">
                   {TESTS.map((def) => (
                     <TestCard
                       key={def.id}
                       def={def}
                       attempts={attempts.filter((a) => a.testId === def.id)}
+                      tag={tag}
+                      onPreview={setPreview}
                       onPick={() => onPick(def.id)}
                       onRunAgain={onRunAgain}
                     />
@@ -423,16 +429,18 @@ function LobbyView({ attempts, isPro, onPick, onRunAgain, custom }: {
                 id="stock-putting"
                 open={open}
                 onToggle={toggle}
-                Icon={CircleDot}
                 title="Putting"
-                sub="Make, lag and pressure tests"
+                sub="Make, lag and pressure"
+                divider
               >
-                <div className="space-y-3">
+                <div className="space-y-2.5">
                   {PUTTING_TESTS.map((t) => (
                     <BuiltInTestCard
                       key={t.id}
                       test={t}
                       attempts={custom.attempts.filter((a) => a.testId === t.id)}
+                      tag={tag}
+                      onPreview={setPreview}
                       onStart={() => custom.onStart(t)}
                     />
                   ))}
@@ -450,9 +458,11 @@ function LobbyView({ attempts, isPro, onPick, onRunAgain, custom }: {
             sub={combineSub}
           >
             <CombineCard attempts={combine} isPro={isPro} />
-            <div className="mt-3">
+            <div className="mt-2.5">
               <PuttingCombineCard
                 attempts={puttingCombine}
+                tag={tag}
+                onPreview={setPreview}
                 onStart={() => custom.onStart(PUTTING_COMBINE)}
               />
             </div>
@@ -464,38 +474,57 @@ function LobbyView({ attempts, isPro, onPick, onRunAgain, custom }: {
             onToggle={toggle}
             Icon={TrendingUp}
             title="Your progress"
-            sub={isPro ? "Trends for every test and Combine" : "Trends over time with Pro"}
+            sub={isPro ? "Trends for every test" : "Trends over time with Pro"}
           >
             <ProgressSection attempts={attempts} combine={combine} isPro={isPro} />
             {isPro && custom.attempts.length > 0 && <CustomTestProgress attempts={custom.attempts} />}
           </LobbyRow>
         </div>
       </div>
+      <PreviewSheet data={preview} onClose={() => setPreview(null)} />
     </AppShell>
   );
 }
 
+// Small soft icon for cards inside an open row, so the row title stays the
+// boldest thing on screen.
+const SOFT_TILE = "bg-primary/10 text-primary";
+
 // Putting Combine: a second benchmark next to the full swing Combine. Free
 // to take any time; the trend lives under Your progress (Pro).
-function PuttingCombineCard({ attempts, onStart }: { attempts: CustomTestAttempt[]; onStart: () => void }) {
+function PuttingCombineCard({ attempts, tag, onPreview, onStart }: {
+  attempts: CustomTestAttempt[]; tag?: string; onPreview: (d: PreviewData) => void; onStart: () => void;
+}) {
   const last = attempts[attempts.length - 1];
   const best = attempts.length ? Math.max(...attempts.map(combineScore)) : null;
+  const putts = testBalls(PUTTING_COMBINE);
+  const open = () => onPreview({
+    eyebrow: "Benchmark",
+    title: PUTTING_COMBINE.name,
+    sub: "Makes up close, lags from long range. Every putt that counts adds to your score.",
+    tag,
+    facts: [
+      { label: "Putts", value: String(putts) },
+      { label: "Distance", value: "3 to 40 ft" },
+      { label: "Score", value: "Out of 100" },
+      { label: "Time", value: minutesLabel(roughMinutes(PUTTING_COMBINE.blocks)) },
+    ],
+    history: last ? `Last ${combineScore(last)} · Best ${best}` : null,
+    startLabel: last ? "Run again" : "Start",
+    onStart,
+  });
   return (
     <button
       type="button"
-      onClick={onStart}
-      className="w-full rounded-[22px] border-2 border-primary bg-card p-4 text-left transition"
+      onClick={open}
+      className="w-full rounded-[20px] border border-border bg-card p-3.5 text-left transition active:bg-muted/60"
     >
-      <div className="flex items-center gap-3.5">
-        <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-[14px] bg-primary text-primary-foreground">
-          <CircleDot className="h-5 w-5" />
-        </div>
+      <div className="flex items-center gap-3">
+        <IconTile Icon={CircleDot} size="sm" className={SOFT_TILE} />
         <div className="min-w-0 flex-1">
-          <h2 className="type-card">Putting Combine</h2>
-          <p className="mt-1 text-[13px] leading-snug text-muted-foreground">
-            {last
-              ? `Last ${combineScore(last)} · Best ${best}. 30 putts, 3 to 40 ft.`
-              : "30 putts from 3 to 40 ft. Makes and lags, scored out of 100."}
+          <h2 className="type-card-sm">Putting Combine</h2>
+          <p className={cn("mt-0.5", CARD_SUB)}>
+            {last ? `Last ${combineScore(last)} · Best ${best}` : `${putts} putts, 3 to 40 ft`}
           </p>
         </div>
         <ChevronRight className="h-5 w-5 shrink-0 text-muted-foreground" />
@@ -505,7 +534,9 @@ function PuttingCombineCard({ attempts, onStart }: { attempts: CustomTestAttempt
 }
 
 // A built in putting test: same for everyone, no remove.
-function BuiltInTestCard({ test, attempts, onStart }: { test: BuiltInTest; attempts: CustomTestAttempt[]; onStart: () => void }) {
+function BuiltInTestCard({ test, attempts, tag, onPreview, onStart }: {
+  test: BuiltInTest; attempts: CustomTestAttempt[]; tag?: string; onPreview: (d: PreviewData) => void; onStart: () => void;
+}) {
   const last = attempts[attempts.length - 1];
   const best = bestOf(attempts);
   const pressure = test.id === "putt-pressure";
@@ -513,60 +544,80 @@ function BuiltInTestCard({ test, attempts, onStart }: { test: BuiltInTest; attem
   const bestPutts = pressure
     ? attempts.map(pressurePutts).filter((n): n is number => n !== null).reduce<number | null>((m, n) => (m === null || n < m ? n : m), null)
     : null;
+  const history = !last ? null : pressure
+    ? `Last ${lastPutts !== null ? `done in ${lastPutts} putts` : `best run ${last.hits} of 10`}${bestPutts !== null && attempts.length > 1 ? ` · Best ${bestPutts} putts` : ""}`
+    : `Last ${last.hits}/${last.total}${best && attempts.length > 1 ? ` · Best ${best.hits}/${best.total}` : ""}`;
+  const open = () => onPreview({
+    eyebrow: test.focus,
+    title: test.name,
+    sub: test.blurb,
+    tag,
+    facts: [
+      { label: "Putts", value: pressure ? "10 in a row" : String(testBalls(test)) },
+      { label: "Pass", value: pressure ? "All 10, no misses" : "Every distance" },
+      { label: "Time", value: minutesLabel(roughMinutes(test.blocks)) },
+    ],
+    history,
+    blocks: test.blocks,
+    startLabel: last ? "Run again" : "Start test",
+    onStart,
+  });
   return (
-    <div className="overflow-hidden rounded-[22px] border border-border bg-card">
-      <div className="flex items-start gap-3.5 p-4">
-        <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-[14px] bg-primary text-primary-foreground">
-          {pressure ? <Zap className="h-5 w-5" /> : test.id === "putt-lag" ? <ArrowUp className="h-5 w-5" /> : <CircleDot className="h-5 w-5" />}
-        </div>
+    <div className="overflow-hidden rounded-[20px] border border-border bg-card">
+      <div className="flex items-start gap-3 p-3.5">
+        <IconTile Icon={pressure ? Zap : test.id === "putt-lag" ? ArrowUp : CircleDot} size="sm" className={SOFT_TILE} />
         <div className="min-w-0 flex-1">
-          <p className="text-primary type-label">{test.focus}</p>
-          <h2 className="mt-0.5 type-card">{test.name}</h2>
-          <p className="mt-1.5 text-[15px] leading-snug text-muted-foreground">{test.blurb}</p>
+          <p className="text-primary type-tag">{test.focus}</p>
+          <h2 className="mt-0.5 type-card-sm">{test.name}</h2>
+          <p className={cn("mt-1", CARD_SUB)}>{test.blurb}</p>
         </div>
         <button type="button" aria-label="Share test" onClick={() => shareCustomTest(test.name, testBlocks(test.blocks))} className="shrink-0 rounded-full p-2 text-muted-foreground active:text-primary">
           <Share className="h-4 w-4" />
         </button>
       </div>
-      {last && (
-        <p className="-mt-1 px-4 pb-3 text-[13px] font-semibold tabular-nums text-muted-foreground">
-          {pressure ? (
-            <>
-              Last <span className="text-foreground">{lastPutts !== null ? `done in ${lastPutts} putts` : `best run ${last.hits} of 10`}</span>
-              {bestPutts !== null && attempts.length > 1 && <> · Best <span className="text-primary">{bestPutts} putts</span></>}
-            </>
-          ) : (
-            <>
-              Last <span className="text-foreground">{last.hits}/{last.total}</span>
-              {passedAll(last) && <Check className="ml-0.5 inline h-3.5 w-3.5 text-ok" />}
-              {best && attempts.length > 1 && <> · Best <span className="text-primary">{best.hits}/{best.total}</span></>}
-            </>
-          )}
+      {history && (
+        <p className="-mt-1 px-3.5 pb-3 text-[13px] font-semibold tabular-nums text-muted-foreground">
+          {history}
+          {!pressure && last && passedAll(last) && <Check className="ml-0.5 inline h-3.5 w-3.5 text-ok" />}
         </p>
       )}
-      <button
-        type="button"
-        onClick={onStart}
-        className="flex w-full items-center gap-3 border-t border-border bg-primary/5 px-4 py-3 text-left active:bg-primary/10"
-      >
-        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground">
-          <Play className="h-3.5 w-3.5 fill-current" />
-        </span>
-        <span className="min-w-0 flex-1 text-[15px] font-bold text-primary">{last ? "Run again" : "Start test"}</span>
-        <ChevronRight className="h-4 w-4 shrink-0 text-primary" />
-      </button>
+      <StartRow label={last ? "Run again" : "Start test"} onClick={open} />
     </div>
   );
 }
 
+// The start strip at the bottom of a test card. Opens the preview first.
+function StartRow({ label, detail, onClick }: { label: string; detail?: string; onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className="flex w-full items-center gap-3 border-t border-border bg-primary/5 px-3.5 py-2.5 text-left active:bg-primary/10"
+    >
+      <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground">
+        <Play className="h-3 w-3 fill-current" />
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block text-[15px] font-semibold text-primary">{label}</span>
+        {detail && <span className="block truncate text-[13px] text-muted-foreground">{detail}</span>}
+      </span>
+      <ChevronRight className="h-4 w-4 shrink-0 text-primary" />
+    </button>
+  );
+}
+
 // Which lobby rows are open, kept on this device so a row stays open after
-// a test.
+// a test. Rows in the same group close each other.
 const ROWS_KEY = "range-rat:test-rows";
+const ROW_GROUPS = [["yours", "stock", "combines", "progress"], ["stock-range", "stock-putting"]];
 
 function loadOpenRows(): string[] {
   try {
     const v = JSON.parse(localStorage.getItem(ROWS_KEY) ?? "[]");
-    return Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : [];
+    if (!Array.isArray(v)) return [];
+    const ids = v.filter((x): x is string => typeof x === "string");
+    // Older lists could hold several open rows: keep the first of each group.
+    return ROW_GROUPS.map((g) => ids.find((x) => g.includes(x))).filter((x): x is string => !!x);
   } catch { return []; }
 }
 
@@ -576,17 +627,17 @@ function LobbyRow({ id, open, onToggle, Icon, title, sub, children }: {
 }) {
   const isOpen = open.includes(id);
   return (
-    <div className={cn("rounded-[22px] border bg-card", isOpen ? "border-primary/40" : "border-border")}>
+    <div className={cn("rounded-[22px] border bg-card", isOpen ? "border-primary/30" : "border-border")}>
       <button
         type="button"
         onClick={() => onToggle(id)}
         aria-expanded={isOpen}
-        className="flex min-h-[76px] w-full items-center gap-3.5 p-4 text-left active:bg-muted/60 rounded-[22px]"
+        className="flex min-h-[68px] w-full items-center gap-3 px-4 py-3 text-left active:bg-muted/60 rounded-[22px]"
       >
-        <IconTile Icon={Icon} size="lg" />
+        <IconTile Icon={Icon} size="sm" className={SOFT_TILE} />
         <span className="min-w-0 flex-1">
-          <span className="block type-card">{title}</span>
-          <span className={cn("mt-1 block truncate", CARD_SUB)}>{sub}</span>
+          <span className="block type-card-sm">{title}</span>
+          <span className={cn("mt-0.5 block truncate", CARD_SUB)}>{sub}</span>
         </span>
         <ChevronDown className={cn("h-5 w-5 shrink-0 text-muted-foreground transition-transform", isOpen && "rotate-180")} />
       </button>
@@ -595,29 +646,29 @@ function LobbyRow({ id, open, onToggle, Icon, title, sub, children }: {
   );
 }
 
-// A smaller row inside a lobby row (Stock tests: Driving range, Putting).
-// Open state shares the lobby's list, so it stays open after a test too.
-function SubRow({ id, open, onToggle, Icon, title, sub, children }: {
+// A plain row inside a lobby row (Stock tests: Driving range, Putting): no
+// icon, no card, a thin line between rows. Open state shares the lobby's
+// list, so it stays open after a test too.
+function SubRow({ id, open, onToggle, title, sub, divider = false, children }: {
   id: string; open: string[]; onToggle: (id: string) => void;
-  Icon: React.ComponentType<{ className?: string }>; title: string; sub: string; children: React.ReactNode;
+  title: string; sub: string; divider?: boolean; children: React.ReactNode;
 }) {
   const isOpen = open.includes(id);
   return (
-    <div className={cn("rounded-[18px] border", isOpen ? "border-primary/30 bg-primary/[0.03]" : "border-border")}>
+    <div className={cn(divider && "border-t border-border")}>
       <button
         type="button"
         onClick={() => onToggle(id)}
         aria-expanded={isOpen}
-        className="flex min-h-[64px] w-full items-center gap-3 p-3 text-left active:bg-muted/60 rounded-[18px]"
+        className="flex min-h-[60px] w-full items-center gap-3 px-1 py-2.5 text-left active:bg-muted/60"
       >
-        <IconTile Icon={Icon} size="sm" />
         <span className="min-w-0 flex-1">
-          <span className="block type-card-sm">{title}</span>
+          <span className="block text-[15px] font-semibold">{title}</span>
           <span className={cn("mt-0.5 block truncate", CARD_SUB)}>{sub}</span>
         </span>
         <ChevronDown className={cn("h-5 w-5 shrink-0 text-muted-foreground transition-transform", isOpen && "rotate-180")} />
       </button>
-      {isOpen && <div className="px-2 pb-2">{children}</div>}
+      {isOpen && <div className="pb-3">{children}</div>}
     </div>
   );
 }
@@ -632,18 +683,18 @@ function CombineCard({ attempts, isPro }: { attempts: CombineAttempt[]; isPro: b
     <button
       type="button"
       onClick={() => navigate({ to: "/combine" })}
-      className="w-full rounded-[22px] bg-primary p-4 text-left shadow-[0_12px_30px_-14px_rgba(13,45,90,0.5)] transition"
+      className="w-full rounded-[20px] bg-primary p-3.5 text-left transition"
     >
-      <div className="flex items-center gap-3.5">
-        <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-[14px] border border-white/[0.18] bg-white/10">
-          <Trophy className="h-5 w-5 text-white" />
+      <div className="flex items-center gap-3">
+        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[11px] bg-white/10">
+          <Trophy className="h-4 w-4 text-white" />
         </div>
         <div className="min-w-0 flex-1">
-          <h2 className="type-card text-white">Range Rat Combine</h2>
-          <p className="mt-1 text-[13px] leading-snug text-white/70">
+          <h2 className="type-card-sm text-white">Range Rat Combine</h2>
+          <p className="mt-0.5 text-[13px] leading-snug text-white/70">
             {last
-              ? `Last ${last.overallScore} · Best ${best}. 33 shots, every club.`
-              : isPro ? "33 shots across wedges, irons and driver. Scored out of 100." : "33 shots across every club. Your first one is free."}
+              ? `Last ${last.overallScore} · Best ${best}`
+              : isPro ? "33 shots, every club, out of 100" : "33 shots, every club. First one free."}
           </p>
         </div>
         {locked ? (
@@ -688,56 +739,85 @@ function configOf(a: TestAttempt): TestConfig {
   };
 }
 
-function TestCard({ def, attempts, onPick, onRunAgain }: {
-  def: TestDef; attempts: TestAttempt[]; onPick: () => void; onRunAgain: (c: TestConfig) => void;
+function TestCard({ def, attempts, tag, onPreview, onPick, onRunAgain }: {
+  def: TestDef; attempts: TestAttempt[]; tag?: string; onPreview: (d: PreviewData) => void; onPick: () => void; onRunAgain: (c: TestConfig) => void;
 }) {
   const last = attempts[attempts.length - 1];
   // Best at the same length as the last test, so 10/10 never beats 27/30
   const best = last
     ? attempts.filter((a) => a.total === last.total).reduce((b, a) => (a.hits > b.hits ? a : b), last)
     : null;
+  const history = last ? `Last ${last.hits}/${last.total}${best ? ` · Best ${best.hits}/${best.total}` : ""}` : null;
+  const lengths = def.lengths.length > 1
+    ? `${def.lengths.slice(0, -1).join(", ")} or ${def.lengths[def.lengths.length - 1]}`
+    : String(def.lengths[0]);
+  const Icon = def.id === "fairway" ? Target : def.id === "ladder" ? ArrowUp : Crosshair;
+
+  // Card tap: what the test is, then on to setup.
+  const openAbout = () => onPreview({
+    eyebrow: def.focus,
+    title: def.name,
+    sub: def.blurb,
+    tag,
+    facts: [
+      { label: "Balls", value: lengths },
+      { label: "Pass", value: `${Math.round(def.passPct * 100)}% in` },
+      { label: "You pick", value: def.id === "fairway" ? "Club and fairway" : def.id === "ladder" ? "Wedge and rungs" : "Club and target" },
+      { label: "Time", value: `Up to ${roughMinutes([{ balls: def.balls }])} min` },
+    ],
+    history,
+    startLabel: "Set up test",
+    onStart: onPick,
+  });
+
+  // Run again: the exact setup from last time, read only.
+  const openRunAgain = () => {
+    const c = configOf(last!);
+    const balls = ballsFor(c);
+    const facts: PreviewFact[] = [{ label: "Club", value: c.club }];
+    if (c.testId === "ladder") {
+      const r = ladderRungs(c);
+      facts.push({ label: "Rungs", value: `${r[0]} to ${r[r.length - 1]} yds` });
+    } else if (c.testId === "stock" && c.target !== null) {
+      facts.push({ label: "Target", value: `${c.target} yds` });
+    }
+    facts.push(
+      { label: c.testId === "fairway" ? "Fairway" : "Window", value: c.testId === "fairway" ? `${c.window} yds wide` : `Within ${c.window} yds` },
+      { label: "Balls", value: String(balls) },
+      { label: "Pass", value: `${passMark(def, balls)} of ${balls}` },
+      { label: "Entry", value: c.monitor ? "Launch monitor" : "Range" },
+      { label: "Time", value: minutesLabel(roughMinutes([{ balls }])) },
+    );
+    onPreview({
+      eyebrow: "Same as last time",
+      title: def.name,
+      sub: def.blurb,
+      tag,
+      facts,
+      history,
+      startLabel: "Start test",
+      onStart: () => onRunAgain(c),
+    });
+  };
+
   return (
-    <div className="overflow-hidden rounded-[22px] border border-border bg-card">
-      <button type="button" onClick={onPick} className="w-full p-4 text-left transition active:bg-muted/60">
-        <div className="flex items-start gap-3.5">
-          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-[14px] bg-primary text-primary-foreground">
-            {def.id === "fairway" ? <Target className="h-5 w-5" /> : def.id === "ladder" ? <ArrowUp className="h-5 w-5" /> : <Crosshair className="h-5 w-5" />}
-          </div>
+    <div className="overflow-hidden rounded-[20px] border border-border bg-card">
+      <button type="button" onClick={openAbout} className="w-full p-3.5 text-left transition active:bg-muted/60">
+        <div className="flex items-start gap-3">
+          <IconTile Icon={Icon} size="sm" className={SOFT_TILE} />
           <div className="min-w-0 flex-1">
-            <p className="text-primary type-label">{def.focus}</p>
-            <h2 className="mt-0.5 type-card">{def.name}</h2>
-            <p className="mt-1.5 text-[15px] leading-snug text-muted-foreground">{def.blurb}</p>
+            <p className="text-primary type-tag">{def.focus}</p>
+            <h2 className="mt-0.5 type-card-sm">{def.name}</h2>
+            <p className={cn("mt-1", CARD_SUB)}>{def.blurb}</p>
           </div>
-          <ChevronRight className="mt-3 h-5 w-5 shrink-0 text-muted-foreground" />
+          <ChevronRight className="mt-2 h-5 w-5 shrink-0 text-muted-foreground" />
         </div>
-        <div className="mt-3 flex flex-wrap items-center gap-2">
-          <Chip>{def.lengths.join(" / ")} balls</Chip>
-          <Chip>Pass {Math.round(def.passPct * 100)}%</Chip>
-          {last && (
-            <span className="ml-auto text-[13px] font-semibold tabular-nums text-muted-foreground">
-              Last <span className="text-foreground">{last.hits}/{last.total}</span>
-              {best && <> · Best <span className="text-primary">{best.hits}/{best.total}</span></>}
-            </span>
-          )}
-        </div>
+        {history && (
+          <p className="mt-2 pl-12 text-[13px] font-semibold tabular-nums text-muted-foreground">{history}</p>
+        )}
       </button>
       {/* Same setup as last time, straight into ball 1 */}
-      {last && (
-        <button
-          type="button"
-          onClick={() => onRunAgain(configOf(last))}
-          className="flex w-full items-center gap-3 border-t border-border bg-primary/5 px-4 py-3 text-left active:bg-primary/10"
-        >
-          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground">
-            <Play className="h-3.5 w-3.5 fill-current" />
-          </span>
-          <span className="min-w-0 flex-1">
-            <span className="block text-[15px] font-bold text-primary">Run again</span>
-            <span className="block truncate text-[13px] text-muted-foreground">{describeConfig(configOf(last))}</span>
-          </span>
-          <ChevronRight className="h-4 w-4 shrink-0 text-primary" />
-        </button>
-      )}
+      {last && <StartRow label="Run again" detail={describeConfig(configOf(last))} onClick={openRunAgain} />}
     </div>
   );
 }
@@ -762,7 +842,7 @@ async function shareCustomTest(name: string, blocks: PracticeBlock[], score?: { 
   track("test_shared", { test: "custom", with_score: !!score, code });
 }
 
-function YourTests({ custom, isPro }: { custom: CustomProps; isPro: boolean }) {
+function YourTests({ custom, isPro, onPreview }: { custom: CustomProps; isPro: boolean; onPreview: (d: PreviewData) => void }) {
   const navigate = useNavigate();
   const [proOpen, setProOpen] = useState(false);
   const locked = !isPro && atFreeTestLimit(custom.tests);
@@ -773,6 +853,8 @@ function YourTests({ custom, isPro }: { custom: CustomProps; isPro: boolean }) {
           key={t.id}
           test={t}
           attempts={custom.attempts.filter((a) => a.testId === t.id)}
+          tag={isPro ? undefined : "Free"}
+          onPreview={onPreview}
           onStart={() => custom.onStart(t)}
           onDelete={() => custom.onDelete(t.id)}
         />
@@ -802,24 +884,38 @@ function YourTests({ custom, isPro }: { custom: CustomProps; isPro: boolean }) {
   );
 }
 
-function CustomTestCard({ test, attempts, onStart, onDelete }: {
-  test: CustomTest; attempts: CustomTestAttempt[]; onStart: () => void; onDelete: () => void;
+function CustomTestCard({ test, attempts, tag, onPreview, onStart, onDelete }: {
+  test: CustomTest; attempts: CustomTestAttempt[]; tag?: string; onPreview: (d: PreviewData) => void; onStart: () => void; onDelete: () => void;
 }) {
   const [confirm, setConfirm] = useState(false);
   const last = attempts[attempts.length - 1];
   const best = bestOf(attempts);
   const balls = testBalls(test);
+  const from = isOwnTest(test) ? "Your test" : test.sharedBy ? `From ${test.sharedBy}` : "Shared test";
+  const open = () => onPreview({
+    eyebrow: from,
+    title: test.name,
+    tag,
+    facts: [
+      { label: "Blocks", value: String(test.blocks.length) },
+      { label: "Balls", value: String(balls) },
+      { label: "Pass", value: "Every block" },
+      { label: "Time", value: minutesLabel(roughMinutes(test.blocks)) },
+    ],
+    history: last
+      ? `Last ${last.hits}/${last.total}${best && attempts.length > 1 ? ` · Best ${best.hits}/${best.total}` : ""} (${blocksPassed(last)} of ${last.blocks.length} blocks passed)`
+      : null,
+    blocks: test.blocks,
+    startLabel: last ? "Run again" : "Start test",
+    onStart,
+  });
   return (
-    <div className="overflow-hidden rounded-[22px] border border-border bg-card">
-      <div className="flex items-start gap-3.5 p-4">
-        <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-[14px] bg-primary text-primary-foreground">
-          <ClipboardCheck className="h-5 w-5" />
-        </div>
+    <div className="overflow-hidden rounded-[20px] border border-border bg-card">
+      <div className="flex items-start gap-3 p-3.5">
+        <IconTile Icon={ClipboardCheck} size="sm" className={SOFT_TILE} />
         <div className="min-w-0 flex-1">
-          <p className="text-primary type-label">
-            {isOwnTest(test) ? "Your test" : test.sharedBy ? `From ${test.sharedBy}` : "Shared test"}
-          </p>
-          <h2 className="mt-0.5 truncate type-card">{test.name}</h2>
+          <p className="text-primary type-tag">{from}</p>
+          <h2 className="mt-0.5 truncate type-card-sm">{test.name}</h2>
           <p className="mt-1.5 text-[13px] text-muted-foreground tabular-nums">
             {test.blocks.length} block{test.blocks.length !== 1 ? "s" : ""} · {balls} balls · Pass every block
           </p>
@@ -843,24 +939,14 @@ function CustomTestCard({ test, attempts, onStart, onDelete }: {
         </div>
       </div>
       {last && (
-        <p className="-mt-1 px-4 pb-3 text-[13px] font-semibold tabular-nums text-muted-foreground">
+        <p className="-mt-1 px-3.5 pb-3 text-[13px] font-semibold tabular-nums text-muted-foreground">
           Last <span className="text-foreground">{last.hits}/{last.total}</span>
           {passedAll(last) && <Check className="ml-0.5 inline h-3.5 w-3.5 text-ok" />}
           {best && attempts.length > 1 && <> · Best <span className="text-primary">{best.hits}/{best.total}</span></>}
           <span className="ml-1 font-medium">({blocksPassed(last)} of {last.blocks.length} blocks passed)</span>
         </p>
       )}
-      <button
-        type="button"
-        onClick={onStart}
-        className="flex w-full items-center gap-3 border-t border-border bg-primary/5 px-4 py-3 text-left active:bg-primary/10"
-      >
-        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground">
-          <Play className="h-3.5 w-3.5 fill-current" />
-        </span>
-        <span className="min-w-0 flex-1 text-[15px] font-bold text-primary">{last ? "Run again" : "Start test"}</span>
-        <ChevronRight className="h-4 w-4 shrink-0 text-primary" />
-      </button>
+      <StartRow label={last ? "Run again" : "Start test"} onClick={open} />
     </div>
   );
 }

@@ -40,6 +40,14 @@ Pro is checked with `isPro` from `src/context/AuthContext.tsx` (reads `profiles.
 - Free vs Pro on Stats: dashboard free. Latest course round stats are free (tiles, and the latest round in Round history); "vs last", stat detail and older rounds are Pro. Tests: latest score per test free, trends Pro (`ProgressSection` / `CustomTestProgress` from `tests.tsx`). Misses (tests plus Sim mode sessions): last session free, the pattern over the time range Pro. Locked parts show a blurred teaser with one line, tap opens `ProModal`.
 - Profile keeps: name and HCP chip (opens Stats), Get started, Bag and yardages, Settings, Pro card, sign out.
 
+## Preview before starting (2026-12-13)
+
+- `PreviewSheet` (`src/components/PreviewSheet.tsx`) pops out with the Start menu's spring, dim and blur before a test or saved session starts: name, one line, facts (balls, pass rule, rough time via `roughMinutes`: 50 s a full swing, 40 a chip, 30 a putt), last and best, the blocks (`BlockList`), then Start and Not now. Read only.
+- Test tab: stock test card tap previews, then Set up test; Run again previews the exact last setup (club, target or rungs, window, balls, pass, entry). Putting tests, Putting Combine and Your tests preview, then start. The Range Rat Combine keeps its own lobby screen. My Sessions and Saved: Guided or Checklist opens the preview first. Home's Start, Your usual and shared links still start straight away.
+- Test tab lobby calmer: soft small icon tiles, `type-card-sm` titles, Stock tests groups are plain rows with a thin line (no icons), one section open at a time (`ROW_GROUPS`), shorter lines, more bottom padding.
+- Add block sheet keeps sliding up from the bottom, with the Start menu's softer dim and blur (`overlayClassName` on `SheetContent`).
+- Idea, not built: copy a stock test into Your tests to make it your own.
+
 ## Consistency tests (2026-11-28)
 
 - `/tests` is the Test tab in the bottom bar (Home, Practice, Test, Games, Profile). It holds the Combine card (Benchmark), the consistency tests, and Your progress (Combine trend plus test trends, Pro). Each test card has Run again with the last setup. Tests: Stock Club Test (30 balls, one club, pass 21), Distance Ladder (5 wedge rungs x 4 balls, pass 12), Fairway Finder (20 tee shots, pass 12). Engine and storage in `src/lib/tests.ts`, screen in `src/routes/tests.tsx`.
