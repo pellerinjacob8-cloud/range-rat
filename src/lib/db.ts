@@ -338,6 +338,33 @@ export async function fetchSessions(): Promise<SavedSession[]> {
   }));
 }
 
+// Home only needs dates, ball counts and areas for this week and the streak,
+// so it skips the heavy columns (block_scores holds every scored ball).
+// Falls back to the full read if a column is ever missing.
+export async function fetchSessionsLight(): Promise<SavedSession[]> {
+  const user = await getLocalUser();
+  if (!user) return [];
+
+  const { data, error } = await supabase
+    .from("sessions")
+    .select("id, completed_at, goal, bucket, time_minutes, total_balls, drill_count, area, makes, attempts")
+    .eq("user_id", user.id)
+    .order("completed_at", { ascending: false });
+
+  if (error) return fetchSessions();
+
+  return (data ?? []).map((r) => ({
+    id: r.id,
+    completedAt: r.completed_at,
+    filters: { goal: r.goal, bucket: r.bucket, time: r.time_minutes },
+    totalBalls: r.total_balls,
+    drillCount: r.drill_count,
+    area: (r.area as PracticeArea) ?? "range",
+    makes: r.makes ?? undefined,
+    attempts: r.attempts ?? undefined,
+  }));
+}
+
 export async function saveSession(session: SavedSession): Promise<void> {
   const user = await getLocalUser();
   if (!user) return;

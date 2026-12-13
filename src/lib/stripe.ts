@@ -1,9 +1,4 @@
-import { loadStripe } from "@stripe/stripe-js";
 import { supabase } from "./supabase";
-
-export const stripePromise = loadStripe(
-  import.meta.env.VITE_STRIPE_PUBLISHABLE_KEY!
-);
 
 export const PRICES = {
   monthly: import.meta.env.VITE_STRIPE_MONTHLY_PRICE_ID,

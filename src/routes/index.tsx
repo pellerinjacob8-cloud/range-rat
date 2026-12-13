@@ -6,7 +6,7 @@ import { loadProfileName } from "@/lib/profile";
 import { loadActiveMarker, clearActiveSession } from "@/lib/active-session";
 import { useAuth } from "@/context/AuthContext";
 import { ProModal } from "@/components/ProModal";
-import { fetchHandicapHistory, fetchPlayableBag, fetchSessions, fetchYardages } from "@/lib/db";
+import { fetchHandicapHistory, fetchPlayableBag, fetchSessionsLight, fetchYardages } from "@/lib/db";
 import { buildEvents, fetchTestsAndCombine, weeklyStreak, type ActivityEvent, type StreakInfo } from "@/lib/activity";
 import { WeekStrip } from "@/components/GolfCalendar";
 import { StartSheet, type StartStep } from "@/components/StartSheet";
@@ -98,7 +98,7 @@ function Home() {
   const loadStats = useCallback(() => {
     setStatsStatus("loading");
     Promise.all([
-      fetchSessions(),
+      fetchSessionsLight(),
       fetchHandicapHistory().catch(() => []),
       fetchTestsAndCombine().catch(() => ({ tests: [], combine: [], customTests: [] })),
     ])
