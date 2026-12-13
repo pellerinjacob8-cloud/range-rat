@@ -37,7 +37,6 @@
     "@radix-ui/react-tooltip": "^1.2.0",
     "@sentry/node": "^10.59.0",
     "@sentry/react": "^10.59.0",
-    "@stripe/stripe-js": "^9.7.0",
     "@supabase/supabase-js": "^2.107.0",
     "@tanstack/react-router": "^1.121.6",
     "class-variance-authority": "^0.7.1",
