@@ -10,6 +10,9 @@ type IconType = React.ComponentType<{ className?: string }>;
 
 export const CARD_SURFACE = "rounded-[22px] border border-border bg-card";
 export const CARD_SUB = "text-[13px] leading-snug text-muted-foreground";
+// Light navy tint for a small icon tile, so the card title leads and navy
+// stays for the one card a screen wants you to tap (Test tab, Practice tab).
+export const SOFT_TILE = "bg-primary/10 text-primary";
 
 export function IconTile({ Icon, size = "md", className }: { Icon: IconType; size?: "sm" | "md" | "lg"; className?: string }) {
   return (
@@ -35,6 +38,8 @@ interface NavCardProps {
   // top, title and line under it (two cards side by side).
   layout?: "row" | "stack";
   trailing?: "right" | "down" | "none";
+  // Row layout only: small soft tile and a smaller title, like the Test tab rows.
+  compact?: boolean;
   onClick?: () => void;
   to?: string;
   search?: Record<string, unknown>;
@@ -42,7 +47,7 @@ interface NavCardProps {
   style?: React.CSSProperties;
 }
 
-export function NavCard({ Icon, title, sub, layout = "row", trailing = "right", onClick, to, search, className, style }: NavCardProps) {
+export function NavCard({ Icon, title, sub, layout = "row", trailing = "right", compact = false, onClick, to, search, className, style }: NavCardProps) {
   const body = layout === "stack" ? (
     <>
       <IconTile Icon={Icon} size="md" />
@@ -51,10 +56,10 @@ export function NavCard({ Icon, title, sub, layout = "row", trailing = "right", 
     </>
   ) : (
     <>
-      <IconTile Icon={Icon} size="lg" />
+      <IconTile Icon={Icon} size={compact ? "sm" : "lg"} className={compact ? SOFT_TILE : undefined} />
       <span className="min-w-0 flex-1">
-        <span className="block type-card">{title}</span>
-        {sub && <span className={cn("mt-1 block truncate", CARD_SUB)}>{sub}</span>}
+        <span className={cn("block", compact ? "type-card-sm" : "type-card")}>{title}</span>
+        {sub && <span className={cn("block truncate", compact ? "mt-0.5" : "mt-1", CARD_SUB)}>{sub}</span>}
       </span>
       {trailing === "right" && <ChevronRight className="h-5 w-5 shrink-0 text-muted-foreground" />}
       {trailing === "down" && <ChevronDown className="h-5 w-5 shrink-0 text-muted-foreground" />}
@@ -63,7 +68,11 @@ export function NavCard({ Icon, title, sub, layout = "row", trailing = "right", 
   const cls = cn(
     CARD_SURFACE,
     "text-left transition-colors active:bg-muted",
-    layout === "stack" ? "flex min-w-0 flex-col items-start p-4" : "flex w-full min-h-[76px] items-center gap-3.5 p-4",
+    layout === "stack"
+      ? "flex min-w-0 flex-col items-start p-4"
+      : compact
+        ? "flex w-full min-h-[68px] items-center gap-3 px-4 py-3"
+        : "flex w-full min-h-[76px] items-center gap-3.5 p-4",
     className,
   );
   if (to) {

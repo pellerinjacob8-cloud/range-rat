@@ -6,7 +6,7 @@ import { loadFavoritesAsync } from "@/lib/favorites";
 import { PRACTICE_AREAS, YOUR_SESSIONS } from "@/components/PracticeAreas";
 import { track } from "@/lib/trackEvent";
 import { cn } from "@/lib/utils";
-import { CARD_SUB, IconTile, NavCard } from "@/components/NavCard";
+import { CARD_SUB, IconTile, NavCard, SOFT_TILE } from "@/components/NavCard";
 
 export type StartStep = "root" | "practice" | "play";
 
@@ -102,7 +102,7 @@ export function StartSheet({ open, step: initial = "root", onClose }: StartSheet
                 onClick={() => go("usual", () => navigate({ to: "/practice", search: { usual: true } }))}
                 className="mb-2.5 flex w-full items-center gap-3.5 rounded-[22px] border-2 border-primary bg-card px-4 py-3.5 text-left transition-colors active:bg-muted"
               >
-                <IconTile Icon={RotateCcw} size="md" />
+                <IconTile Icon={RotateCcw} size="sm" className={SOFT_TILE} />
                 <span className="min-w-0 flex-1">
                   <span className="block text-muted-foreground type-label">Your usual</span>
                   <span className="mt-0.5 block truncate type-card-sm">{usual.label}</span>
@@ -163,7 +163,7 @@ function Row({ Icon, title, sub, onClick, first = true }: { Icon: React.Componen
       onClick={onClick}
       className={cn("flex w-full min-h-[64px] items-center gap-3 px-4 py-3 text-left transition-colors active:bg-muted", !first && "border-t border-border")}
     >
-      <IconTile Icon={Icon} size="sm" />
+      <IconTile Icon={Icon} size="sm" className={SOFT_TILE} />
       <span className="min-w-0 flex-1">
         <span className="block type-card-sm">{title}</span>
         <span className={cn("mt-0.5 block", CARD_SUB)}>{sub}</span>

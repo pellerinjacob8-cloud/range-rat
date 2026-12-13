@@ -2,7 +2,7 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useState, useEffect, useCallback } from "react";
 import { Check, ChevronRight, Flag, Ruler, RotateCcw, Star, Target, X, Zap, AlertCircle } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { CARD_SUB, CARD_SURFACE, IconTile } from "@/components/NavCard";
+import { CARD_SUB, CARD_SURFACE, IconTile, SOFT_TILE } from "@/components/NavCard";
 import { AppShell } from "@/components/AppShell";
 import { loadProfileName } from "@/lib/profile";
 import { loadActiveMarker, clearActiveSession } from "@/lib/active-session";
@@ -321,12 +321,12 @@ function Home() {
       {/* Yardages: the on-course quick view */}
       <Link
         to="/yardages"
-        className={cn(CARD_SURFACE, "mt-4 flex min-h-[76px] items-center gap-3.5 p-4 transition-colors active:bg-muted")}
+        className={cn(CARD_SURFACE, "mt-4 flex min-h-[68px] items-center gap-3 px-4 py-3 transition-colors active:bg-muted")}
       >
-        <IconTile Icon={Ruler} size="lg" />
+        <IconTile Icon={Ruler} size="sm" className={SOFT_TILE} />
         <span className="min-w-0 flex-1">
-          <span className="block type-card">Yardages</span>
-          <span className={cn("mt-1 block truncate", CARD_SUB)}>Your carries, ready for the course</span>
+          <span className="block type-card-sm">Yardages</span>
+          <span className={cn("mt-0.5 block truncate", CARD_SUB)}>Your carries, ready for the course</span>
         </span>
         <ChevronRight className="h-5 w-5 shrink-0 text-muted-foreground" />
       </Link>
