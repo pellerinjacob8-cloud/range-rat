@@ -391,7 +391,7 @@ function ProfilePage() {
                 <Crown className="h-5 w-5 text-gold" />
               </div>
               <div className="flex-1 min-w-0">
-                <p className="text-[15px] font-bold text-foreground">Range Rat Pro</p>
+                <p className="type-item text-foreground">Range Rat Pro</p>
                 <p className="text-[13px] text-muted-foreground mt-0.5">
                   {portalLoading ? "Opening..." : "Manage subscription"}
                 </p>
@@ -409,7 +409,7 @@ function ProfilePage() {
               <Zap className="h-5 w-5 text-gold" />
             </div>
             <div className="flex-1 min-w-0">
-              <p className="text-[15px] font-bold">Upgrade to Pro</p>
+              <p className="type-item">Upgrade to Pro</p>
               <p className="text-[13px] text-muted-foreground mt-0.5">Turn your round stats into practice sessions, plus Combine & more.</p>
             </div>
             <ChevronRight className="h-4 w-4 text-muted-foreground shrink-0" />
@@ -851,7 +851,7 @@ function BagSection() {
                       <div className="flex flex-wrap gap-2">
                         {ADD_TYPES.filter((t) => t.value !== "iron-set").map((ct) => (
                           <button key={ct.value} type="button" onClick={() => setEditDraft({ ...editDraft, type: ct.value })}
-                            className={cn("rounded-full border px-3 py-1.5 text-[13px] font-bold transition-colors",
+                            className={cn("rounded-full border px-3 py-1.5 type-chip transition-colors",
                               editDraft.type === ct.value ? "border-primary bg-primary text-primary-foreground" : "border-border bg-muted text-foreground active:opacity-80")}>
                             {ct.label}
                           </button>
@@ -865,7 +865,7 @@ function BagSection() {
                   ) : (
                     <div className="flex items-center gap-3">
                       <div className="flex-1 min-w-0">
-                        <p className="font-semibold leading-none">{club.name}</p>
+                        <p className="text-[15px] font-semibold leading-none">{club.name}</p>
                         {(club.brand || club.model) && (
                           <p className="mt-0.5 text-[13px] text-muted-foreground">{[club.brand, club.model].filter(Boolean).join(" · ")}</p>
                         )}
@@ -926,7 +926,7 @@ function BagSection() {
                       >
                         <div className="flex-1 min-w-0">
                           <p className="text-primary mb-0.5 type-label">Iron Set</p>
-                          <p className="font-semibold leading-none">{header.name}</p>
+                          <p className="text-[15px] font-semibold leading-none">{header.name}</p>
                           {(header.brand || header.model) && (
                             <p className="mt-0.5 text-[13px] text-muted-foreground">{[header.brand, header.model].filter(Boolean).join(" · ")}</p>
                           )}
@@ -985,7 +985,7 @@ function BagSection() {
                             </div>
                           ) : (
                             <div className="flex items-center gap-3">
-                              <p className="flex-1 min-w-0 font-semibold leading-none">{child.name}</p>
+                              <p className="flex-1 min-w-0 text-[15px] font-semibold leading-none">{child.name}</p>
                               {isChildRemoving ? (
                                 <div className="flex items-center gap-2 shrink-0">
                                   <span className="text-[13px] font-semibold text-muted-foreground">Remove?</span>
@@ -1022,7 +1022,7 @@ function BagSection() {
               <button key={ct.value} type="button"
                 onClick={() => setAddDraft({ ...addDraft, type: ct.value })}
                 className={cn(
-                  "rounded-full border px-3 py-1.5 text-[13px] font-bold transition-colors",
+                  "rounded-full border px-3 py-1.5 type-chip transition-colors",
                   addDraft.type === ct.value
                     ? "border-primary bg-primary text-primary-foreground"
                     : "border-border bg-muted text-foreground active:opacity-80",
@@ -1059,7 +1059,7 @@ function BagSection() {
                     <button key={n} type="button"
                       onClick={() => setAddDraft({ ...addDraft, ironFrom: n, ironTo: Math.max(n + 1, addDraft.ironTo) })}
                       className={cn(
-                        "h-9 min-w-[2.5rem] rounded-full border px-3 text-[13px] font-bold transition-colors",
+                        "h-9 min-w-[2.5rem] rounded-full border px-3 type-chip transition-colors",
                         addDraft.ironFrom === n
                           ? "border-primary bg-primary text-primary-foreground"
                           : "border-border bg-muted text-foreground active:opacity-80",
@@ -1078,7 +1078,7 @@ function BagSection() {
                     <button key={n} type="button"
                       onClick={() => setAddDraft({ ...addDraft, ironTo: n })}
                       className={cn(
-                        "h-9 min-w-[2.5rem] rounded-full border px-3 text-[13px] font-bold transition-colors",
+                        "h-9 min-w-[2.5rem] rounded-full border px-3 type-chip transition-colors",
                         addDraft.ironTo === n
                           ? "border-primary bg-primary text-primary-foreground"
                           : "border-border bg-muted text-foreground active:opacity-80",
@@ -1215,7 +1215,7 @@ function YardageSection() {
       {/* Slim Dial in button and the display switch, in place of the old big card */}
       <DialInButton clubs={clubs} className="w-full" />
       <div className="flex items-center justify-between gap-3 rounded-[14px] border border-border bg-card px-4 py-2">
-        <span className="text-[15px] font-bold">Yardage display</span>
+        <span className="type-item">Yardage display</span>
         <RoundingToggle />
       </div>
       <p className="pt-3 text-muted-foreground type-label">Quick setup</p>
@@ -1250,7 +1250,7 @@ function YardageSection() {
                 )}
               >
                 <td className="sticky left-0 z-10 bg-card px-4 py-2">
-                  <p className="font-semibold leading-none">{club.name}</p>
+                  <p className="text-[15px] font-semibold leading-none">{club.name}</p>
                   <p className="mt-0.5 text-[13px] text-muted-foreground">{TYPE_LABELS[club.type]}</p>
                 </td>
                 {SWING_COLS.map((col) => (

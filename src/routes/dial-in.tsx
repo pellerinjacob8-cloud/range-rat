@@ -118,7 +118,7 @@ function DialInPage() {
             {/* Progress */}
             <div className="mt-6 rounded-[22px] border border-border bg-card p-4">
               <div className="flex items-baseline justify-between">
-                <p className="text-[15px] font-bold">
+                <p className="type-item">
                   {allDone ? "Every club dialed in" : `${dialedCount} of ${clubs.length} clubs dialed in`}
                 </p>
                 <p className="text-[13px] font-semibold tabular-nums text-muted-foreground">{Math.round(pct)}%</p>
@@ -179,7 +179,7 @@ function DialInPage() {
               className="mt-5 flex w-full items-center justify-between rounded-[18px] border border-border bg-card px-4 py-3.5 text-left active:bg-muted"
             >
               <span>
-                <span className="block text-[15px] font-bold">Quick setup</span>
+                <span className="block type-item">Quick setup</span>
                 <span className="block text-[13px] text-muted-foreground">Already know your numbers? Type them in, about a minute.</span>
               </span>
               <ChevronRight className="h-5 w-5 text-muted-foreground" />
@@ -525,7 +525,7 @@ function ClubView({ club, index, total, swing, yardages, dialIns, nextClub, onSw
             >
               <Lock className="h-4 w-4 shrink-0 text-gold" />
               <span className="flex-1">
-                <span className="block text-[15px] font-bold">See {club.name} over time</span>
+                <span className="block type-item">See {club.name} over time</span>
                 <span className="block text-[13px] text-muted-foreground">Every dial in is kept. Pro shows how your numbers change.</span>
               </span>
               <ChevronRight className="h-5 w-5 text-muted-foreground" />

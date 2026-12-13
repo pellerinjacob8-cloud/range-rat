@@ -960,7 +960,7 @@ function PracticePage() {
                         }}
                         aria-pressed={active}
                         className={cn(
-                          "inline-flex h-10 items-center gap-1.5 rounded-full border px-4 text-[13px] font-bold transition-colors",
+                          "inline-flex h-10 items-center gap-1.5 rounded-full border px-4 type-chip transition-colors",
                           active
                             ? "border-primary bg-primary text-primary-foreground"
                             : locked
@@ -1105,7 +1105,7 @@ function PracticePage() {
                         onClick={() => setBallsPick(c.key)}
                         aria-pressed={active}
                         className={cn(
-                          "inline-flex h-10 min-w-[48px] items-center justify-center rounded-full border px-4 text-[13px] font-bold tabular-nums transition-colors",
+                          "inline-flex h-10 min-w-[48px] items-center justify-center rounded-full border px-4 type-chip tabular-nums transition-colors",
                           active
                             ? "border-primary bg-primary text-primary-foreground"
                             : isLast
@@ -1156,7 +1156,7 @@ function PracticePage() {
                 className="flex w-full items-center justify-between gap-3 px-4 py-3.5 text-left"
               >
                 <span className="min-w-0">
-                  <span className="block text-[15px] font-bold">Adjust</span>
+                  <span className="block type-item">Adjust</span>
                   <span className="block truncate text-[13px] text-muted-foreground">
                     {[
                       isStandard ? (length === "full" ? "Full session" : "Quick") : null,
@@ -1188,7 +1188,7 @@ function PracticePage() {
                           active ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card active:bg-muted",
                         )}
                       >
-                        <p className="text-[15px] font-bold">{opt.label}</p>
+                        <p className="type-item">{opt.label}</p>
                         <p className={cn("mt-0.5 text-[13px]", active ? "text-primary-foreground/75" : "text-muted-foreground")}>{opt.sub}</p>
                       </button>
                     );
@@ -1225,7 +1225,7 @@ function PracticePage() {
                               {active ? <Check className="h-3 w-3" /> : <Plus className="h-3 w-3 text-muted-foreground" />}
                             </span>
                             <span className="min-w-0">
-                              <span className="block text-[15px] font-bold leading-tight">{a.label}</span>
+                              <span className="block type-item leading-tight">{a.label}</span>
                               <span className="mt-0.5 block text-[13px] leading-snug text-muted-foreground">{a.sub}</span>
                             </span>
                           </button>
@@ -1248,7 +1248,7 @@ function PracticePage() {
                           onClick={() => setLevelOverride(l)}
                           aria-pressed={active}
                           className={cn(
-                            "h-10 rounded-full px-5 text-[13px] font-bold transition-colors",
+                            "h-10 rounded-full px-5 type-chip transition-colors",
                             active ? "bg-primary text-primary-foreground" : "text-muted-foreground active:bg-muted",
                           )}
                         >
@@ -1390,18 +1390,18 @@ function RangeCompletionView({
         {done.scores.length > 0 && (
           <div className="mt-6 w-full rounded-2xl border border-border bg-card px-4 py-4 text-left">
             <p className="type-card">{passLine(done.scores)}</p>
-            <p className="mt-1 text-[15px] font-bold tabular-nums text-primary">{scoredShotsLine(done.scores)}</p>
+            <p className="mt-1 type-item tabular-nums text-primary">{scoredShotsLine(done.scores)}</p>
             {holedLine(done.scores) && (
-              <p className="mt-0.5 text-[15px] font-bold tabular-nums text-primary">{holedLine(done.scores)}</p>
+              <p className="mt-0.5 type-item tabular-nums text-primary">{holedLine(done.scores)}</p>
             )}
             <ul className="mt-3 divide-y divide-border">
               {done.scores.map((b, i) => (
                 <li key={i} className="flex items-center gap-3 py-2.5">
                   <div className="min-w-0 flex-1">
-                    <p className="truncate text-[15px] font-bold">{b.club}</p>
+                    <p className="truncate type-item">{b.club}</p>
                     <p className="truncate text-[13px] text-muted-foreground">{b.target || b.cue}</p>
                   </div>
-                  <p className="shrink-0 text-[15px] font-bold tabular-nums">{b.hits} of {b.balls}</p>
+                  <p className="shrink-0 type-item tabular-nums">{b.hits} of {b.balls}</p>
                   <span
                     className={cn(
                       "w-[64px] shrink-0 rounded-full py-1 text-center type-chip",
@@ -1677,7 +1677,7 @@ function PuttingBuilder({
                       : "border-border bg-card active:bg-muted",
                   )}
                 >
-                  <p className="text-[15px] font-bold">{m.label}</p>
+                  <p className="type-item">{m.label}</p>
                   <p className={cn("mt-0.5 text-[13px]", active ? "text-primary-foreground/80" : "text-muted-foreground")}>
                     {m.blurb}
                   </p>
@@ -1710,7 +1710,7 @@ function PuttingBuilder({
                 >
                   <div className="flex items-center gap-2">
                     <Trophy className={cn("h-4 w-4 shrink-0", active ? "text-primary-foreground" : "text-primary")} />
-                    <p className="text-[15px] font-bold">{m.label}</p>
+                    <p className="type-item">{m.label}</p>
                   </div>
                   <p className={cn("mt-0.5 text-[13px]", active ? "text-primary-foreground/80" : "text-muted-foreground")}>
                     {m.blurb}

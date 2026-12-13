@@ -495,7 +495,7 @@ function ShotFlow({ scored, onScored, onBack, onQuit, restoredInput, monitor = f
           >
             <Repeat2 className="h-5 w-5 text-primary shrink-0" />
             <span className="min-w-0">
-              <span className="block text-[15px] font-bold text-primary">Same as last shot</span>
+              <span className="block type-item text-primary">Same as last shot</span>
               <span className="block text-[13px] text-muted-foreground truncate">{describeInput(prevScored.input)}</span>
             </span>
           </button>
@@ -655,7 +655,7 @@ function ResultsView({ attempt, isPro, onDone }: { attempt: CombineAttempt; isPr
           >
             <Zap className="h-5 w-5 shrink-0 text-gold" />
             <span className="flex-1">
-              <span className="block text-[15px] font-bold text-foreground">Retake, track your trend, beat your best</span>
+              <span className="block type-item text-foreground">Retake, track your trend, beat your best</span>
               <span className="block text-[13px] text-muted-foreground">Retakes and Combine history are Pro. From $4.99/mo.</span>
             </span>
             <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />

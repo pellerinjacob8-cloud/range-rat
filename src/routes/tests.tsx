@@ -864,7 +864,7 @@ function YourTests({ custom, isPro, onPreview }: { custom: CustomProps; isPro: b
         onClick={() => (locked ? setProOpen(true) : navigate({ to: "/custom-session", search: { mode: "test" } }))}
         className="w-full rounded-[22px] border-2 border-dashed border-border px-4 py-4 text-left active:bg-muted"
       >
-        <span className="flex items-center gap-2 text-[15px] font-bold">
+        <span className="flex items-center gap-2 type-item">
           {locked ? <Zap className="h-4 w-4 text-gold" /> : <Plus className="h-4 w-4 text-primary" />}
           Build a test
         </span>
@@ -999,7 +999,7 @@ function CustomResultsView({ attempt, run, attempts, isPro, onAgain, onDone }: {
 
         {ch && (
           <div className="mt-4 rounded-2xl border border-gold-border bg-gold-bg px-4 py-3">
-            <p className="text-[15px] font-bold">
+            <p className="type-item">
               {attempt.hits > ch.hits ? `You beat ${who} by ${attempt.hits - ch.hits}.` : attempt.hits === ch.hits ? `You tied ${who}.` : `${ch.sender || "They"} won by ${ch.hits - attempt.hits}.`}
             </p>
             <p className="mt-0.5 text-[13px] text-muted-foreground tabular-nums">{ch.sender || "Their score"}: {ch.hits}/{ch.total} · You: {attempt.hits}/{attempt.total}</p>
@@ -1011,10 +1011,10 @@ function CustomResultsView({ attempt, run, attempts, isPro, onAgain, onDone }: {
             <div key={i} className="flex items-center gap-3 border-b border-border py-3 last:border-b-0">
               <span className="w-5 shrink-0 font-stats text-[16px] tabular-nums text-muted-foreground">{i + 1}</span>
               <div className="min-w-0 flex-1">
-                <p className="truncate text-[15px] font-bold">{b.club}</p>
+                <p className="truncate type-item">{b.club}</p>
                 <p className="truncate text-[13px] text-muted-foreground">{b.target || b.cue} · pass {b.need}</p>
               </div>
-              <p className="shrink-0 text-[15px] font-bold tabular-nums">{b.hits}/{b.balls}</p>
+              <p className="shrink-0 type-item tabular-nums">{b.hits}/{b.balls}</p>
               <span className={cn(
                 "w-[58px] shrink-0 rounded-full py-1 text-center type-chip",
                 blockPassed(b) ? "bg-ok/15 text-ok" : "bg-muted text-muted-foreground",
@@ -1035,7 +1035,7 @@ function CustomResultsView({ attempt, run, attempts, isPro, onAgain, onDone }: {
               <Zap className="h-4 w-4 text-gold" />
             </div>
             <div className="min-w-0 flex-1">
-              <p className="text-[15px] font-bold">Is it getting better?</p>
+              <p className="type-item">Is it getting better?</p>
               <p className="text-[13px] text-muted-foreground mt-0.5">Pro tracks every run of your tests: trend, best and history.</p>
             </div>
             <ChevronRight className="h-4 w-4 text-muted-foreground shrink-0" />
@@ -1098,7 +1098,7 @@ export function CustomTestProgress({ attempts }: { attempts: CustomTestAttempt[]
       )}
       <div className="rounded-[22px] border border-border bg-card p-4">
         <div className="flex items-baseline justify-between gap-3">
-          <p className="truncate text-[15px] font-bold">{latest.name}</p>
+          <p className="truncate type-item">{latest.name}</p>
           <p className="shrink-0 text-[13px] font-semibold text-muted-foreground">% hit</p>
         </div>
         <TrendChart points={pcts.slice(-12)} />
@@ -1109,7 +1109,7 @@ export function CustomTestProgress({ attempts }: { attempts: CustomTestAttempt[]
         </div>
       </div>
       <div className="rounded-[22px] border border-border bg-card overflow-hidden">
-        <p className="px-4 pt-3.5 pb-2 text-[15px] font-bold">History</p>
+        <p className="px-4 pt-3.5 pb-2 type-item">History</p>
         {[...list].reverse().slice(0, 10).map((a) => (
           <div key={a.id} className="flex items-center gap-3 border-t border-border px-4 py-2.5">
             <div className="min-w-0 flex-1">
@@ -1714,7 +1714,7 @@ function ResultsView({ attempt, attempts, isPro, onAgain, onDone }: {
               <Zap className="h-4 w-4 text-gold" />
             </div>
             <div className="min-w-0 flex-1">
-              <p className="text-[15px] font-bold">Is it getting tighter?</p>
+              <p className="type-item">Is it getting tighter?</p>
               <p className="text-[13px] text-muted-foreground mt-0.5">Pro tracks every test: trend, carry spread and your miss pattern over time.</p>
             </div>
             <ChevronRight className="h-4 w-4 text-muted-foreground shrink-0" />
@@ -1886,7 +1886,7 @@ export function ProgressSection({ attempts, combine, isPro }: { attempts: TestAt
           <div className="flex h-11 w-11 items-center justify-center rounded-2xl border border-gold-border bg-gold-bg">
             <Lock className="h-5 w-5 text-gold" />
           </div>
-          <p className="mt-2 text-[15px] font-bold">See your trend over time</p>
+          <p className="mt-2 type-item">See your trend over time</p>
           <p className="mt-1 text-[13px] text-muted-foreground">Every test and Combine saved, per club, with carry spread and miss pattern.</p>
           <button
             type="button"
@@ -1957,7 +1957,7 @@ export function ProgressSection({ attempts, combine, isPro }: { attempts: TestAt
 
       <div className="rounded-[22px] border border-border bg-card p-4">
         <div className="flex items-baseline justify-between">
-          <p className="text-[15px] font-bold">{first.testId === "ladder" ? def.name : `${def.name} · ${first.club}`}</p>
+          <p className="type-item">{first.testId === "ladder" ? def.name : `${def.name} · ${first.club}`}</p>
           <p className="text-[13px] font-semibold text-muted-foreground">% in</p>
         </div>
         <TrendChart points={pcts.slice(-12)} short={list.slice(-12).map((a) => !isFullLength(a))} pass={Math.round(def.passPct * 100)} />
@@ -1978,7 +1978,7 @@ export function ProgressSection({ attempts, combine, isPro }: { attempts: TestAt
       {spreads.length >= 2 && (
         <div className="rounded-[22px] border border-border bg-card p-4">
           <div className="flex items-baseline justify-between">
-            <p className="text-[15px] font-bold">Carry spread</p>
+            <p className="type-item">Carry spread</p>
             <p className="text-[13px] font-semibold text-muted-foreground">yds, lower is better</p>
           </div>
           <TrendChart points={spreads.slice(-12)} invert />
@@ -1989,13 +1989,13 @@ export function ProgressSection({ attempts, combine, isPro }: { attempts: TestAt
       )}
 
       <div className="rounded-[22px] border border-border bg-card p-4">
-        <p className="text-[15px] font-bold">Miss pattern, all tests</p>
+        <p className="type-item">Miss pattern, all tests</p>
         <MissCompass misses={all.misses} hits={all.hits} fairway={first.testId === "fairway"} />
         {pattern && <p className="mt-3 text-[15px] font-semibold">{pattern}</p>}
       </div>
 
       <div className="rounded-[22px] border border-border bg-card overflow-hidden">
-        <p className="px-4 pt-3.5 pb-2 text-[15px] font-bold">History</p>
+        <p className="px-4 pt-3.5 pb-2 type-item">History</p>
         {[...list].reverse().slice(0, 10).map((a) => (
           <div key={a.id} className="flex items-center gap-3 border-t border-border px-4 py-2.5">
             <div className="min-w-0 flex-1">
@@ -2021,7 +2021,7 @@ function CombineTrend({ attempts }: { attempts: CombineAttempt[] }) {
   return (
     <div className="rounded-[22px] border border-border bg-card p-4">
       <div className="flex items-baseline justify-between">
-        <p className="text-[15px] font-bold">Combine score</p>
+        <p className="type-item">Combine score</p>
         <p className="text-[13px] font-semibold text-muted-foreground">out of 100</p>
       </div>
       <TrendChart points={scores.slice(-12)} />

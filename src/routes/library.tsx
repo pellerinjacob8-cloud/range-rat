@@ -85,7 +85,7 @@ function LibraryList() {
             <div key={e.id} className="rounded-2xl border border-border bg-card px-4 py-4">
               <div className="flex items-start gap-3">
                 <div className="min-w-0 flex-1">
-                  <p className="font-semibold leading-snug">{e.name}</p>
+                  <p className="text-[15px] font-semibold leading-snug">{e.name}</p>
                   <p className="mt-1 text-[13px] text-muted-foreground">
                     {levelLabel(e.level)} · {e.totalBalls} balls · {e.blocks.length} block{e.blocks.length !== 1 ? "s" : ""}
                   </p>

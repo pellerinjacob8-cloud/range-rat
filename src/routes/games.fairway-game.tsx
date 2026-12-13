@@ -659,7 +659,7 @@ function ShotOrderCard({
           : "border-border bg-card text-foreground active:bg-muted",
       )}
     >
-      <p className={cn("text-[15px] font-bold", active ? "text-white" : "text-foreground")}>{label}</p>
+      <p className={cn("type-item", active ? "text-white" : "text-foreground")}>{label}</p>
       <p className={cn("mt-1 text-[11px] leading-snug", active ? "text-white/75" : "text-muted-foreground")}>
         {description}
       </p>
