@@ -5,6 +5,8 @@ import { ProModal } from "@/components/ProModal";
 import { useMemo, useState, useEffect, useRef } from "react";
 import { BlockSessionView } from "@/components/BlockSessionView";
 import { BlockPreview, StartButtons } from "@/components/SessionStart";
+import { PreviewSheet, minutesLabel, roughMinutes, type PreviewData } from "@/components/PreviewSheet";
+import type { RunMode } from "@/lib/runMode";
 import { SimReport } from "@/components/SimEntry";
 import { allSimShots, type BlockShots } from "@/lib/simShots";
 import { Bookmark, BookmarkCheck, Check, ChevronDown, ChevronRight, Flame, Gamepad2, Lock, Library, MoreHorizontal, Pencil, Plus, RotateCcw, Ruler, Share, Sparkles, Star, Trash2, Trophy, Zap } from "lucide-react";
@@ -1950,6 +1952,7 @@ function CustomSessionsTab({
   const { isPro } = useAuth();
   const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
   const [proOpen, setProOpen] = useState(false);
+  const [preview, setPreview] = useState<PreviewData | null>(null);
 
   // Free accounts can keep FREE_CUSTOM_LIMIT custom sessions; Pro is unlimited.
   const atFreeLimit = !isPro && sessions.length >= FREE_CUSTOM_LIMIT;
@@ -2033,11 +2036,12 @@ function CustomSessionsTab({
                 </div>
               )}
               <BlockPreview drills={fav.session} />
-              <StartButtons onStart={() => onRun(fav)} className="mt-3" />
+              <StartButtons onStart={(mode) => setPreview(sessionPreview(fav, "Your session", mode, scoreHistory, () => onRun(fav)))} className="mt-3" />
             </div>
           );
         })
       )}
+      <PreviewSheet data={preview} onClose={() => setPreview(null)} />
       <ProModal
         open={proOpen}
         onClose={() => setProOpen(false)}
@@ -2176,6 +2180,38 @@ type ScoreHistory = { completedAt: string; scores: SavedBlockScores }[];
 
 // Last and best result for a saved session with scored blocks. Best compares
 // blocks passed, then total hits.
+// "Last (Dec 9): 3 of 5 passed · Best: 4 of 5 passed", or null before a scored run
+function scoreHistoryText(favId: string, history: ScoreHistory): string | null {
+  const runs = history.filter((h) => h.scores.source === favId);
+  if (runs.length === 0) return null;
+  const last = runs[0];
+  const rank = (r: SavedBlockScores) => r.blocks.filter(passed).length * 1000 + r.blocks.reduce((s, b) => s + b.hits, 0);
+  const best = runs.reduce((a, b) => (rank(b.scores) > rank(a.scores) ? b : a));
+  const short = (r: SavedBlockScores) => `${r.blocks.filter(passed).length} of ${r.blocks.length} passed`;
+  const date = new Date(last.completedAt).toLocaleDateString("en-US", { month: "short", day: "numeric" });
+  return `Last (${date}): ${short(last.scores)}${runs.length > 1 ? ` · Best: ${short(best.scores)}` : ""}`;
+}
+
+// The quick look before a saved session starts, in the mode that was tapped.
+function sessionPreview(fav: Favorite, eyebrow: string, mode: RunMode, history: ScoreHistory, onStart: () => void): PreviewData {
+  const balls = fav.session.filter((d) => (d.unit ?? "balls") === "balls").reduce((n, d) => n + d.balls, 0);
+  const scored = fav.session.filter((d) => d.score).length;
+  return {
+    eyebrow,
+    title: fav.name,
+    facts: [
+      { label: "Blocks", value: String(fav.session.length) },
+      { label: "Balls", value: String(balls) },
+      { label: "Scored", value: scored ? `${scored} block${scored !== 1 ? "s" : ""}` : "None" },
+      { label: "Time", value: minutesLabel(roughMinutes(fav.session)) },
+    ],
+    history: scoreHistoryText(fav.id, history),
+    blocks: fav.session,
+    startLabel: mode === "checklist" ? "Start checklist" : "Start guided",
+    onStart,
+  };
+}
+
 function ScoreHistoryLine({ favId, history }: { favId: string; history: ScoreHistory }) {
   const runs = history.filter((h) => h.scores.source === favId);
   if (runs.length === 0) return null;
@@ -2208,6 +2244,7 @@ function SavedTab({
   scoreHistory: ScoreHistory;
 }) {
   const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
+  const [preview, setPreview] = useState<PreviewData | null>(null);
 
   if (favorites.length === 0) {
     return (
@@ -2288,9 +2325,10 @@ function SavedTab({
             </div>
           </div>
           <BlockPreview drills={fav.session} />
-          <StartButtons onStart={() => onRun(fav)} className="mt-3" />
+          <StartButtons onStart={(mode) => setPreview(sessionPreview(fav, "Saved session", mode, scoreHistory, () => onRun(fav)))} className="mt-3" />
         </div>
       ))}
+      <PreviewSheet data={preview} onClose={() => setPreview(null)} />
     </div>
   );
 }

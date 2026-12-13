@@ -987,7 +987,12 @@ function AddBlockSheet({
         : value.club !== "";
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent side="bottom" className="mx-auto flex max-h-[92dvh] max-w-[430px] flex-col gap-0 rounded-t-[24px] p-0">
+      {/* Still a bottom sheet, with the Start menu's soft dim, blur and card look. */}
+      <SheetContent
+        side="bottom"
+        overlayClassName="bg-black/40 backdrop-blur-[6px]"
+        className="mx-auto flex max-h-[92dvh] max-w-[430px] flex-col gap-0 rounded-t-[28px] border-0 p-0 shadow-[0_-18px_50px_-20px_rgba(0,0,0,0.45)]"
+      >
         <div className="px-5 pt-5 pb-2">
           <SheetTitle className="type-card">Add a block</SheetTitle>
           <SheetDescription className="sr-only">Pick full swing, putting or chipping, then add the block to your {isTest ? "test" : "session"}.</SheetDescription>

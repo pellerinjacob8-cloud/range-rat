@@ -69,7 +69,7 @@ export function BlockPreview({ drills }: { drills: SessionDrill[] }) {
   );
 }
 
-function BlockList({ drills }: { drills: SessionDrill[] }) {
+export function BlockList({ drills }: { drills: SessionDrill[] }) {
   const [, roundYds] = useYardRounding();
   return (
         <ol className="mt-2 divide-y divide-border rounded-[12px] border border-border bg-background animate-in fade-in duration-200">
