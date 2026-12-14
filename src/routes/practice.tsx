@@ -6,7 +6,7 @@ import { useMemo, useState, useEffect, useRef } from "react";
 import { BlockSessionView } from "@/components/BlockSessionView";
 import { BlockPreview, StartButtons } from "@/components/SessionStart";
 import { PreviewSheet, minutesLabel, roughMinutes, type PreviewData } from "@/components/PreviewSheet";
-import type { RunMode } from "@/lib/runMode";
+import { loadRunMode, type RunMode } from "@/lib/runMode";
 import { SimReport } from "@/components/SimEntry";
 import { allSimShots, type BlockShots } from "@/lib/simShots";
 import { Bookmark, BookmarkCheck, Check, ChevronDown, ChevronRight, Flame, Gamepad2, Lock, Library, MoreHorizontal, Pencil, Plus, RotateCcw, Ruler, Share, Sparkles, Star, Trash2, Trophy, Zap } from "lucide-react";
@@ -77,7 +77,7 @@ import { loadProfileName } from "@/lib/profile";
 import { cn } from "@/lib/utils";
 import { loadSharedSession, shareSession, SHARE_CODE_RE } from "@/lib/sessionShare";
 import { FOR_YOU_BUCKET, freePlanThisWeek, usedForYouThisWeek } from "@/lib/freeTaste";
-import { loadUsual, saveUsual } from "@/lib/usual";
+import { loadUsual, saveUsual, type Usual } from "@/lib/usual";
 import { PRACTICE_AREAS, YOUR_SESSIONS } from "@/components/PracticeAreas";
 import { NavCard, SOFT_TILE } from "@/components/NavCard";
 import { LibraryLink, useLibrarySave } from "@/components/library/LibraryButtons";
@@ -630,6 +630,7 @@ function PracticePage() {
   // it needs has loaded. A session in progress resumes instead. The param is
   // cleared either way so a refresh doesn't start it again.
   const usualHandled = useRef(false);
+  const [usualPreview, setUsualPreview] = useState<Usual | null>(null);
   // Once the param is cleared, the next ?usual=1 (the picker's Your usual card) can run again
   useEffect(() => { if (!usual) usualHandled.current = false; }, [usual]);
   useEffect(() => {
@@ -649,10 +650,15 @@ function PracticePage() {
     navigate({ to: "/practice", search: {}, replace: true });
     if (busy) return;
     if (!u) { setAreaView("range"); return; }
-    if (u.kind === "plan") { setAreaView("range"); setPracticeTab("build"); startPlan(); return; }
+    // Show the preview first (every block, balls, time, last and best);
+    // Start in the sheet runs it, Not now leaves the golfer on that tab.
+    if (u.kind === "plan") { setAreaView("range"); setPracticeTab("build"); setUsualPreview(u); return; }
     const fav = favorites.find((f) => f.id === u.id);
-    if (fav) startFavorite(fav, fav.sessionInput === null ? "custom" : "saved");
-    else {
+    if (fav) {
+      setAreaView("range");
+      setPracticeTab(fav.sessionInput === null ? "mine" : "saved");
+      setUsualPreview(u);
+    } else {
       setAreaView("range");
       setPracticeTab("mine");
       toast("That session isn't saved anymore. Pick another one here.");
@@ -830,6 +836,35 @@ function PracticePage() {
 
   const planBalls = totalBalls(plan);
   const planMinutes = estimateMinutes(plan);
+
+  // Your usual (Home, Start menu): the same preview as saved sessions and
+  // tests, built from what Start will actually run.
+  const usualPreviewData = (): PreviewData | null => {
+    const u = usualPreview;
+    if (!u) return null;
+    if (u.kind === "favorite") {
+      const fav = favorites.find((f) => f.id === u.id);
+      if (!fav) return null;
+      const source: RunSource = fav.sessionInput === null ? "custom" : "saved";
+      return sessionPreview(fav, "Your usual", loadRunMode(), scoreHistory, () => startFavorite(fav, source));
+    }
+    if (plan.length === 0) return null;
+    const drills = blocksToDrills(plan);
+    const info = PLANS.find((p) => p.value === plan_);
+    return {
+      eyebrow: "Your usual",
+      title: isStandard ? (length === "quick" ? "Quick session" : "Full session") : info?.label ?? "Practice",
+      sub: info?.blurb,
+      facts: [
+        { label: "Blocks", value: String(plan.length) },
+        { label: "Balls", value: String(planBalls) },
+        { label: "Scored", value: "None" },
+        { label: "Time", value: minutesLabel(roughMinutes(drills)) },
+      ],
+      blocks: drills,
+      onStart: startPlan,
+    };
+  };
   const toggleAddOn = (a: AddOn) =>
     setAddOns((prev) => (prev.includes(a) ? prev.filter((x) => x !== a) : [...prev, a]));
 
@@ -1321,6 +1356,7 @@ function PracticePage() {
         onClose={() => setProOpen(false)}
         reason={proText || undefined}
       />
+      <PreviewSheet data={usualPreviewData()} onClose={() => setUsualPreview(null)} />
     </AppShell>
   );
 }

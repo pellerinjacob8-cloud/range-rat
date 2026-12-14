@@ -519,12 +519,12 @@ export function BlockSessionView({ blocks, index, onIndexChange, taps, onTapsCha
                 : "Nothing has been hit yet."}
             </AlertDialogDescription>
           </AlertDialogHeader>
-          <AlertDialogFooter className="gap-2">
+          <AlertDialogFooter className="grid grid-cols-2 gap-2 sm:grid sm:space-x-0">
             {ballsHit > 0 && (
               <button
                 type="button"
                 onClick={() => { setEndOpen(false); onFinish(safeIndex); }}
-                className="type-button h-11 rounded-xl bg-primary px-4 text-primary-foreground active:opacity-90"
+                className="type-button col-span-2 h-11 w-full whitespace-nowrap rounded-xl bg-primary px-4 text-primary-foreground active:opacity-90"
               >
                 Save and finish
               </button>
@@ -532,11 +532,11 @@ export function BlockSessionView({ blocks, index, onIndexChange, taps, onTapsCha
             <button
               type="button"
               onClick={() => { setEndOpen(false); onDiscard(); }}
-              className="type-button h-11 rounded-xl border border-border px-4 text-muted-foreground active:bg-muted"
+              className="type-button h-11 w-full whitespace-nowrap rounded-xl border border-border px-4 text-muted-foreground active:bg-muted"
             >
               Discard
             </button>
-            <AlertDialogCancel className="mt-0 h-11 rounded-xl">Keep going</AlertDialogCancel>
+            <AlertDialogCancel className="mt-0 h-11 w-full whitespace-nowrap rounded-xl sm:mt-0">Keep going</AlertDialogCancel>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
@@ -741,12 +741,12 @@ function ChecklistView({
                 : "Nothing has been checked off yet."}
             </AlertDialogDescription>
           </AlertDialogHeader>
-          <AlertDialogFooter className="gap-2">
+          <AlertDialogFooter className="grid grid-cols-2 gap-2 sm:grid sm:space-x-0">
             {doneCount > 0 && (
               <button
                 type="button"
                 onClick={() => { setEndOpen(false); finish(); }}
-                className="type-button h-11 rounded-xl bg-primary px-4 text-primary-foreground active:opacity-90"
+                className="type-button col-span-2 h-11 w-full whitespace-nowrap rounded-xl bg-primary px-4 text-primary-foreground active:opacity-90"
               >
                 Save and finish
               </button>
@@ -754,11 +754,11 @@ function ChecklistView({
             <button
               type="button"
               onClick={() => { setEndOpen(false); onDiscard(); }}
-              className="type-button h-11 rounded-xl border border-border px-4 text-muted-foreground active:bg-muted"
+              className="type-button h-11 w-full whitespace-nowrap rounded-xl border border-border px-4 text-muted-foreground active:bg-muted"
             >
               Discard
             </button>
-            <AlertDialogCancel className="mt-0 h-11 rounded-xl">Keep going</AlertDialogCancel>
+            <AlertDialogCancel className="mt-0 h-11 w-full whitespace-nowrap rounded-xl sm:mt-0">Keep going</AlertDialogCancel>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>

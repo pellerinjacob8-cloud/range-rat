@@ -16,15 +16,13 @@ import { EMAIL_FROM, EMAIL_REPLY_TO, escapeHtml } from "./_email.js";
 //                     which is when the golfer asked to cancel, even if Pro
 //                     runs to the end of the period).
 //   Signups           auth.users created_at (confirmed emails only).
-//   Free to Pro rate  Pro accounts / all accounts, against a 10% target.
+//   Pro rate          Pro accounts / all accounts.
 //   Active users      distinct users with any app_events row that week.
-//   Upgrade views     tab_viewed with tab /upgrade, plus paywall_viewed
-//                     (locked card pop-ups) and upgrade_clicked.
+//   Upgrade views     tab_viewed with tab /upgrade; taps are upgrade_clicked.
 // app_events needs "grant select on public.app_events to service_role";
-// without it those two lines say the numbers are unavailable.
+// without it those lines say the numbers are unavailable.
 
 const DAY = 24 * 60 * 60 * 1000;
-const TARGET_RATE = 10;
 
 type Admin = SupabaseClient;
 
@@ -38,11 +36,6 @@ export interface OwnerReportInput {
 
 function prevWeek(key: string, n = 1): string {
   return new Date(Date.parse(key) - 7 * n * DAY).toISOString().slice(0, 10);
-}
-
-function delta(now: number, before: number): string {
-  const d = now - before;
-  return d === 0 ? "same as last week" : `${d > 0 ? "+" : ""}${d} vs last week`;
 }
 
 function pct(n: number, d: number): number {
@@ -146,55 +139,32 @@ export async function buildOwnerReport(input: OwnerReportInput): Promise<{ subje
     loadEventWeeks(supabase, thisWeek, weekKey, adminIds),
   ]);
 
-  const lines: string[] = [];
-
-  // 1. Paying members
+  // One line per number, with last week's beside it. Pro means paying.
   const pro = proIds.size;
-  if (stripe) {
-    // Net change this week: new members minus cancellations.
-    const proLast = pro - stripe.newThis + stripe.cancelThis;
-    lines.push(`Paying members: ${pro} (${delta(pro, proLast)})`);
-    lines.push(`New Pro this week: ${stripe.newThis} (${delta(stripe.newThis, stripe.newLast)})`);
-    lines.push(`Cancellations this week: ${stripe.cancelThis} (${delta(stripe.cancelThis, stripe.cancelLast)})`);
-  } else {
-    lines.push(`Paying members: ${pro}`);
-    lines.push("New Pro and cancellations: Stripe lookup failed this week");
-  }
-  lines.push("");
-
-  // 2. Signups, this week plus the 4 before it
-  const signupsIn = (week: string) => accounts.filter(([, a]) => weekKey(a.createdAt) === week).length;
-  const signupsThis = signupsIn(thisWeek);
-  lines.push(`Signups this week: ${signupsThis} (${delta(signupsThis, signupsIn(lastWeek))})`);
-  const past = [1, 2, 3, 4].map((n) => prevWeek(thisWeek, n));
-  lines.push(`Last 4 weeks: ${past.map((w) => `${shortDate(w)}: ${signupsIn(w)}`).join(", ")}`);
-  lines.push("");
-
-  // 3. Free to Pro rate
+  const proLast = stripe ? pro - stripe.newThis + stripe.cancelThis : null;
   const total = accounts.length;
-  const rate = pct(pro, total);
-  let rateLine = `Free to Pro rate: ${rate}% (${pro} of ${total} accounts, target ${TARGET_RATE}%)`;
-  if (stripe) {
-    const totalLast = accounts.filter(([, a]) => weekKey(a.createdAt) < thisWeek).length;
-    const rateLast = pct(pro - stripe.newThis + stripe.cancelThis, totalLast);
-    const d = Math.round((rate - rateLast) * 10) / 10;
-    rateLine += d === 0 ? ", same as last week" : `, ${d > 0 ? "+" : ""}${d} pts vs last week`;
-  }
-  lines.push(rateLine);
-  lines.push("");
+  const totalLast = accounts.filter(([, a]) => weekKey(a.createdAt) < thisWeek).length;
+  const signupsIn = (week: string) => accounts.filter(([, a]) => weekKey(a.createdAt) === week).length;
+  const was = (n: number | string | null) => `(last week ${n ?? "unknown"})`;
 
-  // 4 and 5. Active users and upgrade views
-  if (events) {
-    lines.push(`Active users this week: ${events.this.active} (${delta(events.this.active, events.last.active)})`);
-    lines.push(`Upgrade page views: ${events.this.upgradeViews} (${delta(events.this.upgradeViews, events.last.upgradeViews)})`);
-    lines.push(`Locked card pop-ups: ${events.this.paywallViews} (${delta(events.this.paywallViews, events.last.paywallViews)})`);
-    lines.push(`Upgrade button taps: ${events.this.upgradeClicks} (${delta(events.this.upgradeClicks, events.last.upgradeClicks)})`);
-  } else {
-    lines.push("Active users and upgrade views: unavailable (app_events can't be read; run the grant in supabase-migration-owner-report.sql)");
-  }
-
+  const lines: string[] = [];
+  lines.push(stripe
+    ? `Pro (paying): ${pro} ${was(proLast)}, ${stripe.newThis} new ${was(stripe.newLast)}`
+    : `Pro (paying): ${pro}, new this week unknown (Stripe lookup failed)`);
+  lines.push(stripe
+    ? `Cancellations: ${stripe.cancelThis} ${was(stripe.cancelLast)}`
+    : "Cancellations: unknown (Stripe lookup failed)");
+  lines.push(`Signups: ${signupsIn(thisWeek)} ${was(signupsIn(lastWeek))}`);
+  lines.push(events
+    ? `Upgrade views: ${events.this.upgradeViews} ${was(events.last.upgradeViews)}, taps: ${events.this.upgradeClicks} ${was(events.last.upgradeClicks)}`
+    : "Upgrade views and taps: unavailable (app_events can't be read)");
+  lines.push(`Pro rate: ${pct(pro, total)}% of accounts ${was(proLast === null ? null : `${pct(proLast, totalLast)}%`)}`);
+  lines.push(`Accounts: ${total} ${was(totalLast)}`);
+  lines.push(events
+    ? `Active this week: ${events.this.active} ${was(events.last.active)}`
+    : "Active this week: unavailable (app_events can't be read)");
   lines.push("");
-  lines.push(`Week of ${shortDate(thisWeek)}, Monday to Sunday Eastern. Your admin account is left out.`);
+  lines.push(`Week of ${shortDate(thisWeek)}, Monday to Sunday Eastern. Admin accounts left out.`);
 
   return { subject: `Range Rat numbers, week of ${shortDate(thisWeek)}`, text: lines.join("\n") };
 }
