@@ -65,7 +65,7 @@ export function TrainingAidsSection() {
             onKeyDown={(e) => { if (e.key === "Enter") add(); }}
             placeholder="e.g. Alignment sticks"
             maxLength={MAX_AID_LENGTH}
-            className="h-11 min-w-0 flex-1 rounded-[12px] border border-border bg-background px-3 text-[15px] outline-none focus:border-primary"
+            className="h-11 min-w-0 flex-1 rounded-[14px] border border-border bg-background px-3 text-[15px] outline-none focus:border-primary"
           />
           <button
             type="button"

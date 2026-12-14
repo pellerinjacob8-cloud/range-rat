@@ -455,7 +455,7 @@ function ShotFlow({ scored, onScored, onBack, onQuit, restoredInput, monitor = f
 
         {/* Category transition notice */}
         {newCategory && (
-          <div className="mt-3 rounded-xl border border-primary/30 bg-primary/5 px-4 py-2.5">
+          <div className="mt-3 rounded-[14px] border border-primary/30 bg-primary/5 px-4 py-2.5">
             <p className="text-[13px] font-bold text-primary">
               Now: {CATEGORY_LABELS[shot.category]}
             </p>

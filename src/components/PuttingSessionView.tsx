@@ -181,7 +181,7 @@ export function PuttingSessionView({
 
           <div className="mt-6 w-full space-y-2">
             {lastStation.sets.map((s, i) => (
-              <div key={i} className="rounded-xl border border-border bg-card px-4 py-3 flex items-center gap-3">
+              <div key={i} className="rounded-[22px] border border-border bg-card px-4 py-3 flex items-center gap-3">
                 <p className="text-muted-foreground shrink-0 w-12 text-left type-label">Set {i + 1}</p>
                 <div className="flex-1 flex justify-center">
                   <BallRow makes={s.makes} ballCount={s.ballCount} />
@@ -199,7 +199,7 @@ export function PuttingSessionView({
           <div className="mt-8 w-full">
             <Button
               onClick={() => { setShowStationSummary(false); setLastStation(null); }}
-              className="h-14 w-full rounded-xl"
+              className="h-14 w-full rounded-[14px]"
             >
               {isFinalPlannedStation && !isUnlimited ? "See Results" : "Move to Next Station"}
             </Button>
@@ -222,13 +222,13 @@ export function PuttingSessionView({
             <p className="mt-1 text-muted-foreground type-label">{summary.pct}% so far</p>
           </div>
           <div className="mt-8 w-full space-y-3">
-            <Button onClick={extendLadder} className="h-14 w-full rounded-xl">
+            <Button onClick={extendLadder} className="h-14 w-full rounded-[14px]">
               Keep Going
             </Button>
             <button
               type="button"
               onClick={() => onFinish(results)}
-              className="h-12 w-full rounded-xl border border-border bg-card text-muted-foreground transition active:bg-muted type-button"
+              className="h-12 w-full rounded-[14px] border border-border bg-card text-muted-foreground transition active:bg-muted type-button"
             >
               Finish Session
             </button>
@@ -371,7 +371,7 @@ export function PuttingSessionView({
                   onClick={() => tapMakes(n)}
                   aria-pressed={pending === n}
                   className={cn(
-                    "h-16 rounded-xl border-2 font-stats text-[24px] tabular-nums transition-colors",
+                    "h-16 rounded-[14px] border-2 font-stats text-[24px] tabular-nums transition-colors",
                     pending === n
                       ? "border-primary bg-primary text-primary-foreground"
                       : "border-border bg-card text-foreground active:border-primary active:bg-primary active:text-primary-foreground",
@@ -386,7 +386,7 @@ export function PuttingSessionView({
               onClick={() => tapMakes(0)}
               aria-pressed={pending === 0}
               className={cn(
-                "h-12 w-full rounded-xl border-2 transition-colors type-chip",
+                "h-12 w-full rounded-[14px] border-2 transition-colors type-chip",
                 pending === 0
                   ? "border-primary bg-primary text-primary-foreground"
                   : "border-dashed border-border bg-transparent text-muted-foreground active:bg-muted",

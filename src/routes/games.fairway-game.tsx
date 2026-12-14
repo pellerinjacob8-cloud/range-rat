@@ -294,7 +294,7 @@ function HandoffView({
 
 function Stat({ label, value }: { label: string; value: string }) {
   return (
-    <div className="rounded-xl bg-muted/40 p-3">
+    <div className="rounded-[14px] bg-muted/40 p-3">
       <p className="text-muted-foreground type-tag">
         {label}
       </p>
@@ -524,7 +524,7 @@ function SetupView({ onStart }: { onStart: (c: MatchConfig) => void }) {
     <AppShell showBack>
       <div className="pt-2">
         <div className="flex items-center gap-3">
-          <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-primary text-primary-foreground">
+          <div className="flex h-12 w-12 items-center justify-center rounded-[14px] bg-primary text-primary-foreground">
             <Target className="h-6 w-6" />
           </div>
           <div>

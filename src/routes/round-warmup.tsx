@@ -209,7 +209,7 @@ function RoundWarmUpPage() {
             <select
               value={pickerHour}
               onChange={(e) => setPickerHour(e.target.value)}
-              className="flex-1 rounded-xl border border-border bg-muted py-3 text-center text-xl font-bold text-foreground outline-none focus:border-primary"
+              className="flex-1 rounded-[14px] border border-border bg-background py-3 text-center text-xl font-bold text-foreground outline-none focus:border-primary"
             >
               {HOURS.map((h) => (
                 <option key={h} value={h}>{h.padStart(2, "0")}</option>
@@ -218,7 +218,7 @@ function RoundWarmUpPage() {
             <select
               value={pickerMinute}
               onChange={(e) => setPickerMinute(e.target.value)}
-              className="flex-1 rounded-xl border border-border bg-muted py-3 text-center text-xl font-bold text-foreground outline-none focus:border-primary"
+              className="flex-1 rounded-[14px] border border-border bg-background py-3 text-center text-xl font-bold text-foreground outline-none focus:border-primary"
             >
               {MINUTES.map((m) => (
                 <option key={m} value={m}>{m}</option>
@@ -227,7 +227,7 @@ function RoundWarmUpPage() {
             <select
               value={pickerAmPm}
               onChange={(e) => setPickerAmPm(e.target.value as "AM" | "PM")}
-              className="w-24 rounded-xl border border-border bg-muted py-3 text-center text-xl font-bold text-foreground outline-none focus:border-primary"
+              className="w-24 rounded-[14px] border border-border bg-background py-3 text-center text-xl font-bold text-foreground outline-none focus:border-primary"
             >
               <option value="AM">AM</option>
               <option value="PM">PM</option>
@@ -236,7 +236,7 @@ function RoundWarmUpPage() {
           <button
             type="button"
             onClick={commitTime}
-            className="type-button h-14 w-full rounded-2xl bg-primary text-primary-foreground transition active:opacity-90"
+            className="type-button h-14 w-full rounded-[14px] bg-primary text-primary-foreground transition active:opacity-90"
           >
             Enter Time
           </button>
@@ -255,7 +255,7 @@ function RoundWarmUpPage() {
               type="button"
               onClick={() => setDuration(d)}
               className={cn(
-                "flex w-full items-center gap-3.5 rounded-[18px] p-4 border text-left transition",
+                "flex w-full items-center gap-3.5 rounded-[22px] p-4 border text-left transition",
                 isActive
                   ? "bg-primary text-primary-foreground border-primary shadow-[0_10px_25px_-16px_rgba(13,45,90,0.5)]"
                   : "bg-card text-foreground border-border"
@@ -292,7 +292,7 @@ function RoundWarmUpPage() {
         })}
 
         {/* ── Custom duration card ── */}
-        <div className="rounded-[18px] border border-border bg-card">
+        <div className="rounded-[22px] border border-border bg-card">
           {/* Header row, always visible, tapping toggles expanded state */}
           <button
             type="button"
@@ -335,7 +335,7 @@ function RoundWarmUpPage() {
                   <select
                     value={customHours}
                     onChange={(e) => setCustomHours(Number(e.target.value))}
-                    className="w-full rounded-xl border border-border bg-muted py-3 text-center text-xl font-bold text-foreground outline-none focus:border-primary"
+                    className="w-full rounded-[14px] border border-border bg-background py-3 text-center text-xl font-bold text-foreground outline-none focus:border-primary"
                   >
                     {[0, 1, 2, 3, 4].map((h) => (
                       <option key={h} value={h}>{h}</option>
@@ -349,7 +349,7 @@ function RoundWarmUpPage() {
                   <select
                     value={customMinutes}
                     onChange={(e) => setCustomMinutes(Number(e.target.value))}
-                    className="w-full rounded-xl border border-border bg-muted py-3 text-center text-xl font-bold text-foreground outline-none focus:border-primary"
+                    className="w-full rounded-[14px] border border-border bg-background py-3 text-center text-xl font-bold text-foreground outline-none focus:border-primary"
                   >
                     {Array.from({ length: 60 }, (_, i) => i).map((m) => (
                       <option key={m} value={m}>{String(m).padStart(2, "0")}</option>
@@ -362,7 +362,7 @@ function RoundWarmUpPage() {
                 type="button"
                 onClick={startCustom}
                 disabled={customTotal === 0}
-                className="type-button h-14 w-full rounded-2xl bg-primary text-primary-foreground transition active:opacity-90 disabled:opacity-40"
+                className="type-button h-14 w-full rounded-[14px] bg-primary text-primary-foreground transition active:opacity-90 disabled:opacity-40"
               >
                 Start Warm Up
               </button>
@@ -590,7 +590,7 @@ function ChecklistView({ duration, done, setDone, onReset, teeTime, bag }: Check
             <button
               type="button"
               onClick={handleComplete}
-              className="type-button w-full rounded-2xl bg-primary py-4 text-primary-foreground transition active:opacity-90"
+              className="type-button w-full rounded-[14px] bg-primary py-4 text-primary-foreground transition active:opacity-90"
             >
               Complete Warm Up
             </button>
@@ -598,7 +598,7 @@ function ChecklistView({ duration, done, setDone, onReset, teeTime, bag }: Check
           <button
             type="button"
             onClick={() => { clearActiveSession(); navigate({ to: "/" }); }}
-            className="type-button w-full rounded-2xl border border-border bg-card py-4 text-muted-foreground transition"
+            className="type-button w-full rounded-[14px] border border-border bg-card py-4 text-muted-foreground transition"
           >
             Quit Warm Up
           </button>

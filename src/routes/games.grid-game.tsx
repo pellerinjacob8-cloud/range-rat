@@ -251,20 +251,20 @@ function PromptCard({
   onNo: () => void;
 }) {
   return (
-    <div className="mt-6 rounded-2xl border border-primary/40 bg-card p-4 shadow-sm animate-[fade-in_0.2s_ease-out]">
+    <div className="mt-6 rounded-2xl border border-primary/40 bg-card p-4 animate-[fade-in_0.2s_ease-out]">
       <p className="text-center text-muted-foreground type-label">
         {who}, hit it?
       </p>
       <div className="mt-3 grid grid-cols-2 gap-3">
         <button
           onClick={onYes}
-          className="type-button flex h-14 items-center justify-center gap-2 rounded-xl border border-primary bg-primary text-primary-foreground transition"
+          className="type-button flex h-14 items-center justify-center gap-2 rounded-[14px] border border-primary bg-primary text-primary-foreground transition"
         >
           <Check className="h-5 w-5" /> Yes
         </button>
         <button
           onClick={onNo}
-          className="type-button flex h-14 items-center justify-center gap-2 rounded-xl border border-border bg-card text-foreground transition active:bg-muted"
+          className="type-button flex h-14 items-center justify-center gap-2 rounded-[14px] border border-border bg-card text-foreground transition active:bg-muted"
         >
           <X className="h-5 w-5" /> No
         </button>
@@ -387,7 +387,7 @@ function SetupView({ onStart }: { onStart: (c: MatchConfig) => void }) {
           size="lg"
           disabled={!valid}
           onClick={() => onStart({ p1: p1.trim(), p2: p2.trim(), word })}
-          className="h-14 w-full rounded-xl"
+          className="h-14 w-full rounded-[14px]"
         >
           Start Game
         </Button>
@@ -511,14 +511,14 @@ function WinnerView({
         <div className="mt-8 w-full space-y-3">
           <Button
             onClick={onPlayAgain}
-            className="h-14 w-full rounded-xl"
+            className="h-14 w-full rounded-[14px]"
           >
             Play Again
           </Button>
           <Button
             variant="outline"
             onClick={onNewMatch}
-            className="h-14 w-full rounded-xl"
+            className="h-14 w-full rounded-[14px]"
           >
             New match
           </Button>

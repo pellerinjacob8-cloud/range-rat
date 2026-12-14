@@ -92,7 +92,7 @@ export function SimShotEntry({ target, radius, disabled, onLog }: {
         disabled={!valid}
         onClick={log}
         className={cn(
-          "h-16 w-full rounded-[16px] transition-colors disabled:opacity-40 type-button",
+          "h-16 w-full rounded-[14px] transition-colors disabled:opacity-40 type-button",
           preview === "in" ? "bg-ok text-white" : "bg-primary text-primary-foreground",
         )}
       >

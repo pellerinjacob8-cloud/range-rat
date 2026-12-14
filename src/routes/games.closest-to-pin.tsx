@@ -169,7 +169,7 @@ function ClosestToPin() {
                   onClick={() => awardPoint(player.id)}
                   disabled={celebrating !== null}
                   className={cn(
-                    "w-10 h-10 rounded-xl flex items-center justify-center disabled:opacity-50",
+                    "w-10 h-10 rounded-[12px] flex items-center justify-center disabled:opacity-50",
                     isLeading
                       ? "bg-white/18 border border-white/20 text-white"
                       : "bg-primary text-primary-foreground"
@@ -187,7 +187,7 @@ function ClosestToPin() {
                   }}
                   disabled={celebrating !== null || player.score === 0}
                   className={cn(
-                    "w-10 h-10 rounded-xl flex items-center justify-center disabled:opacity-30",
+                    "w-10 h-10 rounded-[12px] flex items-center justify-center disabled:opacity-30",
                     isLeading
                       ? "bg-white/8 border border-white/15 text-white/70"
                       : "bg-card border border-border text-muted-foreground"
@@ -211,7 +211,7 @@ function ClosestToPin() {
             key={p.id}
             onClick={() => awardPoint(p.id)}
             disabled={celebrating !== null}
-            className="h-14 rounded-2xl border border-border bg-card disabled:opacity-50 active:bg-muted transition type-chip"
+            className="h-14 rounded-[14px] border border-border bg-card disabled:opacity-50 active:bg-muted transition type-chip"
           >
             {p.name} won
           </button>
@@ -289,12 +289,12 @@ function SetupView({ onStart }: { onStart: (c: MatchConfig) => void }) {
             <button
               type="button"
               onClick={() => setTarget((t) => Math.max(1, t - 1))}
-              className="flex h-14 w-14 items-center justify-center rounded-xl border border-border bg-card active:bg-muted"
+              className="flex h-14 w-14 items-center justify-center rounded-[14px] border border-border bg-card active:bg-muted"
               aria-label="Decrease"
             >
               <Minus className="h-5 w-5" />
             </button>
-            <div className="flex-1 rounded-xl border border-border bg-card py-3 text-center">
+            <div className="flex-1 rounded-[14px] border border-border bg-card py-3 text-center">
               <p className="font-stats text-4xl leading-none">
                 {target}
               </p>
@@ -302,7 +302,7 @@ function SetupView({ onStart }: { onStart: (c: MatchConfig) => void }) {
             <button
               type="button"
               onClick={() => setTarget((t) => Math.min(21, t + 1))}
-              className="flex h-14 w-14 items-center justify-center rounded-xl border border-border bg-card active:bg-muted"
+              className="flex h-14 w-14 items-center justify-center rounded-[14px] border border-border bg-card active:bg-muted"
               aria-label="Increase"
             >
               <Plus className="h-5 w-5" />
@@ -316,7 +316,7 @@ function SetupView({ onStart }: { onStart: (c: MatchConfig) => void }) {
           onClick={() =>
             onStart({ p1: p1.trim(), p2: p2.trim(), target })
           }
-          className="h-14 w-full rounded-xl"
+          className="h-14 w-full rounded-[14px]"
         >
           Start Game
         </Button>
@@ -399,14 +399,14 @@ function WinnerView({
         <div className="mt-8 w-full space-y-3">
           <Button
             onClick={onPlayAgain}
-            className="h-14 w-full rounded-xl"
+            className="h-14 w-full rounded-[14px]"
           >
             Play Again
           </Button>
           <Button
             variant="outline"
             onClick={onNewMatch}
-            className="h-14 w-full rounded-xl"
+            className="h-14 w-full rounded-[14px]"
           >
             New match
           </Button>

@@ -234,7 +234,7 @@ function ChippingHome({ history, loaded, onStart, onUpDown }: {
           className="mt-5 w-full rounded-[22px] bg-primary p-4 text-left shadow-[0_12px_30px_-14px_rgba(13,45,90,0.5)] transition"
         >
           <div className="flex items-center gap-3.5">
-            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-white/[0.18] bg-white/10">
+            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-[14px] border border-white/[0.18] bg-white/10">
               <Flag className="h-5 w-5 text-white" />
             </div>
             <div className="min-w-0 flex-1">
@@ -261,7 +261,7 @@ function ChippingHome({ history, loaded, onStart, onUpDown }: {
                 type="button"
                 onClick={() => setConfig((c) => ({ ...c, mode: m.value }))}
                 className={cn(
-                  "w-full rounded-[20px] border-2 p-4 text-left transition",
+                  "w-full rounded-[22px] border-2 p-4 text-left transition",
                   active ? "border-primary bg-primary/5" : "border-border bg-card active:bg-muted",
                 )}
               >
@@ -303,7 +303,7 @@ function ChippingHome({ history, loaded, onStart, onUpDown }: {
           <button
             type="button"
             onClick={() => setConfig((c) => ({ ...c, bunker: !c.bunker }))}
-            className="mt-3 flex w-full items-center gap-3 rounded-[16px] border border-border bg-card px-4 py-3 text-left active:bg-muted"
+            className="mt-3 flex w-full items-center gap-3 rounded-[22px] border border-border bg-card px-4 py-3 text-left active:bg-muted"
           >
             <span className={cn("flex h-6 w-6 shrink-0 items-center justify-center rounded-md border-2", config.bunker ? "border-primary bg-primary" : "border-border")}>
               {config.bunker && <Check className="h-3.5 w-3.5 text-primary-foreground" strokeWidth={3} />}
@@ -427,7 +427,7 @@ function PracticeRunner({ active, onUpdate, onFinish, onQuit }: {
         <div className="flex min-h-[calc(100vh-10rem)] flex-col pt-4">
           {header}
           {prevStation && prevSummary && (
-            <div className="mt-3 flex items-center gap-2 rounded-xl bg-muted px-3.5 py-2.5 text-[13px]">
+            <div className="mt-3 flex items-center gap-2 rounded-[14px] bg-muted px-3.5 py-2.5 text-[13px]">
               <Check className="h-4 w-4 text-primary" />
               <span className="font-semibold">{config.mode === "ladder" ? prevStation.distance : prevStation.name}:</span>
               <span className="text-muted-foreground">{prevSummary.pct === null ? "reps only" : `${prevSummary.inside}/${prevSummary.scored} inside`}</span>
@@ -496,7 +496,7 @@ function PracticeRunner({ active, onUpdate, onFinish, onQuit }: {
                   key={n}
                   type="button"
                   onClick={() => record(n)}
-                  className="h-16 rounded-xl border-2 border-border bg-card font-stats text-[26px] tabular-nums transition-colors active:border-primary active:bg-primary active:text-primary-foreground"
+                  className="h-16 rounded-[14px] border-2 border-border bg-card font-stats text-[26px] tabular-nums transition-colors active:border-primary active:bg-primary active:text-primary-foreground"
                 >
                   {n}
                 </button>
@@ -505,7 +505,7 @@ function PracticeRunner({ active, onUpdate, onFinish, onQuit }: {
             <button
               type="button"
               onClick={() => record(null)}
-              className="h-12 w-full rounded-xl border-2 border-dashed border-border text-muted-foreground active:bg-muted type-chip"
+              className="h-12 w-full rounded-[14px] border-2 border-dashed border-border text-muted-foreground active:bg-muted type-chip"
             >
               Skip · just reps
             </button>
@@ -836,7 +836,7 @@ function UpDownRunner({ active, onUpdate, onFinish, onQuit }: {
                       type="button"
                       onClick={() => setStrokes(pi, o.strokes)}
                       className={cn(
-                        "flex h-16 flex-col items-center justify-center rounded-xl border-2 px-1 transition-colors",
+                        "flex h-16 flex-col items-center justify-center rounded-[14px] border-2 px-1 transition-colors",
                         cur === o.strokes
                           ? o.strokes <= PAR_PER_HOLE ? "border-ok bg-ok text-white" : "border-primary bg-primary text-primary-foreground"
                           : "border-border bg-background active:bg-muted",
@@ -1055,7 +1055,7 @@ function QuitSheet({ title, body, keepLabel, endLabel, onKeep, onEnd }: {
 }) {
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 px-4 pb-8" onClick={(e) => { if (e.target === e.currentTarget) onKeep(); }}>
-      <div className="w-full max-w-[430px] rounded-[24px] bg-background p-5">
+      <div className="w-full max-w-[430px] rounded-[28px] bg-background p-6 shadow-2xl">
         <div className="flex items-start justify-between">
           <p className="type-card">{title}</p>
           <button type="button" onClick={onKeep} aria-label="Close" className="text-muted-foreground"><X className="h-5 w-5" /></button>

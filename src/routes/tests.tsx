@@ -513,7 +513,7 @@ function PuttingCombineCard({ attempts, tag, onPreview, onStart }: {
     <button
       type="button"
       onClick={open}
-      className="w-full rounded-[20px] border border-border bg-card p-3.5 text-left transition active:bg-muted/60"
+      className="w-full rounded-[22px] border border-border bg-card p-3.5 text-left transition active:bg-muted/60"
     >
       <div className="flex items-center gap-3">
         <IconTile Icon={CircleDot} size="sm" className={SOFT_TILE} />
@@ -559,7 +559,7 @@ function BuiltInTestCard({ test, attempts, tag, onPreview, onStart }: {
     onStart,
   });
   return (
-    <div className="overflow-hidden rounded-[20px] border border-border bg-card">
+    <div className="overflow-hidden rounded-[22px] border border-border bg-card">
       <div className="flex items-start gap-3 p-3.5">
         <IconTile Icon={pressure ? Zap : test.id === "putt-lag" ? ArrowUp : CircleDot} size="sm" className={SOFT_TILE} />
         <div className="min-w-0 flex-1">
@@ -679,7 +679,7 @@ function CombineCard({ attempts, isPro }: { attempts: CombineAttempt[]; isPro: b
     <button
       type="button"
       onClick={() => navigate({ to: "/combine" })}
-      className="w-full rounded-[20px] bg-primary p-3.5 text-left transition"
+      className="w-full rounded-[22px] bg-primary p-3.5 text-left transition"
     >
       <div className="flex items-center gap-3">
         <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[11px] bg-white/10">
@@ -797,7 +797,7 @@ function TestCard({ def, attempts, tag, onPreview, onPick, onRunAgain }: {
   };
 
   return (
-    <div className="overflow-hidden rounded-[20px] border border-border bg-card">
+    <div className="overflow-hidden rounded-[22px] border border-border bg-card">
       <button type="button" onClick={openAbout} className="w-full p-3.5 text-left transition active:bg-muted/60">
         <div className="flex items-start gap-3">
           <IconTile Icon={Icon} size="sm" className={SOFT_TILE} />
@@ -906,7 +906,7 @@ function CustomTestCard({ test, attempts, tag, onPreview, onStart, onDelete }: {
     onStart,
   });
   return (
-    <div className="overflow-hidden rounded-[20px] border border-border bg-card">
+    <div className="overflow-hidden rounded-[22px] border border-border bg-card">
       <div className="flex items-start gap-3 p-3.5">
         <IconTile Icon={ClipboardCheck} size="sm" className={SOFT_TILE} />
         <div className="min-w-0 flex-1">
@@ -1027,7 +1027,7 @@ function CustomResultsView({ attempt, run, attempts, isPro, onAgain, onDone }: {
             onClick={() => setShowPro(true)}
             className="mt-4 w-full flex items-center gap-3 rounded-[22px] border border-gold-border bg-gold-bg px-4 py-3.5 text-left active:opacity-80"
           >
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-gold-border">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[11px] border border-gold-border">
               <Zap className="h-4 w-4 text-gold" />
             </div>
             <div className="min-w-0 flex-1">
@@ -1487,7 +1487,7 @@ function RunView({ initial, onFinish, onQuit }: { initial: ActiveRun; onFinish: 
 
       {confirmQuit && (
         <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 px-4 pb-8" onClick={(e) => { if (e.target === e.currentTarget) setConfirmQuit(false); }}>
-          <div className="w-full max-w-[430px] rounded-[24px] bg-background p-5">
+          <div className="w-full max-w-[430px] rounded-[28px] bg-background p-6 shadow-2xl">
             <p className="type-card">End this test?</p>
             <p className="mt-2 text-[15px] text-muted-foreground">
               Tests only count when every ball is hit, so this one won't be saved.
@@ -1536,7 +1536,7 @@ function PadBtn({ children, onClick, Icon, primary }: { children: React.ReactNod
       type="button"
       onClick={onClick}
       className={cn(
-        "flex h-[92px] flex-col items-center justify-center gap-1 rounded-[20px] border transition select-none type-button",
+        "flex h-[92px] flex-col items-center justify-center gap-1 rounded-[14px] border transition select-none type-button",
         primary
           ? "border-ok bg-ok text-white shadow-[0_10px_24px_-12px_rgba(0,0,0,0.45)]"
           : "border-border bg-card text-foreground active:bg-muted",
@@ -1706,7 +1706,7 @@ function ResultsView({ attempt, attempts, isPro, onAgain, onDone }: {
             onClick={() => setShowPro(true)}
             className="mt-4 w-full flex items-center gap-3 rounded-[22px] border border-gold-border bg-gold-bg px-4 py-3.5 text-left active:opacity-80"
           >
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-gold-border">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[11px] border border-gold-border">
               <Zap className="h-4 w-4 text-gold" />
             </div>
             <div className="min-w-0 flex-1">
@@ -1874,12 +1874,12 @@ export function ProgressSection({ attempts, combine, isPro }: { attempts: TestAt
           <TrendChart points={[52, 58, 55, 63, 60, 67, 70, 73]} pass={70} />
           <div className="mt-3 grid grid-cols-3 gap-2">
             {["Tests", "Avg", "Best"].map((l) => (
-              <div key={l} className="rounded-xl bg-muted p-2.5 text-center"><p className="font-stats text-[22px]">24</p><p className="text-[11px]">{l}</p></div>
+              <div key={l} className="rounded-[14px] bg-muted p-2.5 text-center"><p className="font-stats text-[22px]">24</p><p className="text-[11px]">{l}</p></div>
             ))}
           </div>
         </div>
         <div className="absolute inset-0 flex flex-col items-center justify-center bg-background/40 px-6 text-center">
-          <div className="flex h-11 w-11 items-center justify-center rounded-2xl border border-gold-border bg-gold-bg">
+          <div className="flex h-11 w-11 items-center justify-center rounded-[13px] border border-gold-border bg-gold-bg">
             <Lock className="h-5 w-5 text-gold" />
           </div>
           <p className="mt-2 type-item">See your trend over time</p>
@@ -2037,7 +2037,7 @@ function CombineTrend({ attempts }: { attempts: CombineAttempt[] }) {
 
 function MiniStat({ label, value }: { label: string; value: string }) {
   return (
-    <div className="rounded-xl bg-muted/60 p-2.5 text-center">
+    <div className="rounded-[14px] bg-muted/60 p-2.5 text-center">
       <p className="font-stats text-[24px] leading-none tabular-nums">{value}</p>
       <p className="mt-1 text-muted-foreground type-label">{label}</p>
     </div>

@@ -122,7 +122,7 @@ function UpgradePage() {
 
       {/* Founding member offer */}
       {founding && (
-        <div className="mt-8 rounded-[16px] border border-gold-border bg-gold-bg px-4 py-3.5">
+        <div className="mt-8 rounded-[22px] border border-gold-border bg-gold-bg px-4 py-3.5">
           <p className="text-gold type-label">Founding member</p>
           <p className="mt-1 type-item leading-snug">
             {foundingPrice(founding)}/mo {foundingTerm(founding)}
@@ -137,7 +137,7 @@ function UpgradePage() {
       <div className={`${founding ? "mt-5" : "mt-8"} grid grid-cols-2 gap-2.5`}>
         <button
           onClick={() => choosePlan("monthly")}
-          className={`rounded-[16px] border p-4 text-left transition-all relative ${
+          className={`rounded-[22px] border p-4 text-left transition-all relative ${
             plan === "monthly"
               ? "border-primary bg-primary/5"
               : "border-border bg-card"
@@ -162,7 +162,7 @@ function UpgradePage() {
 
         <button
           onClick={() => choosePlan("yearly")}
-          className={`rounded-[16px] border p-4 text-left transition-all relative ${
+          className={`rounded-[22px] border p-4 text-left transition-all relative ${
             plan === "yearly"
               ? "border-primary bg-primary/5"
               : "border-border bg-card"

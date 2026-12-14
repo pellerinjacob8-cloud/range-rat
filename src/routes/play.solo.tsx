@@ -111,7 +111,7 @@ function SoloPage() {
               .map((a, i) => (
                 <div
                   key={`${a.shot.id}-${i}`}
-                  className="flex items-center justify-between rounded-xl border border-border bg-card p-3"
+                  className="flex items-center justify-between rounded-[22px] border border-border bg-card p-3"
                 >
                   <div className="min-w-0">
                     <p className="truncate font-display text-base">
@@ -137,7 +137,7 @@ function SoloPage() {
         <div className="mt-8 space-y-3">
           <Button
             onClick={() => setSummary(false)}
-            className="h-14 w-full rounded-xl"
+            className="h-14 w-full rounded-[14px]"
           >
             Keep Going
           </Button>
@@ -150,14 +150,14 @@ function SoloPage() {
               setResolved(false);
               setSummary(false);
             }}
-            className="h-14 w-full rounded-xl"
+            className="h-14 w-full rounded-[14px]"
           >
             <RotateCcw className="mr-2 h-4 w-4" /> New Session
           </Button>
           <button
             type="button"
             onClick={() => { clearActiveSession(); navigate({ to: "/" }); }}
-            className="flex w-full items-center justify-center gap-2 rounded-xl border border-border bg-card px-4 py-3 text-muted-foreground transition type-button"
+            className="flex w-full items-center justify-center gap-2 rounded-[14px] border border-border bg-card px-4 py-3 text-muted-foreground transition type-button"
           >
             <Flag className="h-4 w-4" /> Done
           </button>
@@ -194,7 +194,7 @@ function SoloPage() {
         <h1 className="mt-1.5 type-title text-white">Commit to it</h1>
 
         {/* Shot card */}
-        <div className="mt-6 rounded-[26px] bg-gradient-to-b from-white/[0.07] to-white/[0.02] border border-white/10 p-6 text-center">
+        <div className="mt-6 rounded-[22px] bg-gradient-to-b from-white/[0.07] to-white/[0.02] border border-white/10 p-6 text-center">
           <p className="text-white/50 type-tag">Random Shot</p>
           <div className="mt-5 mb-1">
             {clubNumber ? (
@@ -214,7 +214,7 @@ function SoloPage() {
             type="button"
             disabled={resolved}
             onClick={() => record(false)}
-            className="h-16 rounded-[16px] bg-white/[0.06] border border-white/[0.12] text-white flex items-center justify-center gap-2 disabled:opacity-40 type-button"
+            className="h-16 rounded-[14px] bg-white/[0.06] border border-white/[0.12] text-white flex items-center justify-center gap-2 disabled:opacity-40 type-button"
           >
             <X className="h-[18px] w-[18px]" /> No
           </button>
@@ -222,14 +222,14 @@ function SoloPage() {
             type="button"
             disabled={resolved}
             onClick={() => record(true)}
-            className="h-16 rounded-[16px] bg-white border-none text-[#0D2D5A] flex items-center justify-center gap-2 disabled:opacity-40 type-button"
+            className="h-16 rounded-[14px] bg-white border-none text-[#0D2D5A] flex items-center justify-center gap-2 disabled:opacity-40 type-button"
           >
             <Check className="h-[18px] w-[18px]" /> Yes
           </button>
         </div>
 
         {/* Stats strip */}
-        <div className="mt-5 rounded-[16px] bg-white/5 border border-white/[0.08] grid grid-cols-3 divide-x divide-white/[0.08] px-4 py-3.5">
+        <div className="mt-5 rounded-[22px] bg-white/5 border border-white/[0.08] grid grid-cols-3 divide-x divide-white/[0.08] px-4 py-3.5">
           {[
             { label: "Attempts", value: total },
             { label: "Made", value: made },
@@ -251,14 +251,14 @@ function SoloPage() {
               setSummary(true);
             }}
             disabled={total === 0}
-            className="flex w-full items-center justify-center gap-2 rounded-xl border border-white/15 bg-white/[0.06] px-4 py-3 text-white/70 transition disabled:opacity-50 type-button"
+            className="flex w-full items-center justify-center gap-2 rounded-[14px] border border-white/15 bg-white/[0.06] px-4 py-3 text-white/70 transition disabled:opacity-50 type-button"
           >
             <Trophy className="h-4 w-4" /> End Session
           </button>
           <button
             type="button"
             onClick={() => { clearActiveSession(); navigate({ to: "/" }); }}
-            className="flex w-full items-center justify-center gap-2 rounded-xl border border-white/10 bg-transparent px-4 py-3 text-white/40 transition type-button"
+            className="flex w-full items-center justify-center gap-2 rounded-[14px] border border-white/10 bg-transparent px-4 py-3 text-white/40 transition type-button"
           >
             Quit
           </button>
@@ -282,7 +282,7 @@ function ShotBox({ label, value, unit }: { label: string; value: string | number
 
 function SummaryStat({ label, value }: { label: string; value: number | string }) {
   return (
-    <div className="rounded-xl border border-border bg-card p-3 text-center">
+    <div className="rounded-[22px] border border-border bg-card p-3 text-center">
       <p className="text-muted-foreground type-tag">
         {label}
       </p>
@@ -299,20 +299,20 @@ export function ShotCard({ shot }: { shot: Shot }) {
   return (
     <div
       key={shot.id}
-      className="mt-4 rounded-2xl border border-border bg-card p-5 shadow-sm animate-[fade-in_0.25s_ease-out]"
+      className="mt-4 rounded-2xl border border-border bg-card p-5 animate-[fade-in_0.25s_ease-out]"
     >
       <div className="flex items-center gap-2 text-muted-foreground type-label">
         <Target className="h-3.5 w-3.5" /> Random Shot
       </div>
       <p className="mt-3 type-hero">{shot.club}</p>
       <div className="mt-4 grid grid-cols-2 gap-3">
-        <div className="rounded-xl bg-muted p-3">
+        <div className="rounded-[14px] bg-muted p-3">
           <p className="text-muted-foreground type-label">
             SHAPE + HEIGHT
           </p>
           <p className="mt-1 type-card">{shot.shape}</p>
         </div>
-        <div className="rounded-xl bg-muted p-3">
+        <div className="rounded-[14px] bg-muted p-3">
           <p className="text-muted-foreground type-label">
             Distance
           </p>

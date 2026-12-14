@@ -239,8 +239,8 @@ function Home() {
 
       {statsStatus === "error" && (
         <div className="mt-4 rounded-[22px] border border-border bg-card p-4 flex items-center gap-3.5">
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-destructive/10">
-            <AlertCircle className="h-5 w-5 text-destructive" />
+          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[11px] bg-destructive/10">
+            <AlertCircle className="h-4 w-4 text-destructive" />
           </div>
           <div className="flex-1 min-w-0">
             <p className="type-card-sm">Couldn't load your stats</p>
@@ -338,7 +338,7 @@ function Home() {
           onClick={() => setProReason("Upgrade to unlock test trends, Combine retakes, round stats, Pro games, and more.")}
           className="mt-5 w-full flex items-center gap-3 rounded-[22px] border border-gold-border bg-gold-bg px-4 py-3.5 text-left transition-opacity active:opacity-80"
         >
-          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gold-bg border border-gold-border">
+          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[11px] bg-gold-bg border border-gold-border">
             <Zap className="h-4 w-4 text-gold" />
           </div>
           <div className="flex-1 min-w-0">

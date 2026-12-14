@@ -441,7 +441,7 @@ export function BlockSessionView({ blocks, index, onIndexChange, taps, onTapsCha
                 type="button"
                 onClick={() => tap("h")}
                 disabled={tallyFull}
-                className="flex h-16 items-center justify-center gap-2 rounded-[16px] border-2 border-primary bg-primary/5 text-primary active:bg-primary/15 disabled:opacity-40 type-button"
+                className="flex h-16 items-center justify-center gap-2 rounded-[14px] border-2 border-primary bg-primary/5 text-primary active:bg-primary/15 disabled:opacity-40 type-button"
               >
                 <Check className="h-5 w-5" /> {oneShot && !short ? "Make" : hitWord(block.score, short)}
               </button>
@@ -449,7 +449,7 @@ export function BlockSessionView({ blocks, index, onIndexChange, taps, onTapsCha
                 type="button"
                 onClick={() => tap("m")}
                 disabled={tallyFull}
-                className="flex h-16 items-center justify-center gap-2 rounded-[16px] border-2 border-border bg-card text-foreground active:bg-muted disabled:opacity-40 type-button"
+                className="flex h-16 items-center justify-center gap-2 rounded-[14px] border-2 border-border bg-card text-foreground active:bg-muted disabled:opacity-40 type-button"
               >
                 <X className="h-5 w-5" /> Miss
               </button>
@@ -458,7 +458,7 @@ export function BlockSessionView({ blocks, index, onIndexChange, taps, onTapsCha
           <button
             type="button"
             onClick={moreShots ? nextShot : next}
-            className="h-16 w-full rounded-[16px] bg-primary text-primary-foreground transition-opacity active:opacity-90 type-button"
+            className="h-16 w-full rounded-[14px] bg-primary text-primary-foreground transition-opacity active:opacity-90 type-button"
           >
             {moreShots ? "Next shot" : isLast ? "Finish" : "Next"}
           </button>
@@ -500,7 +500,7 @@ export function BlockSessionView({ blocks, index, onIndexChange, taps, onTapsCha
 
       {/* Tip sheet */}
       <Sheet open={tipOpen} onOpenChange={setTipOpen}>
-        <SheetContent side="bottom" className="mx-auto max-w-[430px] rounded-t-[24px] pb-[calc(1.5rem+env(safe-area-inset-bottom))]">
+        <SheetContent side="bottom" overlayClassName="bg-black/40 backdrop-blur-[6px]" className="mx-auto max-w-[430px] rounded-t-[28px] border-0 pb-[calc(1.5rem+env(safe-area-inset-bottom))]">
           <SheetHeader className="text-left">
             <SheetTitle className="type-sentence">{block.cue}</SheetTitle>
             <SheetDescription className="text-[15px] leading-relaxed text-foreground/80">{block.detail}</SheetDescription>
@@ -510,7 +510,7 @@ export function BlockSessionView({ blocks, index, onIndexChange, taps, onTapsCha
 
       {/* End session */}
       <AlertDialog open={endOpen} onOpenChange={setEndOpen}>
-        <AlertDialogContent className="max-w-[400px] rounded-2xl">
+        <AlertDialogContent className="max-w-[400px] rounded-[28px]">
           <AlertDialogHeader>
             <AlertDialogTitle>End session?</AlertDialogTitle>
             <AlertDialogDescription>
@@ -524,7 +524,7 @@ export function BlockSessionView({ blocks, index, onIndexChange, taps, onTapsCha
               <button
                 type="button"
                 onClick={() => { setEndOpen(false); onFinish(safeIndex); }}
-                className="type-button col-span-2 h-11 w-full whitespace-nowrap rounded-xl bg-primary px-4 text-primary-foreground active:opacity-90"
+                className="type-button col-span-2 h-11 w-full whitespace-nowrap rounded-[14px] bg-primary px-4 text-primary-foreground active:opacity-90"
               >
                 Save and finish
               </button>
@@ -532,11 +532,11 @@ export function BlockSessionView({ blocks, index, onIndexChange, taps, onTapsCha
             <button
               type="button"
               onClick={() => { setEndOpen(false); onDiscard(); }}
-              className="type-button h-11 w-full whitespace-nowrap rounded-xl border border-border px-4 text-muted-foreground active:bg-muted"
+              className="type-button h-11 w-full whitespace-nowrap rounded-[14px] border border-border px-4 text-muted-foreground active:bg-muted"
             >
               Discard
             </button>
-            <AlertDialogCancel className="mt-0 h-11 w-full whitespace-nowrap rounded-xl sm:mt-0">Keep going</AlertDialogCancel>
+            <AlertDialogCancel className="mt-0 h-11 w-full whitespace-nowrap rounded-[14px] sm:mt-0">Keep going</AlertDialogCancel>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
@@ -624,7 +624,7 @@ function ChecklistView({
               <li
                 key={b.id}
                 className={cn(
-                  "flex items-center gap-3 rounded-[16px] border px-3 py-3 transition-colors",
+                  "flex items-center gap-3 rounded-[22px] border px-3 py-3 transition-colors",
                   isDone ? "border-primary/30 bg-primary/5" : "border-border bg-card",
                 )}
               >
@@ -706,7 +706,7 @@ function ChecklistView({
             type="button"
             onClick={finish}
             disabled={doneCount === 0}
-            className="h-16 w-full rounded-[16px] bg-primary text-primary-foreground transition-opacity active:opacity-90 disabled:opacity-40 type-button"
+            className="h-16 w-full rounded-[14px] bg-primary text-primary-foreground transition-opacity active:opacity-90 disabled:opacity-40 type-button"
           >
             Finish
           </button>
@@ -723,7 +723,7 @@ function ChecklistView({
       </div>
 
       <Sheet open={!!tipBlock} onOpenChange={(o) => { if (!o) setTipBlock(null); }}>
-        <SheetContent side="bottom" className="mx-auto max-w-[430px] rounded-t-[24px] pb-[calc(1.5rem+env(safe-area-inset-bottom))]">
+        <SheetContent side="bottom" overlayClassName="bg-black/40 backdrop-blur-[6px]" className="mx-auto max-w-[430px] rounded-t-[28px] border-0 pb-[calc(1.5rem+env(safe-area-inset-bottom))]">
           <SheetHeader className="text-left">
             <SheetTitle className="type-sentence">{tipBlock?.cue}</SheetTitle>
             <SheetDescription className="text-[15px] leading-relaxed text-foreground/80">{tipBlock?.detail}</SheetDescription>
@@ -732,7 +732,7 @@ function ChecklistView({
       </Sheet>
 
       <AlertDialog open={endOpen} onOpenChange={setEndOpen}>
-        <AlertDialogContent className="max-w-[400px] rounded-2xl">
+        <AlertDialogContent className="max-w-[400px] rounded-[28px]">
           <AlertDialogHeader>
             <AlertDialogTitle>End session?</AlertDialogTitle>
             <AlertDialogDescription>
@@ -746,7 +746,7 @@ function ChecklistView({
               <button
                 type="button"
                 onClick={() => { setEndOpen(false); finish(); }}
-                className="type-button col-span-2 h-11 w-full whitespace-nowrap rounded-xl bg-primary px-4 text-primary-foreground active:opacity-90"
+                className="type-button col-span-2 h-11 w-full whitespace-nowrap rounded-[14px] bg-primary px-4 text-primary-foreground active:opacity-90"
               >
                 Save and finish
               </button>
@@ -754,11 +754,11 @@ function ChecklistView({
             <button
               type="button"
               onClick={() => { setEndOpen(false); onDiscard(); }}
-              className="type-button h-11 w-full whitespace-nowrap rounded-xl border border-border px-4 text-muted-foreground active:bg-muted"
+              className="type-button h-11 w-full whitespace-nowrap rounded-[14px] border border-border px-4 text-muted-foreground active:bg-muted"
             >
               Discard
             </button>
-            <AlertDialogCancel className="mt-0 h-11 w-full whitespace-nowrap rounded-xl sm:mt-0">Keep going</AlertDialogCancel>
+            <AlertDialogCancel className="mt-0 h-11 w-full whitespace-nowrap rounded-[14px] sm:mt-0">Keep going</AlertDialogCancel>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
