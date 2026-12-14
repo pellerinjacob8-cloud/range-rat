@@ -1,10 +1,11 @@
 import type { IncomingMessage, ServerResponse } from "http";
 import { timingSafeEqual } from "crypto";
 import { ensureSentry, Sentry } from "./_sentry.js";
-import { getSupabaseAdmin } from "./_config.js";
+import { getStripe, getSupabaseAdmin } from "./_config.js";
 import { loadPitch, sendBatch, unsubscribeUrl, type OutgoingEmail } from "./_email.js";
-import { nudgeEmail, recapEmail, type Recipient, type WeekStats } from "./_emailTemplates.js";
-import { buildOwnerReport, sendOwnerReport } from "./_ownerReport.js";
+import type Stripe from "stripe";
+import { day3Email, nudgeEmail, proThanksEmail, recapEmail, type Recipient, type WeekStats } from "./_emailTemplates.js";
+import { buildOwnerReport, loadAdminIds, sendOwnerReport } from "./_ownerReport.js";
 
 // Daily email job, run by Vercel Cron at 23:00 UTC (6 PM Eastern in winter,
 // 7 PM in summer). Hobby plan crons run once a day, somewhere in that hour.
@@ -14,6 +15,11 @@ import { buildOwnerReport, sendOwnerReport } from "./_ownerReport.js";
 //     (Monday to Sunday Eastern, the same week the app's streak uses).
 //   Sundays (Eastern), after the recaps: the Sunday numbers email to the
 //     owner only (SIGNUP_NOTIFY_EMAIL), see _ownerReport.ts.
+//   Every day, once per account (supabase-migration-founder-emails.sql):
+//     Pro thank you 3 to 14 days after the Stripe subscription started, and
+//     the day 3 email (one session to try) to free accounts 3 to 10 days
+//     after signup. Admins are skipped, and anyone getting a recap or nudge
+//     that day waits until the next run, so nobody gets two in one day.
 // Skips anyone with emails_enabled = false. Until supabase-migration-emails.sql
 // runs, it does nothing.
 //
@@ -29,6 +35,10 @@ import { buildOwnerReport, sendOwnerReport } from "./_ownerReport.js";
 const DAY = 24 * 60 * 60 * 1000;
 const NUDGE_AFTER_DAYS = 14;
 const NUDGE_WINDOW_DAYS = 60;
+const PRO_THANKS_AFTER_DAYS = 3;
+const PRO_THANKS_WINDOW_DAYS = 14;
+const DAY3_AFTER_DAYS = 3;
+const DAY3_WINDOW_DAYS = 10;
 
 const TEST_NAMES: Record<string, string> = {
   stock: "Stock Club Test",
@@ -99,6 +109,32 @@ async function loadAuthUsers(supabase: Admin): Promise<Map<string, AuthInfo>> {
       if (u.email && u.email_confirmed_at) users.set(u.id, { email: u.email, createdAt: Date.parse(u.created_at) });
     }
     if (data.users.length < 1000) return users;
+  }
+}
+
+// When each current Pro member's Stripe subscription started, by user id
+// (subscription metadata userId, else the customer's email). Null when
+// Stripe isn't configured or the lookup fails, so the thank you just waits.
+async function loadProSince(authUsers: Map<string, AuthInfo>): Promise<Map<string, number> | null> {
+  if (!process.env.STRIPE_SECRET_KEY) return null;
+  try {
+    const byEmail = new Map([...authUsers.entries()].map(([id, a]) => [a.email.toLowerCase(), id]));
+    const out = new Map<string, number>();
+    const subs = getStripe().subscriptions.list({ status: "all", limit: 100, expand: ["data.customer"] });
+    for await (const s of subs as AsyncIterable<Stripe.Subscription>) {
+      if (s.status !== "active" && s.status !== "trialing") continue;
+      const customer = s.customer as Stripe.Customer | Stripe.DeletedCustomer | string;
+      const email = typeof customer === "object" && !("deleted" in customer && customer.deleted)
+        ? ((customer as Stripe.Customer).email ?? "").toLowerCase() : "";
+      const id = s.metadata?.userId || byEmail.get(email);
+      if (!id) continue;
+      const started = s.created * 1000;
+      if (started > (out.get(id) ?? 0)) out.set(id, started);
+    }
+    return out;
+  } catch (err) {
+    console.error("email-cron: Stripe lookup for Pro thank you failed:", err);
+    return null;
   }
 }
 
@@ -239,18 +275,19 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
     const pitch = await loadPitch();
     const recaps: { id: string; email: OutgoingEmail }[] = [];
     const nudges: { id: string; email: OutgoingEmail }[] = [];
+    const recipientFor = (p: ProfileRow, auth: AuthInfo): Recipient => ({
+      userId: p.id,
+      email: auth.email,
+      firstName: (p.first_name ?? "").trim(),
+      isPro: !!p.is_pro,
+      unsubscribe: unsubscribeUrl(p.id),
+    });
 
     for (const p of (profiles ?? []) as ProfileRow[]) {
       if (p.emails_enabled === false) continue;
       const auth = authUsers.get(p.id);
       if (!auth) continue;
-      const recipient: Recipient = {
-        userId: p.id,
-        email: auth.email,
-        firstName: (p.first_name ?? "").trim(),
-        isPro: !!p.is_pro,
-        unsubscribe: unsubscribeUrl(p.id),
-      };
+      const recipient = recipientFor(p, auth);
 
       const s = stats.get(p.id);
       const activeThisWeek = !!s && (s.sessions + s.tests + s.combines + s.rounds + s.simRounds) > 0;
@@ -270,6 +307,41 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
       }
     }
 
+    // Founder emails. Their sent columns are read apart from the main profile
+    // query, so recaps and nudges keep going before the migration runs.
+    const proThanks: { id: string; email: OutgoingEmail }[] = [];
+    const day3s: { id: string; email: OutgoingEmail }[] = [];
+    const { data: sentRows, error: sentError } = await supabase
+      .from("profiles")
+      .select("id, pro_thanks_sent_at, day3_sent_at");
+    if (sentError) {
+      console.error("email-cron: founder email columns missing:", sentError.message);
+    } else {
+      const sent = new Map(((sentRows ?? []) as { id: string; pro_thanks_sent_at: string | null; day3_sent_at: string | null }[])
+        .map((r) => [r.id, r]));
+      const adminIds = await loadAdminIds(supabase);
+      const busy = new Set([...recaps, ...nudges].map((x) => x.id));
+      const proSince = await loadProSince(authUsers);
+      for (const p of (profiles ?? []) as ProfileRow[]) {
+        if (p.emails_enabled === false || adminIds.has(p.id) || busy.has(p.id)) continue;
+        const auth = authUsers.get(p.id);
+        const row = sent.get(p.id);
+        if (!auth || !row) continue;
+        if (p.is_pro) {
+          const since = proSince?.get(p.id);
+          const days = since === undefined ? -1 : (nowMs - since) / DAY;
+          if (!row.pro_thanks_sent_at && days >= PRO_THANKS_AFTER_DAYS && days <= PRO_THANKS_WINDOW_DAYS) {
+            proThanks.push({ id: p.id, email: proThanksEmail(recipientFor(p, auth)) });
+          }
+          continue;
+        }
+        const days = (nowMs - auth.createdAt) / DAY;
+        if (!row.day3_sent_at && days >= DAY3_AFTER_DAYS && days <= DAY3_WINDOW_DAYS) {
+          day3s.push({ id: p.id, email: day3Email(recipientFor(p, auth)) });
+        }
+      }
+    }
+
     const ownerTo = process.env.SIGNUP_NOTIFY_EMAIL?.trim();
     const makeOwnerReport = () => buildOwnerReport({
       supabase, thisWeek, weekKey, authUsers, profiles: (profiles ?? []) as ProfileRow[],
@@ -282,13 +354,15 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
         recapDay: doRecap,
         recaps: recaps.map((r) => ({ to: r.email.to, subject: r.email.subject })),
         nudges: nudges.map((n) => ({ to: n.email.to, subject: n.email.subject })),
+        proThanks: proThanks.map((n) => ({ to: n.email.to, subject: n.email.subject })),
+        day3: day3s.map((n) => ({ to: n.email.to, subject: n.email.subject })),
         ...(doOwner ? { owner: ownerTo ? await makeOwnerReport() : "SIGNUP_NOTIFY_EMAIL not set" } : {}),
       }));
       return;
     }
 
     const stamp = now.toISOString();
-    const send = async (items: { id: string; email: OutgoingEmail }[], column: "last_recap_at" | "last_nudge_at") => {
+    const send = async (items: { id: string; email: OutgoingEmail }[], column: "last_recap_at" | "last_nudge_at" | "pro_thanks_sent_at" | "day3_sent_at") => {
       let sent = 0;
       for (let i = 0; i < items.length; i += 100) {
         const chunk = items.slice(i, i + 100);
@@ -302,6 +376,8 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
     };
     const recapsSent = await send(recaps, "last_recap_at");
     const nudgesSent = await send(nudges, "last_nudge_at");
+    const proThanksSent = await send(proThanks, "pro_thanks_sent_at");
+    const day3Sent = await send(day3s, "day3_sent_at");
 
     // Owner's Sunday numbers, after the golfer emails. A failure here is
     // logged and never affects the recaps or nudges above.
@@ -316,7 +392,7 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
     }
 
     res.writeHead(200);
-    res.end(JSON.stringify({ recapsSent, nudgesSent, ownerSent }));
+    res.end(JSON.stringify({ recapsSent, nudgesSent, proThanksSent, day3Sent, ownerSent }));
   } catch (err: any) {
     Sentry.captureException(err);
     console.error("email-cron error:", err);
