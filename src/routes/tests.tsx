@@ -6,7 +6,7 @@ import {
   Lock, Minus, Play, Plus, RotateCcw, Share, Target, Trash2, TrendingUp, Trophy, Undo2, Zap,
 } from "lucide-react";
 import { BlockSessionView } from "@/components/BlockSessionView";
-import { DispersionTarget } from "@/components/DispersionCircle";
+import { DispersionTarget, FairwayTarget } from "@/components/DispersionCircle";
 import { takeTestTake, testShareUrl } from "@/lib/testShare";
 import { loadProfileName } from "@/lib/profile";
 import { loadSharedSession, shareSession, SHARE_CODE_RE } from "@/lib/sessionShare";
@@ -1270,6 +1270,11 @@ function SetupView({ testId, onBack, onStart }: { testId: TestId; onBack: () => 
           {testId === "stock" && (
             <div className="mt-3">
               <DispersionTarget radius={effectiveWindow} yards={effectiveTarget} />
+            </div>
+          )}
+          {testId === "fairway" && (
+            <div className="mt-3">
+              <FairwayTarget width={effectiveWindow} />
             </div>
           )}
           <p className="mt-2 text-[13px] text-muted-foreground">
