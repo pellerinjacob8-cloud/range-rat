@@ -270,6 +270,11 @@ export function FairwayPicker({ width, carry, onChange }: {
   );
 }
 
+// Display only, for the Fairway Finder setup: the fairway at the chosen width.
+export function FairwayTarget({ width }: { width: number }) {
+  return <FairwayArt width={width} />;
+}
+
 // Short strip for the runner, a reminder of the target.
 export function FairwayStrip({ width }: { width: number }) {
   return (
