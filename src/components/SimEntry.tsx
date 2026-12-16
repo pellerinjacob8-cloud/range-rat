@@ -1,16 +1,19 @@
 import { useRef, useState } from "react";
 import { cn } from "@/lib/utils";
 import { RESULT_LABELS, missPattern, missTip, type TestSummary } from "@/lib/tests";
-import { classifySimShot, simSummary, type SimShot } from "@/lib/simShots";
+import { carryMid, classifyFairwayShot, classifySimShot, simSummary, type SimShot } from "@/lib/simShots";
 
 // Sim mode pieces for custom sessions. The entry and the miss grid match the
 // Stock Club Test's launch monitor screens (same fields, sizes and colors).
 
 // Carry, offline with an L/R switch, one big Log button. The button shows
-// what the ball counts as before it is logged.
-export function SimShotEntry({ target, radius, disabled, onLog }: {
-  target: number;
+// what the ball counts as before it is logged. Fairway blocks score on
+// offline (and the carry window when one is set); without a window the
+// carry box is optional and only tracked.
+export function SimShotEntry({ target, radius, fairway, disabled, onLog }: {
+  target?: number;
   radius: number;
+  fairway?: { width: number; carry?: { min: number; max: number } };
   disabled?: boolean;
   onLog: (s: SimShot) => void;
 }) {
@@ -23,14 +26,22 @@ export function SimShotEntry({ target, radius, disabled, onLog }: {
   const carryNum = carry.trim() === "" ? undefined : Number(carry);
   const offAbs = offline.trim() === "" ? 0 : Number(offline);
   const offNum = offAbs * (side === "L" ? -1 : 1);
+  const carryOk = carryNum !== undefined && Number.isFinite(carryNum) && carryNum > 0 && carryNum < 450;
+  // Fairway with no carry window: carry can be left blank.
+  const carryOptional = !!fairway && !fairway.carry && carry.trim() === "";
   const valid = !disabled
-    && carryNum !== undefined && Number.isFinite(carryNum) && carryNum > 0 && carryNum < 450
-    && Number.isFinite(offNum);
-  const preview = valid ? classifySimShot(target, radius, carryNum!, offNum) : null;
+    && (carryOk || carryOptional)
+    && Number.isFinite(offNum)
+    && (!!fairway || target !== undefined);
+  const preview = !valid ? null
+    : fairway ? classifyFairwayShot(fairway.width, fairway.carry, carryOk ? carryNum : undefined, offNum)
+    : classifySimShot(target!, radius, carryNum!, offNum);
+  const shotTarget = fairway ? (fairway.carry ? carryMid(fairway.carry) : null) : target!;
+  const carryHint = fairway ? (fairway.carry ? String(carryMid(fairway.carry)) : "Optional") : String(target);
 
   const log = () => {
     if (!valid || !preview) return;
-    onLog({ target, result: preview, carry: carryNum!, offline: offNum });
+    onLog({ target: shotTarget, result: preview, ...(carryOk ? { carry: carryNum! } : {}), offline: offNum });
     setCarry("");
     setOffline("");
     // Keep the keyboard up for the next ball.
@@ -50,7 +61,7 @@ export function SimShotEntry({ target, radius, disabled, onLog }: {
             value={carry}
             onChange={(e) => setCarry(e.target.value.replace(/[^0-9.]/g, ""))}
             onKeyDown={(e) => { if (e.key === "Enter") offRef.current?.focus({ preventScroll: true }); }}
-            placeholder={String(target)}
+            placeholder={carryHint}
             aria-label="Carry in yards"
             className="mt-1 w-full bg-transparent font-stats text-[34px] leading-none tabular-nums outline-none placeholder:text-muted-foreground/40"
           />
@@ -96,14 +107,15 @@ export function SimShotEntry({ target, radius, disabled, onLog }: {
           preview === "in" ? "bg-ok text-white" : "bg-primary text-primary-foreground",
         )}
       >
-        {preview ? `Log ball: ${RESULT_LABELS[preview]}` : "Log ball"}
+        {preview ? `Log ball: ${fairway && preview === "in" ? "Fairway" : RESULT_LABELS[preview]}` : "Log ball"}
       </button>
     </div>
   );
 }
 
 // Long, short, left, right and in, laid out like where the ball finished.
-export function MissGrid({ misses, hits }: { misses: TestSummary["misses"]; hits: number }) {
+// `lineOnly` (fairway blocks with no carry window) shows Left, In, Right.
+export function MissGrid({ misses, hits, lineOnly }: { misses: TestSummary["misses"]; hits: number; lineOnly?: boolean }) {
   const cell = (label: string, n: number, center = false) => (
     <div className={cn(
       "flex flex-col items-center justify-center rounded-[14px] py-2.5",
@@ -113,6 +125,13 @@ export function MissGrid({ misses, hits }: { misses: TestSummary["misses"]; hits
       <span className="mt-0.5 type-label">{label}</span>
     </div>
   );
+  if (lineOnly) {
+    return (
+      <div className="mt-3 grid grid-cols-3 gap-2">
+        {cell("Left", misses.left)}{cell("Fairway", hits, true)}{cell("Right", misses.right)}
+      </div>
+    );
+  }
   return (
     <div className="mt-3 grid grid-cols-3 gap-2">
       <span />{cell("Long", misses.long)}<span />
@@ -130,6 +149,10 @@ export function SimReport({ shots }: { shots: SimShot[] }) {
   const pattern = missPattern(s.misses);
   const tip = missTip(s.misses);
   const totalMisses = s.total - s.hits;
+  // Every ball came from a fairway block with no carry window: only left,
+  // right and in the fairway mean anything.
+  const lineOnly = shots.every((x) => x.target === null);
+  const anyFairway = shots.some((x) => x.target === null);
   const items: { label: string; value: string; sub: string }[] = [];
   if (s.carryBias !== undefined) {
     items.push({ label: "Carry vs target", value: `${Math.abs(s.carryBias)}`, sub: s.carryBias === 0 ? "yds, dead on" : s.carryBias < 0 ? "yds short on average" : "yds long on average" });
@@ -138,9 +161,9 @@ export function SimReport({ shots }: { shots: SimShot[] }) {
   return (
     <div className="mt-4 w-full rounded-2xl border border-border bg-card px-4 py-4 text-left">
       <p className="text-muted-foreground type-label">Where the misses went</p>
-      <MissGrid misses={s.misses} hits={s.hits} />
+      <MissGrid misses={s.misses} hits={s.hits} lineOnly={lineOnly} />
       <p className="mt-3 text-[15px] font-semibold">
-        {pattern ?? (totalMisses === 0 ? "No misses. Every logged ball finished in the circle." : `${totalMisses} ${totalMisses === 1 ? "miss" : "misses"}. Not enough to call a pattern yet.`)}
+        {pattern ?? (totalMisses === 0 ? `No misses. Every logged ball ${lineOnly ? "found the fairway" : anyFairway ? "hit its target" : "finished in the circle"}.` : `${totalMisses} ${totalMisses === 1 ? "miss" : "misses"}. Not enough to call a pattern yet.`)}
       </p>
       {tip && <p className="mt-1 text-[13px] text-muted-foreground">{tip}</p>}
       {items.length > 0 && (

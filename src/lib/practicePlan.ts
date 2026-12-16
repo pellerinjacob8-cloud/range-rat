@@ -1,4 +1,4 @@
-import { CANONICAL_CLUBS, CIRCLE_SIZES, type BlockScore, type CanonicalClub, type RandomSpec, type SessionDrill, type ShortSpec } from "./drills";
+import { CANONICAL_CLUBS, CIRCLE_SIZES, MAX_FAIRWAY, MIN_FAIRWAY, type BlockScore, type CanonicalClub, type RandomSpec, type SessionDrill, type ShortSpec } from "./drills";
 import { cleanRandom, withoutSeed } from "./randomTargets";
 import { CHIP_CIRCLES_FT, cleanShort } from "./shortGame";
 import { phaseOf } from "./phases";
@@ -855,11 +855,19 @@ export function cleanScore(raw: unknown, balls: number): { score: BlockScore } |
   // Yards on full swing blocks (3, 5, 10, 15), feet on putting and chipping blocks (3, 6, 10).
   const sizes: number[] = [...CIRCLE_SIZES, ...CHIP_CIRCLES_FT];
   const radius = sizes.includes(r.radius as number) ? (r.radius as number) : undefined;
+  // Fairway width in yards, and an optional carry window that goes with it.
+  const fw = typeof r.fairway === "number" && Number.isFinite(r.fairway) ? Math.round(r.fairway) : NaN;
+  const fairway = fw >= MIN_FAIRWAY && fw <= MAX_FAIRWAY ? fw : undefined;
+  const c = r.carry && typeof r.carry === "object" ? (r.carry as Record<string, unknown>) : null;
+  const cmin = c && typeof c.min === "number" && Number.isFinite(c.min) ? Math.round(c.min) : NaN;
+  const cmax = c && typeof c.max === "number" && Number.isFinite(c.max) ? Math.round(c.max) : NaN;
+  const carry = fairway && cmin >= 1 && cmax <= MAX_TARGET_YARDS && cmin < cmax ? { min: cmin, max: cmax } : undefined;
   return {
     score: {
       need: Math.min(need, Math.round(balls)),
       ...(target ? { target } : {}),
-      ...(radius ? { radius } : {}),
+      ...(fairway ? { fairway } : radius ? { radius } : {}),
+      ...(carry ? { carry } : {}),
       ...(r.updown === true ? { updown: true } : {}),
       ...(r.streak === true ? { streak: true } : {}),
     },

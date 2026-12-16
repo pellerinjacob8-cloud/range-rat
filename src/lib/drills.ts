@@ -105,9 +105,18 @@ export interface BlockScore {
   radius?: number;   // yards on full swing blocks, feet on putting and chipping blocks
   updown?: boolean;  // chipping: Hit = chip and one putt
   streak?: boolean;  // pressure test: `need` in a row, a miss starts the count over
+  // Fairway target (full swing only), in place of the circle: width in yards.
+  // A hit stays within half the width of the center line. `carry` is an
+  // optional carry window (min to max) that also has to be met.
+  fairway?: number;
+  carry?: { min: number; max: number };
 }
 
 export const CIRCLE_SIZES = [3, 5, 10, 15] as const;
+export const FAIRWAY_SIZES = [20, 30, 40, 50] as const;
+export const DEFAULT_FAIRWAY = 30;
+export const MIN_FAIRWAY = 10;
+export const MAX_FAIRWAY = 80;
 
 // ─── Canonical club registry ─────────────────────────────────────────────────
 // Single source of truth for club names, groups, and sort order.

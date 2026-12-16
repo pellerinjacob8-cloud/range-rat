@@ -8,7 +8,7 @@ import {
 } from "@/lib/favorites";
 import { useAuth } from "@/context/AuthContext";
 import { ProModal } from "@/components/ProModal";
-import { CANONICAL_CLUBS, DRILLS_BY_GOAL, GOALS, type ClubGroup, type PuttBreak, type RandomClub, type SessionDrill } from "@/lib/drills";
+import { CANONICAL_CLUBS, DEFAULT_FAIRWAY, DRILLS_BY_GOAL, GOALS, type ClubGroup, type PuttBreak, type RandomClub, type SessionDrill } from "@/lib/drills";
 import {
   BREAKS, CHIP_CHIPS_YDS, CHIP_CIRCLES_FT, LAG_CIRCLE_FT, PUTT_CHIPS_FT, clampShort, distUnit, sectionForShort, shortTag,
 } from "@/lib/shortGame";
@@ -21,7 +21,7 @@ import { sortLongestFirst } from "@/lib/clubOrder";
 import { cn } from "@/lib/utils";
 import { Switch } from "@/components/ui/switch";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
-import { DispersionPicker } from "@/components/DispersionCircle";
+import { DispersionPicker, FairwayPicker } from "@/components/DispersionCircle";
 import { flyBall } from "@/lib/flyBall";
 import { StartButtons } from "@/components/SessionStart";
 import { addTrainingAid, cleanAidName, fetchTrainingAids, loadCachedAids, MAX_AID_LENGTH } from "@/lib/trainingAids";
@@ -165,6 +165,13 @@ interface BlockValue {
   need: number;
   target: string;
   radius?: number;  // dispersion circle in yards
+  // Full swing scoring target: the green circle, or a fairway `fw` yds wide
+  // with an optional carry window (cmin to cmax, off by default).
+  aim?: "green" | "fairway";
+  fw?: number;
+  carryOn?: boolean;
+  cmin?: number;
+  cmax?: number;
   oneShot: boolean; // a single Make or Miss pressure shot
   yards?: number;   // target carry; filled from the club's saved yardage
   // Random block: a new target every ball inside rmin to rmax. "yardage"
@@ -282,13 +289,32 @@ function toDrills(blocks: BuilderBlock[], clubs: ClubOption[], sim = false): Ses
       ...(!b.random && b.yards && b.club && b.club !== ANY_CLUB ? { yards: b.yards } : {}),
       ...(b.random ? { random: randomSpecFor(b, clubs) } : {}),
       ...(b.scored
-        ? { score: { need: needFor(b), ...target, ...(b.radius ? { radius: b.radius } : {}) } }
+        ? { score: { need: needFor(b), ...target, ...scoreAim(b) } }
         : {}),
       // Sim mode is stored on every full swing block, so saved sessions and
       // shared links keep it. The runner only uses it on scored blocks.
       ...(sim ? { sim: true } : {}),
     };
   });
+}
+
+// The target part of a full swing score: a fairway (with its carry window
+// when on) or the dispersion circle.
+function scoreAim(b: BlockValue): { radius?: number; fairway?: number; carry?: { min: number; max: number } } {
+  if (b.aim === "fairway") {
+    const fairway = b.fw ?? DEFAULT_FAIRWAY;
+    const win = carryWindow(b);
+    return { fairway, ...(b.carryOn && win.min < win.max ? { carry: win } : {}) };
+  }
+  return b.radius ? { radius: b.radius } : {};
+}
+
+// The carry window, or a default around the block's target (20 yds wide).
+function carryWindow(b: BlockValue): { min: number; max: number } {
+  const mid = b.yards ?? 250;
+  const min = b.cmin ?? Math.max(1, mid - 10);
+  const max = b.cmax ?? mid + 10;
+  return { min: Math.min(min, max), max: Math.max(min, max) };
 }
 
 // The clubs a Club and yardage block draws from (none for Yardage only).
@@ -322,7 +348,10 @@ function fromDrill(d: SessionDrill): BuilderBlock {
     scored: !!score,
     need: score ? Math.max(1, Math.min(score.need, balls)) : defaultNeed(balls),
     target: score?.target ?? "",
-    radius: kind === "full" ? (score ? score.radius : DEFAULT_RADIUS) : DEFAULT_RADIUS,
+    radius: kind === "full" ? (score ? score.radius ?? (score.fairway ? DEFAULT_RADIUS : undefined) : DEFAULT_RADIUS) : DEFAULT_RADIUS,
+    ...(kind === "full" && score?.fairway
+      ? { aim: "fairway" as const, fw: score.fairway, ...(score.carry ? { carryOn: true, cmin: score.carry.min, cmax: score.carry.max } : {}) }
+      : {}),
     oneShot: !!score && balls === 1 && !random,
     ...(kind === "full" && !random && d.yards ? { yards: d.yards } : {}),
     random,
@@ -1206,14 +1235,14 @@ function MiniStepper({ value, onChange }: { value: number; onChange: (n: number)
   );
 }
 
-function BigStepper({ value, onChange, label, max = 200 }: { value: number; onChange: (n: number) => void; label: string; max?: number }) {
+function BigStepper({ value, onChange, label, max = 200, step = 1 }: { value: number; onChange: (n: number) => void; label: string; max?: number; step?: number }) {
   const set = (n: number) => onChange(Math.max(1, Math.min(max, Math.round(n) || 1)));
   return (
     <div className="flex items-center gap-1">
       <button
         type="button"
         aria-label={`Fewer ${label}`}
-        onClick={() => set(value - 1)}
+        onClick={() => set(value - step)}
         className="h-11 w-11 rounded-full border border-border bg-background flex items-center justify-center active:bg-muted"
       >
         <Minus className="h-4 w-4" />
@@ -1229,7 +1258,7 @@ function BigStepper({ value, onChange, label, max = 200 }: { value: number; onCh
       <button
         type="button"
         aria-label={`More ${label}`}
-        onClick={() => set(value + 1)}
+        onClick={() => set(value + step)}
         className="h-11 w-11 rounded-full border border-border bg-background flex items-center justify-center active:bg-muted"
       >
         <Plus className="h-4 w-4" />
@@ -1756,14 +1785,18 @@ function TargetField({
 function ScoreFields({ value, onChange, yards }: { value: BlockValue; onChange: (patch: Partial<BlockValue>) => void; yards?: number }) {
   const oneShot = value.oneShot && !isRandom(value);
   const simMode = useContext(SimContext);
+  const fairway = value.kind === "full" && value.aim === "fairway";
   // Sim needs a number to aim at: a target yardage, or a random block.
-  const simTarget = isRandom(value) || (!!value.yards && !!value.club && value.club !== ANY_CLUB);
+  // Fairway blocks score on offline, so they never need one.
+  const simTarget = fairway || isRandom(value) || (!!value.yards && !!value.club && value.club !== ANY_CLUB);
   return (
     <div className="animate-in fade-in duration-200">
       {simMode && value.kind === "full" && (
         <p className="mt-3 rounded-[12px] bg-primary/5 px-3 py-2 text-[13px] font-semibold text-primary">
           {simTarget
-            ? "Sim: you type carry and offline for each ball. Inside the circle counts as a hit."
+            ? fairway
+              ? "Sim: you type carry and offline for each ball. Inside the fairway counts as a hit."
+              : "Sim: you type carry and offline for each ball. Inside the circle counts as a hit."
             : "Sim needs a target yardage. Without one, this block uses Hit and Miss."}
         </p>
       )}
@@ -1789,7 +1822,55 @@ function ScoreFields({ value, onChange, yards }: { value: BlockValue; onChange: 
 
       {value.kind === "full" ? (
         <div className="mt-3 border-t border-border pt-3">
-          <DispersionPicker radius={value.radius} yards={yards} onChange={(radius) => onChange({ radius })} />
+          <div className="mb-3 grid grid-cols-2 gap-1.5" role="radiogroup" aria-label="Target">
+            {(["green", "fairway"] as const).map((a) => {
+              const on = (value.aim ?? "green") === a;
+              return (
+                <button
+                  key={a}
+                  type="button"
+                  role="radio"
+                  aria-checked={on}
+                  onClick={() => onChange(a === "fairway" ? { aim: "fairway", fw: value.fw ?? DEFAULT_FAIRWAY } : { aim: "green", radius: value.radius ?? DEFAULT_RADIUS })}
+                  className={cn(
+                    "h-10 rounded-[12px] border type-chip transition-colors",
+                    on ? "border-primary bg-primary text-primary-foreground" : "border-border bg-background text-foreground active:bg-muted",
+                  )}
+                >
+                  {a === "green" ? "Green" : "Fairway"}
+                </button>
+              );
+            })}
+          </div>
+          {fairway ? (
+            <>
+              <FairwayPicker
+                width={value.fw ?? DEFAULT_FAIRWAY}
+                carry={value.carryOn ? carryWindow(value) : undefined}
+                onChange={(fw) => onChange({ fw })}
+              />
+              <label className="mt-3 flex items-center justify-between gap-3 border-t border-border pt-3">
+                <span>
+                  <span className="block type-item">Carry range</span>
+                  <span className="block text-[13px] text-muted-foreground">Optional. The carry has to land in the range too.</span>
+                </span>
+                <Switch
+                  checked={!!value.carryOn}
+                  onCheckedChange={(on) => onChange(on ? { carryOn: true, cmin: carryWindow(value).min, cmax: carryWindow(value).max } : { carryOn: false })}
+                  aria-label="Carry range"
+                />
+              </label>
+              {value.carryOn && (
+                <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+                  <BigStepper value={carryWindow(value).min} onChange={(n) => onChange({ cmin: n })} label="shortest carry" max={400} step={5} />
+                  <span className="text-[15px] font-normal text-muted-foreground">to</span>
+                  <BigStepper value={carryWindow(value).max} onChange={(n) => onChange({ cmax: n })} label="longest carry" max={400} step={5} />
+                </div>
+              )}
+            </>
+          ) : (
+            <DispersionPicker radius={value.radius} yards={yards} onChange={(radius) => onChange({ radius })} />
+          )}
         </div>
       ) : (
         <ShortScoreFields value={value} onChange={onChange} />
