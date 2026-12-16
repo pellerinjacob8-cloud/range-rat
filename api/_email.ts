@@ -99,7 +99,8 @@ export interface EmailParts {
   intro: string[];
   // Optional company voice block between the note and the button (HTML + text).
   body?: { html: string; text: string };
-  button: { label: string; url: string };
+  // Optional: a personal note (Pro thank you) reads better without one.
+  button?: { label: string; url: string };
   // Personal sign off, one string per paragraph (plain text), before "Jacob".
   outro: string[];
   pitch?: { html: string; text: string };
@@ -127,9 +128,9 @@ export function renderEmail(parts: EmailParts): { html: string; text: string } {
 <tr><td style="padding: 22px 28px 6px; font-size: 13px; font-weight: 800; letter-spacing: 0.18em; text-transform: uppercase; color: #0D2D5A;">Range Rat</td></tr>
 <tr><td style="padding: 14px 28px 0;">${intro}</td></tr>
 ${parts.body ? `<tr><td style="padding: 4px 28px 0;">${parts.body.html}</td></tr>` : ""}
-<tr><td style="padding: 10px 28px 22px;">
+${parts.button ? `<tr><td style="padding: 10px 28px 22px;">
   <a href="${parts.button.url}" style="display: inline-block; background: #0D2D5A; color: #ffffff; text-decoration: none; font-weight: 700; font-size: 16px; padding: 14px 24px; border-radius: 12px;">${escapeHtml(parts.button.label)}</a>
-</td></tr>
+</td></tr>` : ""}
 <tr><td style="padding: 0 28px 10px;">${outro}<p style="${P}">Jacob</p></td></tr>
 ${parts.pitch?.html ?? ""}
 <tr><td style="padding: 18px 28px 24px; font-size: 12px; line-height: 1.6; color: #8a919c;">
@@ -143,7 +144,7 @@ ${parts.pitch?.html ?? ""}
   const text = [
     ...parts.intro,
     parts.body?.text ?? "",
-    `${parts.button.label}: ${parts.button.url}`,
+    parts.button ? `${parts.button.label}: ${parts.button.url}` : "",
     ...parts.outro,
     "Jacob",
   ].filter(Boolean).join("\n\n")

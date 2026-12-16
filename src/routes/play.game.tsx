@@ -222,7 +222,7 @@ function PlayerPicker({
           onClick={onYes}
           disabled={locked}
           className={cn(
-            "flex h-14 items-center justify-center gap-2 rounded-xl border type-button transition disabled:active:scale-100",
+            "flex h-14 items-center justify-center gap-2 rounded-[14px] border type-button transition disabled:active:scale-100",
             pick === "yes"
               ? "border-primary bg-primary text-primary-foreground"
               : "border-border bg-background",
@@ -235,7 +235,7 @@ function PlayerPicker({
           onClick={onNo}
           disabled={locked}
           className={cn(
-            "flex h-14 items-center justify-center gap-2 rounded-xl border type-button transition disabled:active:scale-100",
+            "flex h-14 items-center justify-center gap-2 rounded-[14px] border type-button transition disabled:active:scale-100",
             pick === "no" ? "border-foreground bg-muted" : "border-border bg-background",
             locked && pick !== "no" && "opacity-40",
           )}
@@ -295,12 +295,12 @@ function SetupView({ onStart }: { onStart: (c: MatchConfig) => void }) {
             <button
               type="button"
               onClick={() => setTarget((t) => Math.max(1, t - 1))}
-              className="flex h-14 w-14 items-center justify-center rounded-xl border border-border bg-card active:bg-muted"
+              className="flex h-14 w-14 items-center justify-center rounded-[14px] border border-border bg-card active:bg-muted"
               aria-label="Decrease"
             >
               <Minus className="h-5 w-5" />
             </button>
-            <div className="flex-1 rounded-xl border border-border bg-card py-3 text-center">
+            <div className="flex-1 rounded-[14px] border border-border bg-card py-3 text-center">
               <p className="font-stats text-4xl leading-none">
                 {target}
               </p>
@@ -308,7 +308,7 @@ function SetupView({ onStart }: { onStart: (c: MatchConfig) => void }) {
             <button
               type="button"
               onClick={() => setTarget((t) => Math.min(21, t + 1))}
-              className="flex h-14 w-14 items-center justify-center rounded-xl border border-border bg-card active:bg-muted"
+              className="flex h-14 w-14 items-center justify-center rounded-[14px] border border-border bg-card active:bg-muted"
               aria-label="Increase"
             >
               <Plus className="h-5 w-5" />
@@ -320,7 +320,7 @@ function SetupView({ onStart }: { onStart: (c: MatchConfig) => void }) {
           size="lg"
           disabled={!valid}
           onClick={() => onStart({ p1: p1.trim(), p2: p2.trim(), target })}
-          className="h-14 w-full rounded-xl"
+          className="h-14 w-full rounded-[14px]"
         >
           Start Game
         </Button>
@@ -388,14 +388,14 @@ function WinnerView({
         <div className="mt-8 w-full space-y-3">
           <Button
             onClick={onPlayAgain}
-            className="h-14 w-full rounded-xl"
+            className="h-14 w-full rounded-[14px]"
           >
             Play Again
           </Button>
           <Button
             variant="outline"
             onClick={onNewMatch}
-            className="h-14 w-full rounded-xl"
+            className="h-14 w-full rounded-[14px]"
           >
             New Match
           </Button>

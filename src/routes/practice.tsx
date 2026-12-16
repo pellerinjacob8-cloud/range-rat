@@ -921,7 +921,7 @@ function PracticePage() {
                 type="button"
                 onClick={() => setPracticeTab(tab)}
                 className={cn(
-                  "flex items-center justify-center gap-1.5 rounded-xl border py-3 text-[13px] font-semibold transition-colors",
+                  "flex items-center justify-center gap-1.5 rounded-[14px] border py-3 text-[13px] font-semibold transition-colors",
                   active
                     ? "border-primary bg-primary text-primary-foreground"
                     : "border-border bg-card text-muted-foreground active:bg-muted",
@@ -1031,7 +1031,7 @@ function PracticePage() {
               focusPick || neglected ? (
                 <div
                   className={cn(
-                    "rounded-[18px] border p-4 transition-colors",
+                    "rounded-[22px] border p-4 transition-colors",
                     forYouOn || focusPick?.focus === "putting" ? "border-gold-border bg-gold-bg" : "border-border bg-card",
                   )}
                 >
@@ -1084,7 +1084,7 @@ function PracticePage() {
                 <button
                   type="button"
                   onClick={() => navigate({ to: "/stats", search: { log: true } })}
-                  className="flex w-full items-center gap-2.5 rounded-[18px] border border-border bg-card p-4 text-left active:bg-muted"
+                  className="flex w-full items-center gap-2.5 rounded-[22px] border border-border bg-card p-4 text-left active:bg-muted"
                 >
                   <Sparkles className="h-4 w-4 shrink-0 text-gold" />
                   <span className="flex-1 text-[13px] leading-snug text-muted-foreground">
@@ -1097,7 +1097,7 @@ function PracticePage() {
               <button
                 type="button"
                 onClick={() => openPro("Pro reads your last round and builds today's practice around it, plus Pro plans, Combine, and more.")}
-                className="flex w-full items-center gap-2.5 rounded-[18px] border border-gold-border bg-gold-bg p-4 text-left active:opacity-90"
+                className="flex w-full items-center gap-2.5 rounded-[22px] border border-gold-border bg-gold-bg p-4 text-left active:opacity-90"
               >
                 <Sparkles className="h-4 w-4 shrink-0 text-gold" />
                 <span className="flex-1 text-[13px] leading-snug text-foreground">
@@ -1166,7 +1166,7 @@ function PracticePage() {
                     placeholder={`${MIN_TARGET_BALLS} to ${MAX_TARGET_BALLS}`}
                     value={ballsOtherStr}
                     onChange={(e) => setBallsOtherStr(e.target.value)}
-                    className="h-11 w-28 rounded-xl border border-border bg-background px-4 text-[15px] font-semibold tabular-nums outline-none focus:border-primary"
+                    className="h-11 w-28 rounded-[14px] border border-border bg-background px-4 text-[15px] font-semibold tabular-nums outline-none focus:border-primary"
                   />
                   <span className="text-[13px] text-muted-foreground">
                     {ballsOtherStr && otherBalls === null ? `Pick ${MIN_TARGET_BALLS} to ${MAX_TARGET_BALLS}` : "balls"}
@@ -1183,7 +1183,7 @@ function PracticePage() {
 
             {/* Adjust: length, add-ons and level, closed by default so the
                 screen shows the plan, the balls and Start. */}
-            <div className="rounded-[18px] border border-border bg-card">
+            <div className="rounded-[22px] border border-border bg-card">
               <button
                 type="button"
                 onClick={() => setAdjustOpen((o) => !o)}
@@ -1219,7 +1219,7 @@ function PracticePage() {
                         onClick={() => setLength(opt.value)}
                         aria-pressed={active}
                         className={cn(
-                          "rounded-[16px] border px-4 py-4 text-left transition-colors",
+                          "rounded-[14px] border px-4 py-4 text-left transition-colors",
                           active ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card active:bg-muted",
                         )}
                       >
@@ -1246,7 +1246,7 @@ function PracticePage() {
                             onClick={() => toggleAddOn(a.value)}
                             aria-pressed={active}
                             className={cn(
-                              "flex items-start gap-2 rounded-[16px] border px-3.5 py-3 text-left transition-colors",
+                              "flex items-start gap-2 rounded-[14px] border px-3.5 py-3 text-left transition-colors",
                               active ? "border-primary bg-primary/5" : "border-border bg-card active:bg-muted",
                             )}
                           >
@@ -1301,12 +1301,12 @@ function PracticePage() {
             </div>
 
             {/* Preview */}
-            <div className="rounded-[18px] border border-border bg-card px-4 py-3">
+            <div className="rounded-[22px] border border-border bg-card px-4 py-3">
               {bagLoaded && userBag.length === 0 && (
                 <button
                   type="button"
                   onClick={() => navigate({ to: "/profile", search: { view: "bag" } })}
-                  className="mb-2 w-full rounded-xl bg-muted px-3 py-2 text-left text-[13px] text-muted-foreground active:opacity-80"
+                  className="mb-2 w-full rounded-[14px] bg-muted px-3 py-2 text-left text-[13px] text-muted-foreground active:opacity-80"
                 >
                   Add your clubs in Profile so sessions use your bag.
                 </button>
@@ -1465,13 +1465,13 @@ function RangeCompletionView({
         <div className="mt-8 w-full space-y-3">
           <Button
             onClick={onNewSession}
-            className="h-14 w-full rounded-xl"
+            className="h-14 w-full rounded-[14px]"
           >
             New Session
           </Button>
 
           {(done.source === "plan" || done.source === "shared") && (saved ? (
-            <div className="flex w-full items-center justify-center gap-2 rounded-xl border border-border bg-card px-4 py-4 text-primary type-button">
+            <div className="flex w-full items-center justify-center gap-2 rounded-[14px] border border-border bg-card px-4 py-4 text-primary type-button">
               <BookmarkCheck className="h-4 w-4" />
               Saved
             </div>
@@ -1479,7 +1479,7 @@ function RangeCompletionView({
             <button
               type="button"
               onClick={handleSaveClick}
-              className="flex w-full items-center justify-center gap-2 rounded-xl border border-border bg-card px-4 py-4 text-muted-foreground transition type-button"
+              className="flex w-full items-center justify-center gap-2 rounded-[14px] border border-border bg-card px-4 py-4 text-muted-foreground transition type-button"
             >
               <Bookmark className="h-4 w-4" />
               {done.source === "shared" ? "Save to My Sessions" : "Save Session"}
@@ -1489,7 +1489,7 @@ function RangeCompletionView({
           <button
             type="button"
             onClick={() => shareBlocks(done.label, done.blocks, "done")}
-            className="flex w-full items-center justify-center gap-2 rounded-xl border border-border bg-card px-4 py-4 text-muted-foreground transition type-button"
+            className="flex w-full items-center justify-center gap-2 rounded-[14px] border border-border bg-card px-4 py-4 text-muted-foreground transition type-button"
           >
             <Share className="h-4 w-4" />
             Share Session
@@ -1498,7 +1498,7 @@ function RangeCompletionView({
           <button
             type="button"
             onClick={() => navigate({ to: "/" })}
-            className="h-12 w-full rounded-xl border border-border bg-muted px-4 text-muted-foreground transition active:bg-muted/80 type-button"
+            className="h-12 w-full rounded-[14px] border border-border bg-muted px-4 text-muted-foreground transition active:bg-muted/80 type-button"
           >
             Back to Home
           </button>
@@ -1518,7 +1518,7 @@ function RangeCompletionView({
 
       {/* Save dialog */}
       <Dialog open={saveOpen} onOpenChange={setSaveOpen}>
-        <DialogContent className="mx-4 rounded-2xl">
+        <DialogContent className="mx-4 rounded-[28px]">
           <DialogHeader>
             <DialogTitle className="type-card">Save this session?</DialogTitle>
           </DialogHeader>
@@ -1528,13 +1528,13 @@ function RangeCompletionView({
             value={favName}
             onChange={(e) => setFavName(e.target.value)}
             onKeyDown={(e) => { if (e.key === "Enter" && favName.trim()) confirmSave(); }}
-            className="w-full rounded-xl border border-border bg-background px-4 py-3 text-[15px] font-semibold outline-none focus:border-primary"
+            className="w-full rounded-[14px] border border-border bg-background px-4 py-3 text-[15px] font-semibold outline-none focus:border-primary"
           />
           <div className="flex gap-2 pt-1">
             <button
               type="button"
               onClick={() => setSaveOpen(false)}
-              className="type-button flex-1 rounded-xl border border-border py-3 text-muted-foreground active:bg-muted"
+              className="type-button flex-1 rounded-[14px] border border-border py-3 text-muted-foreground active:bg-muted"
             >
               Cancel
             </button>
@@ -1542,7 +1542,7 @@ function RangeCompletionView({
               type="button"
               onClick={confirmSave}
               disabled={!favName.trim()}
-              className="type-button flex-1 rounded-xl bg-primary py-3 text-primary-foreground disabled:opacity-40 active:opacity-90"
+              className="type-button flex-1 rounded-[14px] bg-primary py-3 text-primary-foreground disabled:opacity-40 active:opacity-90"
             >
               Save
             </button>
@@ -1619,7 +1619,7 @@ function AreaPickerView({ onPick, sessionCount, onSessions }: {
             <Link
               key={to}
               to={to}
-              className="flex min-h-[56px] items-center gap-2.5 rounded-[16px] border border-border bg-card px-3 py-2.5 transition-colors active:bg-muted"
+              className="flex min-h-[56px] items-center gap-2.5 rounded-[22px] border border-border bg-card px-3 py-2.5 transition-colors active:bg-muted"
             >
               <span className={cn("flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px]", SOFT_TILE)}>
                 <Icon className="h-4 w-4" />
@@ -1921,7 +1921,7 @@ function PuttingCompletionView({
           {results.map((r, i) => {
             const s = summarizeStation(r.sets);
             return (
-              <div key={i} className="rounded-[16px] border border-border bg-card px-4 py-3 flex items-center gap-3">
+              <div key={i} className="rounded-[22px] border border-border bg-card px-4 py-3 flex items-center gap-3">
                 <div className="min-w-0 flex-1 text-left">
                   <p className="text-muted-foreground type-label">
                     {categoryLabel(r.category)}
@@ -1951,14 +1951,14 @@ function PuttingCompletionView({
         <div className="mt-8 w-full space-y-3">
           <Button
             onClick={onNewSession}
-            className="h-14 w-full rounded-xl"
+            className="h-14 w-full rounded-[14px]"
           >
             New Session
           </Button>
           <button
             type="button"
             onClick={() => navigate({ to: "/" })}
-            className="h-12 w-full rounded-xl border border-border bg-muted px-4 text-muted-foreground transition active:bg-muted/80 type-button"
+            className="h-12 w-full rounded-[14px] border border-border bg-muted px-4 text-muted-foreground transition active:bg-muted/80 type-button"
           >
             Back to Home
           </button>

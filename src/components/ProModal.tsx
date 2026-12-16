@@ -51,7 +51,7 @@ export function ProModal({ open, onClose, reason, feature }: ProModalProps) {
       <div className="w-full max-w-[430px] rounded-[28px] bg-background p-6 shadow-2xl">
         {/* Top row */}
         <div className="flex items-start justify-between mb-5">
-          <div className="w-14 h-14 rounded-[18px] bg-gold-bg border border-gold-border flex items-center justify-center">
+          <div className="w-14 h-14 rounded-[16px] bg-gold-bg border border-gold-border flex items-center justify-center">
             <Zap className="h-7 w-7 text-gold" />
           </div>
           <button type="button" onClick={onClose} aria-label="Close" className="text-muted-foreground p-2 -mr-2 -mt-1">
@@ -76,7 +76,7 @@ export function ProModal({ open, onClose, reason, feature }: ProModalProps) {
         </p>
 
         {/* Perks */}
-        <div className="rounded-[16px] border border-border bg-muted/40 px-4 py-3.5 space-y-2.5 mb-5">
+        <div className="rounded-[22px] border border-border bg-muted/40 px-4 py-3.5 space-y-2.5 mb-5">
           {PERKS.map((perk) => (
             <div key={perk} className="flex items-center gap-2.5">
               <div className="h-5 w-5 rounded-full bg-primary/10 flex items-center justify-center shrink-0">

@@ -497,7 +497,7 @@ function StatsPage() {
                 aria-selected={active}
                 onClick={() => setCard(c.key)}
                 className={cn(
-                  "rounded-[20px] border p-3.5 text-left transition-colors",
+                  "rounded-[22px] border p-3.5 text-left transition-colors",
                   active ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card active:bg-muted",
                 )}
               >
@@ -627,7 +627,7 @@ function StatsPage() {
 
         {/* ── All time: one compact strip. Balls hit opens a small breakdown by area. ── */}
         <p className="mt-7 mb-3 text-muted-foreground type-label">All time</p>
-        <div className="rounded-[18px] border border-border bg-card py-3">
+        <div className="rounded-[22px] border border-border bg-card py-3">
           <div className="grid grid-cols-4">
             {[
               { label: "Sessions", value: sessions.length },
@@ -808,7 +808,7 @@ function StatsPage() {
               </button>
             </div>
             <p className="text-muted-foreground mb-[6px] type-tag">Handicap Index</p>
-            <div className="flex items-center h-[62px] rounded-[16px] border-2 border-primary pl-2.5 pr-[18px] gap-2.5 bg-primary/[0.04]">
+            <div className="flex items-center h-[62px] rounded-[14px] border-2 border-primary pl-2.5 pr-[18px] gap-2.5 bg-primary/[0.04]">
               <button
                 type="button"
                 onMouseDown={e => e.preventDefault()}
@@ -1061,7 +1061,7 @@ function HandicapChart({ history }: { history: HandicapSnapshot[] }) {
 // latest numbers always show above it.
 function OverTimeTeaser({ line, onTap }: { line: string; onTap: () => void }) {
   return (
-    <button type="button" onClick={onTap} className="relative block w-full overflow-hidden rounded-[18px] border border-border bg-card text-left">
+    <button type="button" onClick={onTap} className="relative block w-full overflow-hidden rounded-[22px] border border-border bg-card text-left">
       <div className="blur-[5px] pointer-events-none select-none p-4" aria-hidden>
         <div className="flex h-[64px] items-end gap-1.5">
           {[40, 52, 47, 60, 58, 66, 72, 70, 78].map((h, i) => (

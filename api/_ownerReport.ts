@@ -14,7 +14,9 @@ import { EMAIL_FROM, EMAIL_REPLY_TO, escapeHtml } from "./_email.js";
 //   Paying members    profiles.is_pro for the total; Stripe subscriptions for
 //                     new this week (created) and cancellations (canceled_at,
 //                     which is when the golfer asked to cancel, even if Pro
-//                     runs to the end of the period).
+//                     runs to the end of the period). Each cancel this week
+//                     adds its reason when the Stripe portal collected one
+//                     (subscription.cancellation_details).
 //   Signups           auth.users created_at (confirmed emails only).
 //   Pro rate          Pro accounts / all accounts.
 //   Active users      distinct users with any app_events row that week.
@@ -47,13 +49,38 @@ function shortDate(key: string): string {
   return `${m}/${d}`;
 }
 
-async function loadAdminIds(supabase: Admin): Promise<Set<string>> {
+export async function loadAdminIds(supabase: Admin): Promise<Set<string>> {
   const { data, error } = await supabase.from("admins").select("user_id");
   if (error) console.error("owner report: admins query failed:", error.message);
   return new Set(((data ?? []) as { user_id: string }[]).map((r) => r.user_id));
 }
 
-interface StripeWeek { newThis: number; newLast: number; cancelThis: number; cancelLast: number }
+interface StripeWeek { newThis: number; newLast: number; cancelThis: number; cancelLast: number; reasonsThis: string[] }
+
+// Labels for the reason a golfer picks in the Stripe customer portal when
+// cancellation reasons are turned on there (Settings, Billing, Customer portal).
+const FEEDBACK_LABELS: Record<string, string> = {
+  too_expensive: "too expensive",
+  missing_features: "missing features",
+  switched_service: "switched to something else",
+  unused: "not using it enough",
+  customer_service: "customer service",
+  too_complex: "too hard to use",
+  low_quality: "quality",
+  other: "other",
+};
+
+// One cancellation's reason for the email: the picked reason plus the typed
+// comment, or how it ended when Stripe canceled it (failed payment, dispute).
+function cancelReason(s: Stripe.Subscription): string {
+  const d = s.cancellation_details;
+  const picked = d?.feedback ? FEEDBACK_LABELS[d.feedback] ?? d.feedback : null;
+  const comment = d?.comment?.trim().replace(/\s+/g, " ").slice(0, 300) || null;
+  if (picked || comment) return [picked, comment ? `"${comment}"` : null].filter(Boolean).join(", ");
+  if (d?.reason === "payment_failed") return "payment failed";
+  if (d?.reason === "payment_disputed") return "payment disputed";
+  return "no reason given";
+}
 
 async function loadStripeWeeks(
   thisWeek: string, weekKey: OwnerReportInput["weekKey"], adminEmails: Set<string>,
@@ -61,7 +88,7 @@ async function loadStripeWeeks(
   if (!process.env.STRIPE_SECRET_KEY) return null;
   try {
     const lastWeek = prevWeek(thisWeek);
-    const out: StripeWeek = { newThis: 0, newLast: 0, cancelThis: 0, cancelLast: 0 };
+    const out: StripeWeek = { newThis: 0, newLast: 0, cancelThis: 0, cancelLast: 0, reasonsThis: [] };
     const subs = getStripe().subscriptions.list({ status: "all", limit: 100, expand: ["data.customer"] });
     for await (const s of subs as AsyncIterable<Stripe.Subscription>) {
       const customer = s.customer as Stripe.Customer | Stripe.DeletedCustomer | string;
@@ -75,7 +102,7 @@ async function loadStripeWeeks(
       else if (created === lastWeek) out.newLast++;
       if (s.canceled_at) {
         const canceled = weekKey(s.canceled_at * 1000);
-        if (canceled === thisWeek) out.cancelThis++;
+        if (canceled === thisWeek) { out.cancelThis++; out.reasonsThis.push(cancelReason(s)); }
         else if (canceled === lastWeek) out.cancelLast++;
       }
     }
@@ -154,6 +181,7 @@ export async function buildOwnerReport(input: OwnerReportInput): Promise<{ subje
   lines.push(stripe
     ? `Cancellations: ${stripe.cancelThis} ${was(stripe.cancelLast)}`
     : "Cancellations: unknown (Stripe lookup failed)");
+  if (stripe?.reasonsThis.length) lines.push(`Why they canceled: ${stripe.reasonsThis.join("; ")}`);
   lines.push(`Signups: ${signupsIn(thisWeek)} ${was(signupsIn(lastWeek))}`);
   lines.push(events
     ? `Upgrade views: ${events.this.upgradeViews} ${was(events.last.upgradeViews)}, taps: ${events.this.upgradeClicks} ${was(events.last.upgradeClicks)}`

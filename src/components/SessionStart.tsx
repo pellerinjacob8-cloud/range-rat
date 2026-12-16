@@ -30,7 +30,7 @@ export function StartButtons({
       onClick={() => start(mode)}
       disabled={disabled}
       className={cn(
-        "type-button flex items-center justify-center gap-1.5 rounded-xl disabled:opacity-60",
+        "type-button flex items-center justify-center gap-1.5 rounded-[14px] disabled:opacity-60",
         size === "lg" ? "h-14 rounded-[14px]" : "py-3",
         last === mode
           ? "bg-primary text-primary-foreground active:opacity-90"

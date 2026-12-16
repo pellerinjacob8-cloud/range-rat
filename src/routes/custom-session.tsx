@@ -679,7 +679,7 @@ function CustomSessionBuilderPage() {
             <span className="h-6 w-6 rounded-full border-2 border-primary border-t-transparent animate-spin" />
           </div>
         ) : blocks.length === 0 ? (
-          <div className="mt-8 rounded-[18px] border-2 border-dashed border-border px-6 py-10 text-center">
+          <div className="mt-8 rounded-[22px] border-2 border-dashed border-border px-6 py-10 text-center">
             <p className="type-card">Build your first block</p>
             <p className="mt-2 text-[15px] text-muted-foreground">
               Full swing, putting or chipping. Pick what to hit and how many balls, then add it to your {isTest ? "test" : "session"}. Up to {MAX_BLOCKS} blocks.
@@ -902,7 +902,7 @@ function NameStepSheet({
 
   return (
     <Sheet open={!!step} onOpenChange={(o) => { if (!o) onClose(); }}>
-      <SheetContent side="bottom" className="mx-auto max-w-[430px] rounded-t-[24px] px-4 pt-5 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
+      <SheetContent side="bottom" overlayClassName="bg-black/40 backdrop-blur-[6px]" className="mx-auto max-w-[430px] rounded-t-[28px] border-0 px-4 pt-5 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
         <SheetTitle className="type-card">Name your session</SheetTitle>
         <SheetDescription className="mt-1 text-[13px] text-muted-foreground">
           This is how it shows in My Sessions. You can rename it any time.
@@ -1673,7 +1673,7 @@ function YardsInput({ value, onCommit, label }: { value: number; onCommit: (n: n
       onChange={(e) => setText(e.target.value)}
       onBlur={commit}
       onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); }}
-      className="h-12 w-[5rem] rounded-[12px] border border-border bg-background text-center font-stats text-[26px] tabular-nums outline-none focus:border-primary"
+      className="h-12 w-[5rem] rounded-[14px] border border-border bg-background text-center font-stats text-[26px] tabular-nums outline-none focus:border-primary"
     />
   );
 }

@@ -1,10 +1,11 @@
-import { createFileRoute, Link, Outlet, useLocation } from "@tanstack/react-router";
+import { createFileRoute, Outlet, useLocation } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { ChevronRight, User, Users } from "lucide-react";
+import { User, Users } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { RANDOM_MAX_YARDS, RANDOM_MIN_YARDS, RANDOM_PRESETS, loadPlayRange, savePlayRange } from "@/lib/randomTargets";
 import { AppShell } from "@/components/AppShell";
 import { ProGate } from "@/components/ProGate";
+import { NavCard } from "@/components/NavCard";
 
 export const Route = createFileRoute("/play")({
   head: () => ({
@@ -45,13 +46,13 @@ function PlayPage() {
         <ModeCard
           to="/play/solo"
           title="Solo"
-          subtitle="Random shot every time. Track your make percentage."
+          subtitle="Random shot every time, track your %"
           Icon={User}
         />
         <ModeCard
           to="/play/game"
           title="Game Mode"
-          subtitle="Two players, same shot. First to the target score wins."
+          subtitle="Two players, same shot, first to the target"
           Icon={Users}
         />
       </div>
@@ -68,23 +69,7 @@ interface ModeCardProps {
 }
 
 function ModeCard({ to, title, subtitle, Icon }: ModeCardProps) {
-  return (
-    <Link
-      to={to}
-      className="group block rounded-2xl border border-border bg-card p-5 shadow-sm transition"
-    >
-      <div className="flex items-center gap-4">
-        <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl bg-primary text-primary-foreground">
-          <Icon className="h-7 w-7" />
-        </div>
-        <div className="flex-1 min-w-0">
-          <h2 className="type-card">{title}</h2>
-          <p className="mt-1.5 text-[15px] text-muted-foreground line-clamp-2">{subtitle}</p>
-        </div>
-        <ChevronRight className="h-6 w-6 text-muted-foreground" />
-      </div>
-    </Link>
-  );
+  return <NavCard Icon={Icon} title={title} sub={subtitle} to={to} />;
 }
 
 // Yardage range for Random Practice: every club (the original mode), a preset,
@@ -155,7 +140,7 @@ function YardsBox({ value, onCommit, label }: { value: number; onCommit: (n: num
       onChange={(e) => setText(e.target.value)}
       onBlur={commit}
       onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); }}
-      className="h-12 w-[5rem] rounded-[12px] border border-border bg-background text-center font-stats text-[26px] tabular-nums outline-none focus:border-primary"
+      className="h-12 w-[5rem] rounded-[14px] border border-border bg-background text-center font-stats text-[26px] tabular-nums outline-none focus:border-primary"
     />
   );
 }

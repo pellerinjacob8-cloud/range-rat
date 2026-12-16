@@ -1,6 +1,6 @@
 import { appUrl, escapeHtml, foundingPitch, renderEmail, type OutgoingEmail, type PitchInfo } from "./_email.js";
 
-// Copy for the three app emails. A personal note from Jacob on top, the
+// Copy for the app emails. A personal note from Jacob on top, the
 // stats in a plainer company voice, one button into the app. No em dashes.
 
 export interface Recipient {
@@ -160,4 +160,55 @@ export function nudgeEmail(r: Recipient, everPracticed: boolean, pitch: PitchInf
     unsubscribe: r.unsubscribe,
   });
   return { to: r.email, subject: "Quick check in from Range Rat", html, text, unsubscribe: r.unsubscribe };
+}
+
+// ─── Pro thank you ────────────────────────────────────────────────────────────
+
+// About 3 days after someone goes Pro, once per account. A plain personal
+// note with one question and no button, so it reads like Jacob wrote it.
+// Never mentions what they did in the app.
+export function proThanksEmail(r: Recipient): OutgoingEmail {
+  const { html, text } = renderEmail({
+    preheader: "A quick thank you, and one question.",
+    intro: [
+      hey(r),
+      "Jacob here, the founder of Range Rat. I wanted to say thank you for going Pro. I'm building this on my own, so every member makes a real difference, and it means a lot that you're one of them.",
+      "I have one question for you: what made you upgrade, and what would you want to see next?",
+    ],
+    outro: ["Even one line helps. Just hit reply. I read every reply."],
+    unsubscribe: r.unsubscribe,
+  });
+  return {
+    to: r.email,
+    subject: r.firstName ? `Thank you, ${r.firstName}` : "Thank you",
+    html, text, unsubscribe: r.unsubscribe,
+  };
+}
+
+// ─── Day 3 after signup ───────────────────────────────────────────────────────
+
+// The one session the day 3 email links to. Change the link, name and line
+// here together when the featured session changes.
+export const DAY3_SESSION = {
+  url: "https://rangeratapp.com/s/889vu883",
+  name: "Wedge Scoring 150 and in",
+  line: "You hit wedges to targets from 50 to 150 yards and count how many finish inside a 5 yard circle. It works at the range or on a sim, and it shows fast where your scoring shots stand.",
+};
+
+// About 3 days after signup, once per account, free accounts only. A short
+// founder intro and one session to try. No pitch, no founding offer, nothing
+// about what they did in the app.
+export function day3Email(r: Recipient): OutgoingEmail {
+  const { html, text } = renderEmail({
+    preheader: `One session to try: ${DAY3_SESSION.name}.`,
+    intro: [
+      hey(r),
+      "Jacob here, I'm the founder of Range Rat. I wanted to share one of my favorite sessions to practice with.",
+      `It's called ${DAY3_SESSION.name}. ${DAY3_SESSION.line}`,
+    ],
+    button: { label: "Open the session", url: DAY3_SESSION.url },
+    outro: ["If you give it a try, reply with your score. I read every reply."],
+    unsubscribe: r.unsubscribe,
+  });
+  return { to: r.email, subject: "A session to try this week", html, text, unsubscribe: r.unsubscribe };
 }

@@ -176,7 +176,7 @@ function DialInPage() {
             <button
               type="button"
               onClick={() => navigate({ to: "/profile", search: { view: "yardage" } })}
-              className="mt-5 flex w-full items-center justify-between rounded-[18px] border border-border bg-card px-4 py-3.5 text-left active:bg-muted"
+              className="mt-5 flex w-full items-center justify-between rounded-[22px] border border-border bg-card px-4 py-3.5 text-left active:bg-muted"
             >
               <span>
                 <span className="block type-item">Quick setup</span>
@@ -497,7 +497,7 @@ function ClubView({ club, index, total, swing, yardages, dialIns, nextClub, onSw
           isPro ? (
             <div className="mt-7">
               <p className="text-muted-foreground type-label">{club.name} over time</p>
-              <div className="mt-3 overflow-hidden rounded-[18px] border border-border bg-card">
+              <div className="mt-3 overflow-hidden rounded-[22px] border border-border bg-card">
                 {[...history].reverse().map((h, i, arr) => {
                   const prev = arr[i + 1];
                   const delta = prev ? h.carry - prev.carry : null;
@@ -521,7 +521,7 @@ function ClubView({ club, index, total, swing, yardages, dialIns, nextClub, onSw
             <button
               type="button"
               onClick={() => setProOpen(true)}
-              className="mt-7 flex w-full items-center gap-3 rounded-[18px] border border-border bg-card px-4 py-3.5 text-left active:bg-muted"
+              className="mt-7 flex w-full items-center gap-3 rounded-[22px] border border-border bg-card px-4 py-3.5 text-left active:bg-muted"
             >
               <Lock className="h-4 w-4 shrink-0 text-gold" />
               <span className="flex-1">
