@@ -65,6 +65,7 @@ export function hitRule(score: BlockScore | undefined, short: ShortSpec | undefi
     if (score.radius) return `Hit = inside ${score.radius} ft`;
     return short.kind === "putt" ? "Hit = holed" : null;
   }
+  if (score.fairway) return `Hit = in the fairway (${score.fairway} yds wide)${score.carry ? `, ${score.carry.min} to ${score.carry.max} carry` : ""}`;
   return score.radius ? `Hit = inside ${score.radius} yds` : null;
 }
 
@@ -73,6 +74,7 @@ export function ruleTag(score: BlockScore | undefined, short: ShortSpec | undefi
   const rule = hitRule(score, short);
   if (!rule) return "";
   if (score?.streak) return `${score.need} in a row`;
+  if (score?.fairway) return `${score.fairway} yd fairway${score.carry ? `, ${score.carry.min} to ${score.carry.max} carry` : ""}`;
   return rule.replace(/^Hit = /, "");
 }
 

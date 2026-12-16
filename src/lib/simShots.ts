@@ -24,6 +24,27 @@ export function simRadius(b: PracticeBlock): number {
   return b.score?.radius ?? SIM_DEFAULT_RADIUS;
 }
 
+// Fairway blocks: left or right when the ball finishes outside half the
+// width; with a carry window, short or long when the carry misses it.
+// Offline wins when both miss. No carry window: carry is only tracked.
+export function isFairwayBlock(b: PracticeBlock | undefined): boolean {
+  return !!b?.score?.fairway && !b.short;
+}
+
+export function classifyFairwayShot(width: number, window: { min: number; max: number } | undefined, carry: number | undefined, offline: number): ShotResult {
+  if (Math.abs(offline) > width / 2) return offline < 0 ? "left" : "right";
+  if (window && carry !== undefined) {
+    if (carry < window.min) return "short";
+    if (carry > window.max) return "long";
+  }
+  return "in";
+}
+
+// The carry a fairway shot is measured against: the middle of its window.
+export function carryMid(window: { min: number; max: number }): number {
+  return Math.round((window.min + window.max) / 2);
+}
+
 export function classifySimShot(target: number, radius: number, carry: number, offline: number): ShotResult {
   return classifyMonitorShot("stock", target, radius, carry, offline);
 }
@@ -32,7 +53,7 @@ export function classifySimShot(target: number, radius: number, carry: number, o
 export function shotLine(s: SimShot): string {
   const off = s.offline ?? 0;
   const side = off === 0 ? "online" : `${Math.abs(off)} ${off < 0 ? "L" : "R"}`;
-  return `${s.carry ?? "?"} carry, ${side}`;
+  return s.carry === undefined ? side : `${s.carry} carry, ${side}`;
 }
 
 // Every logged ball across a finished session, or empty when none.
@@ -56,7 +77,8 @@ export function parseSimShots(raw: unknown): SimShot[] | undefined {
       if (!x || typeof x !== "object") return null;
       const r = x as Record<string, unknown>;
       const result = results.includes(r.result as ShotResult) ? (r.result as ShotResult) : null;
-      const target = num(r.target);
+      // Fairway shots with no carry window have no target (null).
+      const target = r.target === null ? null : num(r.target);
       if (!result || target === undefined) return null;
       const carry = num(r.carry), offline = num(r.offline);
       return { target, result, ...(carry !== undefined ? { carry } : {}), ...(offline !== undefined ? { offline } : {}) };

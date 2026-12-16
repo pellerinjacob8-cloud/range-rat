@@ -19,7 +19,8 @@ import { loadRunMode, saveRunMode, type RunMode } from "@/lib/runMode";
 import { mixShotAt, targetAt, targetsFor } from "@/lib/randomTargets";
 import { useYardRounding } from "@/lib/yardRounding";
 import { breakLabel, distUnit, hitRule, hitWord, ruleTag, shortGuide, shortTag } from "@/lib/shortGame";
-import { isSimBlock, shotLine, simRadius, type BlockShots, type SimShot } from "@/lib/simShots";
+import { isFairwayBlock, isSimBlock, shotLine, simRadius, type BlockShots, type SimShot } from "@/lib/simShots";
+import { FairwayStrip } from "@/components/DispersionCircle";
 import { SimShotEntry } from "@/components/SimEntry";
 import { RESULT_LABELS } from "@/lib/tests";
 
@@ -137,7 +138,9 @@ export function BlockSessionView({ blocks, index, onIndexChange, taps, onTapsCha
   const mixClub = random ? mixShotAt(random, shotIndex)?.club : undefined;
   // Sim mode: type carry and offline; hit or miss comes from the target and
   // the block's circle. Needs a target number, else Hit and Miss stay.
-  const sim = !!onShotsChange && isSimBlock(block) && shownYards !== undefined;
+  // Fairway blocks score on offline, so they need no number.
+  const fairwayBlock = isFairwayBlock(block);
+  const sim = !!onShotsChange && isSimBlock(block) && (shownYards !== undefined || fairwayBlock);
   const simShots = block && sim ? shots?.[block.id] ?? [] : [];
   const lastSim = sim && simShots.length > 0 && simShots.length === blockTaps.length ? simShots[simShots.length - 1] : null;
   const shownRule = rule ?? (sim ? `Hit = inside ${simRadius(block)} yds` : null);
@@ -331,6 +334,10 @@ export function BlockSessionView({ blocks, index, onIndexChange, taps, onTapsCha
           {shownRule ? (
             <p className="mt-3 text-[20px] font-semibold text-foreground">{shownRule}</p>
           ) : null}
+          {/* Range mode fairway blocks show the fairway as a reminder. */}
+          {fairwayBlock && !sim && block.score?.fairway && (
+            <div className="mt-3 w-full"><FairwayStrip width={block.score.fairway} /></div>
+          )}
 
           {tally && oneShot ? (
             <>
@@ -370,7 +377,7 @@ export function BlockSessionView({ blocks, index, onIndexChange, taps, onTapsCha
               </p>
               {lastSim && (
                 <p className="mt-2 text-[13px] font-semibold tabular-nums text-muted-foreground">
-                  Last ball: {shotLine(lastSim)} · {RESULT_LABELS[lastSim.result]}
+                  Last ball: {shotLine(lastSim)} · {fairwayBlock && lastSim.result === "in" ? "Fairway" : RESULT_LABELS[lastSim.result]}
                 </p>
               )}
             </>
@@ -432,8 +439,15 @@ export function BlockSessionView({ blocks, index, onIndexChange, taps, onTapsCha
 
         {/* Controls, in thumb reach */}
         <div className="space-y-2 pb-[max(1rem,env(safe-area-inset-bottom))]">
-          {tally && sim && shownYards !== undefined && (
-            <SimShotEntry key={block.id} target={shownYards} radius={simRadius(block)} disabled={tallyFull} onLog={logSim} />
+          {tally && sim && (
+            <SimShotEntry
+              key={block.id}
+              target={shownYards}
+              radius={simRadius(block)}
+              fairway={fairwayBlock && block.score?.fairway ? { width: block.score.fairway, ...(block.score.carry ? { carry: block.score.carry } : {}) } : undefined}
+              disabled={tallyFull}
+              onLog={logSim}
+            />
           )}
           {tally && !sim && (
             <div className="grid grid-cols-2 gap-2">
