@@ -79,7 +79,7 @@ import { loadSharedSession, shareSession, SHARE_CODE_RE } from "@/lib/sessionSha
 import { FOR_YOU_BUCKET, freePlanThisWeek, usedForYouThisWeek } from "@/lib/freeTaste";
 import { loadUsual, saveUsual, type Usual } from "@/lib/usual";
 import { PRACTICE_AREAS, YOUR_SESSIONS } from "@/components/PracticeAreas";
-import { CARD_SUB, CARD_SURFACE, IconTile, NavCard, SOFT_TILE } from "@/components/NavCard";
+import { NavCard, SOFT_TILE } from "@/components/NavCard";
 import { LibraryLink, useLibrarySave } from "@/components/library/LibraryButtons";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { useIsAdmin } from "@/lib/library";
@@ -1607,36 +1607,15 @@ function AreaPickerView({ onPick, sessionCount, onSessions }: {
             <ChevronRight className="h-5 w-5 shrink-0 text-white/70" />
           </button>
 
-          {/* Random Practice was only on the Games list. White bar about two Tools
-              tiles tall; opens its setup screen. Free accounts get the Pro pill and
-              the Pro modal, same as the Games row. */}
-          <button
-            type="button"
+          {/* Random Practice was only on the Games list. Same compact card as the
+              areas above; free accounts get the Pro modal on tap. */}
+          <NavCard
+            compact
+            Icon={Shuffle}
+            title="Random practice"
+            sub="Random shots, like the course"
             onClick={() => (isPro ? navigate({ to: "/play" }) : setRandomLocked(true))}
-            className={cn(CARD_SURFACE, "flex min-h-[120px] w-full items-center gap-3 px-4 py-3.5 text-left transition-colors active:bg-muted")}
-          >
-            <IconTile Icon={Shuffle} size="md" className={isPro ? SOFT_TILE : "bg-muted text-muted-foreground"} />
-            <span className="min-w-0 flex-1">
-              <span className="flex items-center gap-2">
-                <span className="block type-card-sm">Random practice</span>
-                {!isPro && (
-                  <span className="flex shrink-0 items-center gap-1 rounded-full border border-gold-border bg-gold-bg px-2 py-0.5">
-                    <Lock className="h-3 w-3 text-gold" />
-                    <span className="text-gold type-tag">Pro</span>
-                  </span>
-                )}
-              </span>
-              <span className={cn("mt-0.5 block", CARD_SUB)}>Course-style shots, new yardage every ball</span>
-              <span className="mt-2 flex flex-wrap gap-1.5">
-                {["Random club", "Random yardage", "Like the course"].map((t) => (
-                  <span key={t} className="rounded-full border border-border bg-background px-2.5 py-1 type-chip text-muted-foreground">
-                    {t}
-                  </span>
-                ))}
-              </span>
-            </span>
-            <ChevronRight className="h-5 w-5 shrink-0 text-muted-foreground" />
-          </button>
+          />
         </div>
 
         {/* Tools: small quiet tiles. A new feature starts here and earns a big
