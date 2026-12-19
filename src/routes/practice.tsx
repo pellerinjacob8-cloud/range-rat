@@ -1613,7 +1613,7 @@ function AreaPickerView({ onPick, sessionCount, onSessions }: {
             compact
             Icon={Shuffle}
             title="Random practice"
-            sub="Random club and yardage, like the course"
+            sub="Random shots, like the course"
             onClick={() => (isPro ? navigate({ to: "/play" }) : setRandomLocked(true))}
           />
         </div>
