@@ -1,32 +1,41 @@
 import { createFileRoute, useNavigate, useRouter, Link } from "@tanstack/react-router";
 import { track } from "@/lib/trackEvent";
 import { useEffect, useRef, useState } from "react";
-import { Check, ChevronLeft, Zap } from "lucide-react";
+import { Check, ChevronLeft, Clock, Zap } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import { startCheckout, PRICES } from "@/lib/stripe";
-import { foundingPrice, foundingSpots, foundingTerm, useFoundingOffer } from "@/lib/foundingOffer";
+import { foundingDeadline, foundingPrice, foundingSpots, foundingTerm, useFoundingOffer } from "@/lib/foundingOffer";
 
 export const Route = createFileRoute("/upgrade")({
   component: UpgradePage,
 });
 
-// How Pro works, in three steps. This is the pitch: practice that follows
-// your rounds, not a pile of extra features.
-const PRO_LOOP = [
-  { title: "Log your round", body: "GIR, fairways, putts, and up and downs. Free for everyone." },
-  { title: "Get a session built for it", body: "Range Rat finds your weak spot and builds today's practice around it." },
-  { title: "Practice with a purpose", body: "Every ball goes toward what costs you the most strokes." },
+// Keep these true to what Pro really unlocks (Free vs Pro in CLAUDE.md).
+const PRO_POINTS = [
+  { title: "Know what to practice", body: "Built for you sessions and Pro plans" },
+  { title: "See if it worked", body: "Stats, test trends and miss patterns over time" },
+  { title: "Make it yours", body: "Unlimited custom sessions and tests" },
+  { title: "Never lose the thread", body: "Your full practice and round history" },
 ];
 
-const PRO_FEATURES = [
-  "Practice sessions built from your last round",
-  "Practice balance: adds what you've been skipping",
-  "Pro plans: Scoring day, Ball striking, Pre-round, Play holes",
-  "Round stat tiles, trends, and history",
-  "Range Rat Combine benchmark and history",
-  "Random Practice, Grid Game, and Fairway Game",
-  "Custom sessions and unlimited saves",
-];
+// Blurred on purpose: a made up trend, labeled as a sample.
+function SampleChart() {
+  return (
+    <div className="relative mt-7 overflow-hidden rounded-[22px] border border-border bg-card">
+      <div className="pointer-events-none select-none p-4 blur-[4px]" aria-hidden>
+        <p className="text-muted-foreground type-label">Stock Club Test</p>
+        <svg viewBox="0 0 300 96" className="mt-3 block w-full text-primary">
+          {[16, 48, 80].map((y) => <line key={y} x1="0" x2="300" y1={y} y2={y} className="stroke-border" strokeWidth="1" />)}
+          <path d="M0 78 L38 70 L76 74 L114 56 L152 60 L190 42 L228 46 L266 26 L300 18 V96 H0 Z" fill="currentColor" opacity="0.12" />
+          <path d="M0 78 L38 70 L76 74 L114 56 L152 60 L190 42 L228 46 L266 26 L300 18" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+      </div>
+      <span className="absolute inset-0 flex items-center justify-center">
+        <span className="rounded-full border border-gold-border bg-gold-bg px-3.5 py-1.5 text-[13px] font-bold text-gold">Sample: your trend over time</span>
+      </span>
+    </div>
+  );
+}
 
 function UpgradePage() {
   const navigate = useNavigate();
@@ -96,28 +105,37 @@ function UpgradePage() {
           <Zap className="h-3 w-3" />
           Range Rat Pro
         </div>
-        <h1 className="type-title">
-          Practice what<br />your rounds need
-        </h1>
+        <h1 className="type-title">See if your game is actually getting better.</h1>
         <div className="mx-auto mt-4 h-[2px] w-11 rounded-full bg-gold-line opacity-80" />
         <p className="mt-4 text-[15px] text-muted-foreground leading-relaxed max-w-xs mx-auto">
-          Stop guessing at the range. Pro turns your last round into today's practice plan.
+          Free shows you today. Pro shows you the trend.
         </p>
       </div>
 
-      {/* How it works */}
-      <div className="mt-8 space-y-3">
-        {PRO_LOOP.map((step, i) => (
-          <div key={step.title} className="flex gap-3">
-            <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-gold-bg border border-gold-border font-stats text-[15px] text-gold">
-              {i + 1}
+      <SampleChart />
+
+      {/* What Pro adds */}
+      <div className="mt-6 space-y-3.5">
+        {PRO_POINTS.map((p) => (
+          <div key={p.title} className="flex gap-3">
+            <div className="mt-0.5 h-5 w-5 rounded-full bg-primary/10 flex items-center justify-center shrink-0">
+              <Check className="h-3 w-3 text-primary" />
             </div>
             <div className="min-w-0">
-              <p className="type-item leading-tight">{step.title}</p>
-              <p className="mt-0.5 text-[13px] leading-snug text-muted-foreground">{step.body}</p>
+              <p className="type-item leading-tight">{p.title}</p>
+              <p className="mt-0.5 text-[13px] leading-snug text-muted-foreground">{p.body}</p>
             </div>
           </div>
         ))}
+        <div className="flex gap-3">
+          <div className="mt-0.5 h-5 w-5 rounded-full border border-gold-border bg-gold-bg flex items-center justify-center shrink-0">
+            <Clock className="h-3 w-3 text-gold" />
+          </div>
+          <div className="min-w-0">
+            <p className="type-item leading-tight">Coming soon</p>
+            <p className="mt-0.5 text-[13px] leading-snug text-muted-foreground">On course tracking that turns your rounds into your next session</p>
+          </div>
+        </div>
       </div>
 
       {/* Founding member offer */}
@@ -177,18 +195,6 @@ function UpgradePage() {
         </button>
       </div>
 
-      {/* Features */}
-      <div className="mt-6 space-y-3 border-t border-border pt-6">
-        {PRO_FEATURES.map(f => (
-          <div key={f} className="flex items-center gap-3">
-            <div className="h-5 w-5 rounded-full bg-primary/10 flex items-center justify-center shrink-0">
-              <Check className="h-3 w-3 text-primary" />
-            </div>
-            <p className="text-[15px] text-foreground">{f}</p>
-          </div>
-        ))}
-      </div>
-
       <div className="flex-1" />
 
       {/* CTA */}
@@ -209,7 +215,7 @@ function UpgradePage() {
               <span className="h-4 w-4 rounded-full border-2 border-white border-t-transparent animate-spin" />
               Loading…
             </span>
-          ) : `Upgrade to Pro`}
+          ) : "Go Pro"}
         </button>
 
         <p className="mt-3 text-center text-[13px] text-muted-foreground">
@@ -219,6 +225,11 @@ function UpgradePage() {
               ? `${foundingPrice(founding)}/mo ${foundingTerm(founding)}${founding.months == null ? "" : ", then $4.99/mo"}`
               : "$4.99/mo"}. Cancel anytime.
         </p>
+        {plan === "monthly" && founding && foundingDeadline(founding) && (
+          <p className="mt-1 text-center text-[13px] font-semibold text-gold">
+            Founding price ends {foundingDeadline(founding)}
+          </p>
+        )}
         <p className="mt-2 text-center text-[11px] leading-relaxed text-muted-foreground">
           By subscribing you agree to our{" "}
           <Link to="/terms" className="underline">Terms</Link>{" "}and{" "}

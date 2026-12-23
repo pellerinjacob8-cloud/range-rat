@@ -1,6 +1,6 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useState, useEffect, useCallback } from "react";
-import { Check, ChevronRight, Flag, Ruler, RotateCcw, Star, Target, X, Zap, AlertCircle } from "lucide-react";
+import { ChevronRight, Flag, Ruler, RotateCcw, Star, Target, X, Zap, AlertCircle } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { CARD_SUB, CARD_SURFACE, IconTile, SOFT_TILE } from "@/components/NavCard";
 import { AppShell } from "@/components/AppShell";
@@ -8,13 +8,13 @@ import { loadProfileName } from "@/lib/profile";
 import { loadActiveMarker, clearActiveSession } from "@/lib/active-session";
 import { useAuth } from "@/context/AuthContext";
 import { ProModal } from "@/components/ProModal";
-import { fetchHandicapHistory, fetchPlayableBag, fetchSessionsLight, fetchYardages } from "@/lib/db";
+import { fetchHandicapHistory, fetchSessionsLight } from "@/lib/db";
 import { buildEvents, fetchTestsAndCombine, weeklyStreak, type ActivityEvent, type StreakInfo } from "@/lib/activity";
 import { WeekStrip } from "@/components/GolfCalendar";
 import { StartSheet, type StartStep } from "@/components/StartSheet";
+import { SetupChecklist, useSetupStatus } from "@/components/SetupChecklist";
 import { useUsual, type Usual } from "@/lib/usual";
 import { loadFavoritesAsync, type Favorite } from "@/lib/favorites";
-import { fetchTrainingAids } from "@/lib/trainingAids";
 import { loadTestAttempts, syncTestAttempts, type TestAttempt } from "@/lib/tests";
 import { queueInstallPrompt } from "@/lib/pwa";
 import { weekKey } from "@/lib/freeTaste";
@@ -124,22 +124,11 @@ function Home() {
 
   useEffect(() => { loadStats(); }, [loadStats]);
 
-  // Finish your setup: which of bag, yardages and training aids are saved.
-  // null until all three load; a failed load just hides the card.
-  const [setup, setSetup] = useState<{ bag: boolean; yardages: boolean; aids: boolean } | null>(null);
-  useEffect(() => {
-    Promise.all([fetchPlayableBag(), fetchYardages(), fetchTrainingAids()])
-      .then(([bag, yardages, aids]) => setSetup({
-        bag: bag.length > 0,
-        yardages: Object.values(yardages).some((y) => y.halfSwing != null || y.threeQuarterSwing != null || y.fullSwing != null),
-        aids: aids.length > 0,
-      }))
-      .catch(() => {});
-  }, []);
+  // Bag, yardages and handicap for the Get started list
+  const setup = useSetupStatus();
 
   // Users who already did something real before the install pop-up existed
-  // get it here. A saved bag alone doesn't count: everyone saves one in
-  // onboarding, right after its own install step.
+  // get it here. A saved bag alone doesn't count.
   useEffect(() => {
     if (hasHistory || setup?.yardages || lastTest) queueInstallPrompt();
   }, [hasHistory, setup?.yardages, lastTest]);
@@ -313,9 +302,9 @@ function Home() {
         </div>
       )}
 
-      {/* Finish your setup: after the first session, until bag, yardages and aids are all saved */}
-      {statsStatus === "ready" && hasHistory && setup && !(setup.bag && setup.yardages && setup.aids) && (
-        <SetupCard setup={setup} />
+      {/* Get started: closed until the first session is done, then open */}
+      {statsStatus === "ready" && (
+        <SetupChecklist status={setup} hasSession={hasHistory} defaultOpen={hasHistory} className="mt-4" />
       )}
 
       {/* Yardages: the on-course quick view */}
@@ -420,51 +409,6 @@ function YourSessionsCard({ usual, sessions }: { usual: Usual | null; sessions: 
           </div>
         );
       })}
-    </div>
-  );
-}
-
-// ─── Finish your setup ───────────────────────────────────────────────────────
-
-function SetupCard({ setup }: { setup: { bag: boolean; yardages: boolean; aids: boolean } }) {
-  const navigate = useNavigate();
-  const items = [
-    { key: "bag", done: setup.bag, label: "Your bag", why: "Sessions use the clubs you carry", go: () => navigate({ to: "/profile", search: { view: "bag" } }) },
-    { key: "yardages", done: setup.yardages, label: "Club yardages", why: "Sharper wedge targets in practice", go: () => navigate({ to: "/profile", search: { view: "yardage" } }) },
-    { key: "aids", done: setup.aids, label: "Training aids", why: "Add them to your sessions", go: () => navigate({ to: "/profile", search: { view: "bag" }, hash: "training-aids" }) },
-  ];
-  const doneCount = items.filter((i) => i.done).length;
-
-  return (
-    <div className="mt-4 rounded-[22px] border border-border bg-card overflow-hidden">
-      <div className="flex items-baseline justify-between px-4 pt-3.5 pb-2">
-        <p className="type-card-sm">Finish your setup</p>
-        <p className="text-[13px] font-semibold text-muted-foreground tabular-nums">{doneCount} of {items.length} done</p>
-      </div>
-      {items.map((i) =>
-        i.done ? (
-          <div key={i.key} className="flex items-center gap-3 px-4 py-2.5 border-t border-border">
-            <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground">
-              <Check className="h-3.5 w-3.5" />
-            </span>
-            <p className="text-[15px] font-semibold text-muted-foreground line-through decoration-muted-foreground/40">{i.label}</p>
-          </div>
-        ) : (
-          <button
-            key={i.key}
-            type="button"
-            onClick={i.go}
-            className="flex w-full items-center gap-3 px-4 py-2.5 border-t border-border text-left active:bg-muted transition-colors"
-          >
-            <span className="h-6 w-6 shrink-0 rounded-full border-2 border-border" />
-            <div className="min-w-0 flex-1">
-              <p className="text-[15px] font-semibold">{i.label}</p>
-              <p className="text-[13px] text-muted-foreground">{i.why}</p>
-            </div>
-            <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
-          </button>
-        ),
-      )}
     </div>
   );
 }

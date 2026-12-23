@@ -6,6 +6,7 @@ import { fetchProfile } from "@/lib/db";
 import { supabase } from "@/lib/supabase";
 import { track } from "@/lib/trackEvent";
 import { rememberEmailLanding, takeLandingPath } from "@/lib/combineShare";
+import { isSignupBusy } from "@/lib/signup";
 import { InstallPrompt } from "@/components/InstallPrompt";
 import { isFirstOpenToday, LogoSwing } from "@/components/LogoSwing";
 
@@ -103,9 +104,14 @@ function AuthGate() {
 
     const isAuthRoute = pathname === "/login" || pathname === "/reset-password" || pathname === "/pro-welcome" || pathname === "/custom-session" || pathname === "/challenge" || pathname === "/take" || pathname.startsWith("/s/") || pathname.startsWith("/auth/");
     const isOnboarding = pathname.startsWith("/onboarding");
+    // Linked from the signup screen, so they open without an account
+    const isLegal = pathname === "/terms" || pathname === "/privacy";
+
+    // Signup is saving the new account and leaves by itself when it's done
+    if (pathname === "/onboarding/signup" && isSignupBusy()) return;
 
     if (!session) {
-      if (!isAuthRoute && !isOnboarding) {
+      if (!isAuthRoute && !isOnboarding && !isLegal) {
         // An email button opened while signed out: land there after sign in.
         rememberEmailLanding(pathname + window.location.search);
         navigate({ to: "/onboarding/welcome" });
@@ -130,8 +136,7 @@ function AuthGate() {
     const onboardingComplete = (() => { try { return localStorage.getItem("rangeRat_onboarding_complete") === "true"; } catch { return false; } })();
 
     // Push users INTO onboarding from outside it, but never police movement
-    // BETWEEN onboarding steps (hasProfile state lags localStorage after save,
-    // which was bouncing /onboarding/bag back to /onboarding/name).
+    // BETWEEN onboarding steps (hasProfile state lags localStorage after save).
     if (!isAuthRoute && !isOnboarding && !hasProfile && !onboardingComplete) {
       navigate({ to: "/onboarding/name" });
     }
@@ -143,16 +148,18 @@ function AuthGate() {
 
     // Logged-in + fully set up → bounce off onboarding/login (not reset-password)
     // Only bounce once onboarding is explicitly complete, prevents kicking users
-    // mid-flow when a Supabase token refresh re-runs this effect after name is saved
-    if (hasProfile && onboardingComplete && (pathname === "/login" || pathname.startsWith("/onboarding"))) {
-      // Signed in from a shared session page: go to that session
-      const landing = pathname === "/login" ? takeLandingPath() : "/";
+    // mid-flow when a Supabase token refresh re-runs this effect after name is saved.
+    // The bag picker stays open: the Get started list links to it.
+    if (hasProfile && onboardingComplete && (pathname === "/login" || (isOnboarding && pathname !== "/onboarding/bag"))) {
+      // Came from a shared session page: go to that session
+      const landing = takeLandingPath();
       if (landing !== "/") window.location.replace(landing);
       else navigate({ to: "/" });
     }
   }, [session, loading, pathname, navigate, hasProfile]);
 
-  if (loading || (session && hasProfile === null) || !minTimeElapsed) {
+  // Signup stays on screen while its new session loads, so it can finish
+  if (loading || (session && hasProfile === null && pathname !== "/onboarding/signup") || !minTimeElapsed) {
     return (
       <div className="min-h-screen bg-background flex flex-col items-center justify-center text-center px-8 relative">
         <LogoSwing className="h-28 w-28" slow={slowSwing} />

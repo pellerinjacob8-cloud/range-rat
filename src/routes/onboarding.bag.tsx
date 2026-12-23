@@ -1,11 +1,9 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { trackBeforeLeaving } from "@/lib/trackEvent";
-import { useState } from "react";
+import { track } from "@/lib/trackEvent";
+import { useEffect, useState } from "react";
 import { ChevronLeft, Check } from "lucide-react";
 import { useForceLightMode } from "@/hooks/useForceLightMode";
-import { takeLandingPath } from "@/lib/combineShare";
-import { saveBag } from "@/lib/db";
-import { isHomeScreenDone, isMobileDevice } from "@/lib/pwa";
+import { fetchBag, saveBag } from "@/lib/db";
 import type { Club } from "@/lib/db";
 import { toast } from "sonner";
 
@@ -64,6 +62,10 @@ function fillIronRange(prev: Set<string>, tappedId: string): Set<string> {
   return next;
 }
 
+// The quick bag picker, opened from the Get started list (a signup step before
+// 2026-12-23). A golfer who already has clubs goes to the bag editor instead,
+// because saving here replaces the whole bag.
+
 // Two or more irons are saved as an iron set (header row + child irons), the
 // same shape the profile editor builds, so the user can add the brand and
 // model once for the whole set. Children keep canonical ids ("7i") so drills
@@ -99,6 +101,12 @@ function OnboardingBag() {
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [saving, setSaving] = useState(false);
 
+  useEffect(() => {
+    fetchBag()
+      .then((bag) => { if (bag.length > 0) navigate({ to: "/profile", search: { view: "bag" }, replace: true }); })
+      .catch(() => {});
+  }, [navigate]);
+
   const toggle = (id: string, type: string) => {
     setSelected(prev => {
       if (type === "iron") return fillIronRange(prev, id);
@@ -108,24 +116,12 @@ function OnboardingBag() {
     });
   };
 
-  const finish = async (skip = false) => {
+  const finish = async () => {
     setSaving(true);
     try {
-      if (!skip && selected.size > 0) {
-        await saveBag(buildBag(selected));
-        await trackBeforeLeaving("bag_saved", { club_count: selected.size });
-      }
-      // On a phone without the app on the home screen, show the install step
-      // first. It marks onboarding complete when the user leaves it.
-      if (isMobileDevice() && !isHomeScreenDone()) {
-        window.location.href = "/onboarding/install";
-        return;
-      }
-      try {
-        localStorage.setItem("rangeRat_onboarding_complete", "true");
-      } catch {}
-      // New users from a shared link go straight to the Combine or that session
-      window.location.href = takeLandingPath();
+      await saveBag(buildBag(selected));
+      track("bag_saved", { club_count: selected.size });
+      navigate({ to: "/" });
     } catch {
       toast("Something went wrong. Please try again.");
       setSaving(false);
@@ -144,21 +140,20 @@ function OnboardingBag() {
       <div className="h-11" />
 
       <div className="flex items-center justify-between pt-6">
-        <button onClick={() => navigate({ to: "/onboarding/name" })} aria-label="Back" className="text-muted-foreground -ml-1 p-1">
+        <button onClick={() => navigate({ to: "/" })} aria-label="Back" className="text-muted-foreground -ml-1 p-1">
           <ChevronLeft className="h-6 w-6" />
         </button>
-        <p className="text-muted-foreground type-label">Step 3 of 3</p>
+        <p className="text-muted-foreground type-label">Get started</p>
         <button
-          onClick={() => finish(true)}
+          onClick={() => navigate({ to: "/" })}
           className="text-[13px] text-muted-foreground font-medium p-2 -m-2"
         >
-          Skip
+          Not now
         </button>
       </div>
 
       <div className="mt-7">
-        <p className="text-muted-foreground type-label">Almost done</p>
-        <h1 className="mt-2 type-title">
+        <h1 className="type-title">
           What's in<br />your bag?
         </h1>
         <p className="mt-3 text-[13px] text-muted-foreground">Select the clubs you carry. Add brands and models anytime in Profile, then Bag & training aids.</p>
@@ -202,8 +197,8 @@ function OnboardingBag() {
 
       <div className="pb-10 pt-4">
         <button
-          onClick={() => finish(false)}
-          disabled={saving}
+          onClick={finish}
+          disabled={saving || selected.size === 0}
           className="h-14 w-full rounded-[14px] bg-primary text-white disabled:opacity-40 active:opacity-90 transition-opacity type-button"
         >
           {saving ? (
@@ -213,7 +208,7 @@ function OnboardingBag() {
             </span>
           ) : (
             // Selected-club count confirms the taps registered before committing
-            selected.size > 0 ? `Finish · ${selected.size} club${selected.size === 1 ? "" : "s"}` : "Finish"
+            selected.size > 0 ? `Save · ${selected.size} club${selected.size === 1 ? "" : "s"}` : "Save"
           )}
         </button>
       </div>

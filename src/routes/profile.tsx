@@ -3,7 +3,7 @@ import { trackSettled } from "@/lib/trackEvent";
 import { ProModal } from "@/components/ProModal";
 import { useMemo, useState, useEffect, useRef } from "react";
 import { toast } from "sonner";
-import { BarChart2, Briefcase, Check, ChevronDown, ChevronLeft, ChevronRight, Crown, Flag, LogOut, Mail, Moon, Pencil, Plus, Ruler, Settings, Sun, Trash2, X, Zap } from "lucide-react";
+import { BarChart2, Briefcase, ChevronDown, ChevronLeft, ChevronRight, Crown, Flag, LogOut, Mail, MailCheck, Moon, Pencil, Plus, Ruler, Settings, Sun, Trash2, Zap } from "lucide-react";
 import { TrainingAidsSection } from "@/components/TrainingAidsSection";
 import { AppShell } from "@/components/AppShell";
 import { cn } from "@/lib/utils";
@@ -11,15 +11,14 @@ import { useTheme } from "@/context/ThemeContext";
 import { useAuth } from "@/context/AuthContext";
 import { openCustomerPortal } from "@/lib/stripe";
 import { deleteAccount } from "@/lib/account";
-import { InstallSheet } from "@/components/InstallSheet";
-import { isHomeScreenDone, markHomeScreenInstalled } from "@/lib/pwa";
+import { SetupChecklist, useSetupStatus } from "@/components/SetupChecklist";
+import { VerifyEmailPanel } from "@/components/VerifyEmail";
 import { sortForBag, sortForYardages } from "@/lib/clubOrder";
 import { DialInButton, RoundingToggle } from "@/components/YardageTools";
 import {
   fetchProfile, saveProfile as dbSaveProfile,
   fetchSessions, fetchBag, saveBag as dbSaveBag,
   fetchYardages, saveYardage as dbSaveYardage,
-  fetchHandicapHistory,
   type SavedSession, type Club as DbClub, type YardageMap as DbYardageMap,
   fetchEmailsEnabled,
   saveEmailsEnabled,
@@ -75,7 +74,7 @@ function loadLocalProfile(): Profile {
 }
 
 function ProfilePage() {
-  const { user, signOut, isPro } = useAuth();
+  const { user, signOut, isPro, emailVerified } = useAuth();
   const navigate = useNavigate();
   const [profile, setProfile] = useState<Profile>(loadLocalProfile);
   const [editing, setEditing] = useState(false);
@@ -85,19 +84,12 @@ function ProfilePage() {
   const [subView, setSubView] = useState<SubView>(view ?? null);
   const [proOpen, setProOpen] = useState(false);
   const { theme, toggle: toggleTheme } = useTheme();
-  const [sessionCount, setSessionCount] = useState(0);
-  const [hasIndex, setHasIndex] = useState(false);
+  const [sessionCount, setSessionCount] = useState<number | null>(null);
   const [portalLoading, setPortalLoading] = useState(false);
   const [portalError, setPortalError] = useState<string | null>(null);
-  const [hasBag, setHasBag] = useState(false);
-  const [hasYardages, setHasYardages] = useState(false);
-  const [checklistDismissed, setChecklistDismissed] = useState(() => {
-    try { return localStorage.getItem("rr-checklist-dismissed") === "true"; } catch { return false; }
-  });
-  const [homeScreenDone, setHomeScreenDone] = useState(() => isHomeScreenDone());
-  const [installOpen, setInstallOpen] = useState(false);
-  // Get started checklist starts as one "3 of 5 done" line
-  const [checklistOpen, setChecklistOpen] = useState(false);
+  // Checks again when the bag or yardage screen closes
+  const setupStatus = useSetupStatus(subView);
+  const [verifyOpen, setVerifyOpen] = useState(false);
 
   useEffect(() => {
     fetchProfile().then((p) => {
@@ -108,9 +100,6 @@ function ProfilePage() {
       try { localStorage.setItem("rangeRat_profile", JSON.stringify(p)); } catch {}
     });
     fetchSessions().then((s) => setSessionCount(s.length)).catch(() => {});
-    fetchHandicapHistory().then((h) => setHasIndex(h.some((x) => x.handicap !== undefined))).catch(() => {});
-    fetchBag().then((b) => setHasBag(b.length > 0));
-    fetchYardages().then((y) => setHasYardages(Object.keys(y).length > 0));
     fetchEmailsEnabled().then(setEmailsEnabled).catch(() => {});
   }, []);
 
@@ -278,83 +267,8 @@ function ProfilePage() {
           )}
         </div>
 
-        {/* ── Setup checklist ── */}
-        {!checklistDismissed && (() => {
-          const steps: { label: string; done: boolean; action: () => void; info?: () => void }[] = [
-            { label: "Set up your bag", done: hasBag, action: () => setSubView("bag") },
-            { label: "Complete a practice session", done: sessionCount > 0, action: () => navigate({ to: "/practice" }) },
-            { label: "Log your handicap", done: hasIndex, action: () => navigate({ to: "/stats", search: { index: true } }) },
-            { label: "Set your yardages", done: hasYardages, action: () => setSubView("yardage") },
-            { label: "Add to Home Screen", done: homeScreenDone, action: () => setInstallOpen(true), info: () => setInstallOpen(true) },
-          ];
-          const completed = steps.filter(s => s.done).length;
-          if (completed === steps.length) return null;
-          return (
-            <div className="mt-5 rounded-[22px] border border-border bg-card p-4 relative">
-              <button
-                type="button"
-                onClick={() => { setChecklistDismissed(true); try { localStorage.setItem("rr-checklist-dismissed", "true"); } catch {} }}
-                aria-label="Dismiss"
-                className="absolute top-3 right-3 text-muted-foreground"
-              >
-                <X className="h-4 w-4" />
-              </button>
-              {/* One line until tapped; pr-8 leaves room for the dismiss X */}
-              <button type="button" onClick={() => setChecklistOpen(o => !o)} aria-expanded={checklistOpen}
-                className="w-full pr-8 text-left">
-                <span className="flex items-center justify-between gap-3">
-                  <span className="text-[15px] font-semibold">
-                    <span className="text-muted-foreground type-label">Get started</span>
-                    <span className="ml-2">{completed} of {steps.length} done</span>
-                  </span>
-                  <ChevronDown className={cn("h-4 w-4 shrink-0 text-muted-foreground transition-transform duration-200", checklistOpen && "rotate-180")} />
-                </span>
-                <span className="mt-2 block h-1.5 rounded-full bg-muted overflow-hidden">
-                  <span className="block h-full bg-primary rounded-full transition-all duration-500" style={{ width: `${(completed / steps.length) * 100}%` }} />
-                </span>
-              </button>
-              {checklistOpen && (
-              <div className="mt-3 space-y-1">
-                {steps.map((step) => (
-                  <div
-                    key={step.label}
-                    className={cn(
-                      "w-full flex items-center gap-3 rounded-[12px] px-3 py-2.5 transition-colors",
-                      step.done ? "opacity-60" : ""
-                    )}
-                  >
-                    <button
-                      type="button"
-                      onClick={step.done ? undefined : step.action}
-                      disabled={step.done}
-                      className="flex flex-1 items-center gap-3 text-left min-w-0"
-                    >
-                      <div className={cn(
-                        "h-5 w-5 shrink-0 rounded-full border-2 flex items-center justify-center",
-                        step.done ? "border-primary bg-primary" : "border-border"
-                      )}>
-                        {step.done && <Check className="h-3 w-3 text-primary-foreground" />}
-                      </div>
-                      <span className={cn("text-[15px] font-medium", step.done && "line-through text-muted-foreground")}>{step.label}</span>
-                    </button>
-                    {step.info ? (
-                      <button
-                        type="button"
-                        onClick={step.info}
-                        className="shrink-0 rounded-full border border-border px-3 py-1 text-[13px] font-bold text-primary active:bg-muted transition-colors"
-                      >
-                        How?
-                      </button>
-                    ) : (
-                      !step.done && <ChevronRight className="h-4 w-4 text-muted-foreground shrink-0" />
-                    )}
-                  </div>
-                ))}
-              </div>
-              )}
-            </div>
-          );
-        })()}
+        {/* ── Get started ── */}
+        <SetupChecklist status={setupStatus} hasSession={sessionCount === null || sessionCount > 0} className="mt-5" />
 
         {/* ── Bag and yardages ── */}
         <p className="mt-6 text-muted-foreground type-label">Bag and yardages</p>
@@ -374,6 +288,13 @@ function ProfilePage() {
         <div className="mt-3 rounded-[22px] border border-border bg-card overflow-hidden">
           {/* chevron=false: this row toggles in place, it doesn't navigate */}
           <SetupRow icon={theme === "dark" ? Moon : Sun} label="Appearance" subtitle="Tap to change" detail={theme === "dark" ? "Dark" : "Light"} onPress={toggleTheme} chevron={false} />
+          {emailVerified === false && (
+            <>
+              <SetupRow icon={MailCheck} label="Verify your email" subtitle={user?.email} onPress={() => setVerifyOpen((o) => !o)} chevron={false} />
+              {verifyOpen && <VerifyEmailPanel className="px-4 pb-4" />}
+              <div className="h-px bg-border mx-4" />
+            </>
+          )}
           {emailsEnabled !== null && (
             <>
               <div className="h-px bg-border mx-4" />
@@ -464,12 +385,6 @@ function ProfilePage() {
           </div>
         </div>
       )}
-
-      <InstallSheet
-        open={installOpen}
-        onClose={() => setInstallOpen(false)}
-        onMarkInstalled={() => { markHomeScreenInstalled(); setHomeScreenDone(true); setInstallOpen(false); }}
-      />
 
       <ProModal open={proOpen} onClose={() => setProOpen(false)} />
     </AppShell>

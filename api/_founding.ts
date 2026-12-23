@@ -10,6 +10,7 @@ export interface FoundingOffer {
   priceCents?: number;   // monthly price after the discount
   months?: number | null; // null means the discount never ends
   spotsLeft?: number | null;
+  endsAt?: number | null; // when Stripe stops accepting the coupon (ms), if set
 }
 
 export async function getFoundingOffer(stripe: Stripe): Promise<FoundingOffer> {
@@ -40,7 +41,7 @@ export async function getFoundingOffer(stripe: Stripe): Promise<FoundingOffer> {
       : null;
     if (spotsLeft === 0) return { open: false };
 
-    return { open: true, couponId, priceCents: discounted, months, spotsLeft };
+    return { open: true, couponId, priceCents: discounted, months, spotsLeft, endsAt: coupon.redeem_by ? coupon.redeem_by * 1000 : null };
   } catch (err) {
     console.error("Founding offer lookup failed:", err);
     return { open: false };

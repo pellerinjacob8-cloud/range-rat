@@ -20,6 +20,8 @@ import { buildOwnerReport, loadAdminIds, sendOwnerReport } from "./_ownerReport.
 //     the day 3 email (one session to try) to free accounts 3 to 10 days
 //     after signup. Admins are skipped, and anyone getting a recap or nudge
 //     that day waits until the next run, so nobody gets two in one day.
+// Recaps, nudges and the day 3 email only go to verified emails
+// (profiles.email_verified_at, supabase-migration-quick-signup.sql).
 // Skips anyone with emails_enabled = false. Until supabase-migration-emails.sql
 // runs, it does nothing.
 //
@@ -272,6 +274,14 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
       while (weeks?.has(cur)) { s.streak++; cur = prevWeek(cur); }
     }
 
+    // Read apart from the main profile query, so emails keep going as before
+    // until the quick signup migration runs (null = everyone counts).
+    const { data: verifiedRows, error: verifiedError } = await supabase
+      .from("profiles").select("id").not("email_verified_at", "is", null);
+    if (verifiedError) console.error("email-cron: email_verified_at missing:", verifiedError.message);
+    const verifiedIds = verifiedError ? null : new Set((verifiedRows ?? []).map((r) => r.id as string));
+    const isVerified = (id: string) => !verifiedIds || verifiedIds.has(id);
+
     const pitch = await loadPitch();
     const recaps: { id: string; email: OutgoingEmail }[] = [];
     const nudges: { id: string; email: OutgoingEmail }[] = [];
@@ -284,7 +294,7 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
     });
 
     for (const p of (profiles ?? []) as ProfileRow[]) {
-      if (p.emails_enabled === false) continue;
+      if (p.emails_enabled === false || !isVerified(p.id)) continue;
       const auth = authUsers.get(p.id);
       if (!auth) continue;
       const recipient = recipientFor(p, auth);
@@ -336,7 +346,7 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
           continue;
         }
         const days = (nowMs - auth.createdAt) / DAY;
-        if (!row.day3_sent_at && days >= DAY3_AFTER_DAYS && days <= DAY3_WINDOW_DAYS) {
+        if (!row.day3_sent_at && isVerified(p.id) && days >= DAY3_AFTER_DAYS && days <= DAY3_WINDOW_DAYS) {
           day3s.push({ id: p.id, email: day3Email(recipientFor(p, auth)) });
         }
       }
@@ -344,7 +354,7 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
 
     const ownerTo = process.env.SIGNUP_NOTIFY_EMAIL?.trim();
     const makeOwnerReport = () => buildOwnerReport({
-      supabase, thisWeek, weekKey, authUsers, profiles: (profiles ?? []) as ProfileRow[],
+      supabase, thisWeek, weekKey, authUsers, profiles: (profiles ?? []) as ProfileRow[], verifiedIds,
     });
 
     if (dry) {

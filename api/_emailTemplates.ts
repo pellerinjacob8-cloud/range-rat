@@ -24,7 +24,10 @@ const quickLink = () => `${appUrl()}/practice?start=quick`;
 
 // ─── Welcome ──────────────────────────────────────────────────────────────────
 
-export function welcomeEmail(r: Recipient, pitch: PitchInfo | null): OutgoingEmail {
+// verifyLink: set for accounts that still need to verify their email. Verify
+// becomes the button and the Quick session a text link under it.
+export function welcomeEmail(r: Recipient, pitch: PitchInfo | null, verifyLink: string | null = null): OutgoingEmail {
+  const quick = { label: "Start a Quick session", url: quickLink() };
   const { html, text } = renderEmail({
     preheader: "A practice plan built around your bag, ready when you are.",
     intro: [
@@ -32,8 +35,10 @@ export function welcomeEmail(r: Recipient, pitch: PitchInfo | null): OutgoingEma
       "This is Jacob, I'm the founder and creator of Range Rat. Thanks for signing up. It honestly means a lot.",
       "I built Range Rat to solve a problem I had with my own practice: showing up at the range with a bucket and no plan. The app gives you that plan, built around the clubs in your bag.",
       "The easiest way to start is a Quick session. It's about 30 minutes and tells you what to do with every ball.",
+      ...(verifyLink ? ["First, tap the button so I know this is really your email. It keeps your account safe if you ever forget your password."] : []),
     ],
-    button: { label: "Start a Quick session", url: quickLink() },
+    button: verifyLink ? { label: "Verify my email", url: verifyLink } : quick,
+    ...(verifyLink ? { link: quick } : {}),
     outro: [
       "One question: what are you working on in your game right now? Just hit reply. I read every reply, and since I'm the one building it, there's a good chance what you say ends up in the app.",
     ],
@@ -45,6 +50,21 @@ export function welcomeEmail(r: Recipient, pitch: PitchInfo | null): OutgoingEma
     subject: r.firstName ? `Welcome to Range Rat, ${r.firstName}` : "Welcome to Range Rat",
     html, text, unsubscribe: r.unsubscribe,
   };
+}
+
+// ─── Verify ───────────────────────────────────────────────────────────────────
+
+// Sent from Resend in the app, and to the new address after a mistyped email
+// is fixed. An account email, so no unsubscribe link and no pitch.
+export function verifyEmail(r: Recipient, verifyLink: string): OutgoingEmail {
+  const { html, text } = renderEmail({
+    preheader: "One tap and you're done.",
+    intro: [hey(r), "Tap the button to verify your email for Range Rat. The link works for 30 days."],
+    button: { label: "Verify my email", url: verifyLink },
+    outro: ["If you didn't sign up for Range Rat, you can ignore this."],
+    unsubscribe: null,
+  });
+  return { to: r.email, subject: "Verify your email for Range Rat", html, text, unsubscribe: null };
 }
 
 // ─── Weekly recap ─────────────────────────────────────────────────────────────

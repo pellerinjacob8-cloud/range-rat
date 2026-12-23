@@ -1,160 +1,100 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { useState } from "react";
-import { Flag, LineChart, Shuffle, Sparkles, Trophy, Zap } from "lucide-react";
-import { cn } from "@/lib/utils";
+import { useEffect, useRef, useState } from "react";
+import { Crown, Flag, Sparkles, Target } from "lucide-react";
+import { useAuth } from "@/context/AuthContext";
+import { NavCard } from "@/components/NavCard";
+import { VerifyEmailPanel } from "@/components/VerifyEmail";
 
 export const Route = createFileRoute("/pro-welcome")({
   component: ProWelcomePage,
 });
 
-const SLIDES = [
-  {
-    icon: Zap,
-    color: "bg-gold-bg border border-gold-border",
-    iconColor: "text-gold",
-    title: "Welcome to\nRange Rat Pro",
-    body: "You just unlocked the full app. Here is everything that comes with Pro.",
-    cta: null,
-  },
-  {
-    icon: Shuffle,
-    color: "bg-indigo-500/10",
-    iconColor: "text-indigo-500",
-    title: "Practice Like\nYou Play",
-    body: "A new club, shape, and distance on every shot, just like a real round. Train the focus that holds up under pressure.",
-    cta: "Play",
-  },
-  {
-    icon: Trophy,
-    color: "bg-primary/10",
-    iconColor: "text-primary",
-    title: "The\nCombine",
-    body: "33 standardized shots across wedges, irons, and driver. One score to beat, tracked every time you play it.",
-    cta: "Combine",
-  },
-  {
-    icon: LineChart,
-    color: "bg-rose-500/10",
-    iconColor: "text-rose-500",
-    title: "Round\nStats",
-    body: "Log GIR, fairways, putts, and up and downs every round. See how each stat moves over time and get a practice focus picked from your numbers.",
-    cta: "Stats",
-  },
-  {
-    icon: Flag,
-    color: "bg-emerald-500/10",
-    iconColor: "text-emerald-500",
-    title: "Pro\nGames",
-    body: "Grid Game and Fairway Game turn any bucket of balls into a competition worth winning.",
-    cta: "Games",
-  },
-  {
-    icon: Sparkles,
-    color: "bg-purple-500/10",
-    iconColor: "text-purple-500",
-    title: "Build\nAnything",
-    body: "Build your own drills, shape any session to your goals, and save as many as you want.",
-    cta: null,
-  },
-];
+const CHECK_EVERY_MS = 2000;
+const GIVE_UP_AFTER = 15; // about 30 seconds
 
-const CTA_ROUTES: Record<string, { to: string; search?: Record<string, string> }> = {
-  "Play": { to: "/play" },
-  "Combine": { to: "/combine" },
-  "Stats": { to: "/stats" },
-  "Games": { to: "/games" },
-};
-
+// Stripe sends new members here after checkout. Pro turns on when Stripe's
+// webhook lands, usually within a couple of seconds, so this waits for it
+// before showing anything that would open a paywall.
 function ProWelcomePage() {
   const navigate = useNavigate();
-  const [index, setIndex] = useState(0);
-  const isLast = index === SLIDES.length - 1;
-  const slide = SLIDES[index];
-  const Icon = slide.icon;
+  const { user, isPro, emailVerified, refreshProStatus } = useAuth();
+  const [checks, setChecks] = useState(0);
+  const refresh = useRef(refreshProStatus);
+  refresh.current = refreshProStatus;
+  const waiting = !!user && !isPro && checks < GIVE_UP_AFTER;
 
-  const next = () => {
-    if (isLast) {
-      navigate({ to: "/" });
-    } else {
-      setIndex(i => i + 1);
-    }
-  };
+  useEffect(() => {
+    if (!waiting) return;
+    const t = setTimeout(() => {
+      refresh.current().catch(() => {}).finally(() => setChecks((c) => c + 1));
+    }, checks === 0 ? 0 : CHECK_EVERY_MS);
+    return () => clearTimeout(t);
+  }, [waiting, checks]);
 
-  const skip = () => navigate({ to: "/" });
+  if (!user || !isPro) {
+    return (
+      <div className="min-h-screen bg-background flex flex-col items-center justify-center px-6 text-center">
+        {!user ? (
+          <>
+            <h1 className="type-title">Sign in to use Pro</h1>
+            <p className="mt-3 max-w-xs text-[15px] text-muted-foreground">Use the account you upgraded with.</p>
+            <button type="button" onClick={() => navigate({ to: "/login" })} className="mt-8 h-14 w-full max-w-xs rounded-[14px] bg-primary text-primary-foreground type-button">
+              Sign in
+            </button>
+          </>
+        ) : waiting ? (
+          <div role="status">
+            <div className="mx-auto h-8 w-8 rounded-full border-[2.5px] border-border border-t-primary animate-spin" />
+            <h1 className="mt-6 type-title">Turning on Pro</h1>
+            <p className="mt-3 text-[15px] text-muted-foreground">This takes a few seconds.</p>
+          </div>
+        ) : (
+          <>
+            <h1 className="type-title">Pro isn't showing yet</h1>
+            <p className="mt-3 max-w-xs text-[15px] text-muted-foreground">
+              If you just paid, it can take a minute. Still nothing? Write to{" "}
+              <a href="mailto:support@rangeratapp.com" className="font-semibold text-primary">support@rangeratapp.com</a> and we'll fix it.
+            </p>
+            <button type="button" onClick={() => setChecks(0)} className="mt-8 h-14 w-full max-w-xs rounded-[14px] bg-primary text-primary-foreground type-button">
+              Check again
+            </button>
+            <button type="button" onClick={() => navigate({ to: "/" })} className="mt-3 py-2 text-[13px] font-semibold text-muted-foreground">
+              Go to Home
+            </button>
+          </>
+        )}
+      </div>
+    );
+  }
 
   return (
-    <div className="min-h-screen bg-background flex flex-col px-6 pb-10 pt-[env(safe-area-inset-top)]">
-      {/* Skip */}
-      <div className="flex justify-end pt-4 pb-2">
-        {!isLast && (
-          <button
-            type="button"
-            onClick={skip}
-            className="text-[13px] font-semibold text-muted-foreground"
-          >
-            Skip
-          </button>
-        )}
-      </div>
-
-      {/* Slide content, keyed on index so each slide re-animates in */}
-      <div
-        key={index}
-        className="flex-1 flex flex-col items-center justify-center text-center gap-6 max-w-sm mx-auto w-full animate-in fade-in slide-in-from-bottom-2 duration-300"
-      >
-        <div className={cn("w-24 h-24 rounded-[28px] flex items-center justify-center", slide.color)}>
-          <Icon className={cn("w-12 h-12", slide.iconColor)} />
+    <div className="min-h-screen bg-background px-6 pb-10 pt-[env(safe-area-inset-top)]">
+      <div className="mx-auto w-full max-w-[430px]">
+        <div className="pt-14 text-center">
+          <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full border border-gold-border bg-gold-bg">
+            <Crown className="h-8 w-8 text-gold" />
+          </div>
+          <h1 className="mt-5 type-title">You're Pro</h1>
+          <p className="mt-2 text-[15px] text-muted-foreground">Thanks for backing Range Rat. Here's where to start.</p>
         </div>
 
-        <div className="space-y-3">
-          <h1 className="type-title whitespace-pre-line">
-            {slide.title}
-          </h1>
-          <p className="text-[15px] text-muted-foreground leading-relaxed">
-            {slide.body}
-          </p>
+        <div className="mt-8 space-y-2.5">
+          <NavCard compact Icon={Flag} title="Log your last round" sub="Built for you uses it to plan your practice" to="/stats" search={{ log: true }} />
+          <NavCard compact Icon={Sparkles} title="Built for you session" sub="Shaped by the last round you logged" to="/practice" search={{ open: "range" }} />
+          <NavCard compact Icon={Target} title="Run a Pro plan" sub="Start with Scoring day, 50 to 150 yards" to="/practice" search={{ open: "range", plan: "scoring" }} />
         </div>
 
-        {slide.cta && (
-          <button
-            type="button"
-            onClick={() => {
-              const route = CTA_ROUTES[slide.cta!];
-              navigate({ to: route.to as "/", search: route.search as any });
-            }}
-            className="text-[13px] font-bold text-primary underline underline-offset-4"
-          >
-            Try {slide.cta} →
-          </button>
+        {emailVerified === false && (
+          <div className="mt-6 rounded-[22px] border border-border bg-card p-4">
+            <p className="type-card-sm">Verify your email</p>
+            <VerifyEmailPanel className="mt-1" />
+          </div>
         )}
-      </div>
 
-      {/* Dots */}
-      <div className="flex items-center justify-center gap-2 mb-6">
-        {SLIDES.map((_, i) => (
-          <button
-            key={i}
-            type="button"
-            onClick={() => setIndex(i)}
-            aria-label={`Go to slide ${i + 1}`}
-            className={cn(
-              "rounded-full transition-all duration-200",
-              i === index
-                ? "w-6 h-2 bg-primary"
-                : "w-2 h-2 bg-border"
-            )}
-          />
-        ))}
+        <button type="button" onClick={() => navigate({ to: "/" })} className="mt-8 h-14 w-full rounded-[14px] bg-primary text-primary-foreground type-button">
+          Go to Home
+        </button>
       </div>
-
-      {/* CTA button */}
-      <button
-        type="button"
-        onClick={next}
-        className="h-14 w-full max-w-sm mx-auto rounded-[14px] bg-primary text-primary-foreground active:opacity-90 transition-opacity type-button"
-      >
-        {isLast ? "Start training" : "Next"}
-      </button>
     </div>
   );
 }

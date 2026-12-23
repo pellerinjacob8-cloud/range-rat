@@ -4,6 +4,8 @@ import { Eye, EyeOff, ChevronLeft, MailCheck, Check } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import { useForceLightMode } from "@/hooks/useForceLightMode";
 import { supabase } from "@/lib/supabase";
+import { finishSignup, parseHandicap, setSignupBusy } from "@/lib/signup";
+import { useTurnstile } from "@/components/Turnstile";
 
 export const Route = createFileRoute("/onboarding/signup")({
   component: OnboardingSignup,
@@ -13,30 +15,17 @@ function validateEmail(email: string) {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
 }
 
-function passwordStrength(pw: string): { label: string; color: string; bars: number } {
-  if (pw.length === 0) return { label: "", color: "", bars: 0 };
-  if (pw.length < 8) return { label: "Too short", color: "bg-primary/40", bars: 1 };
-  const hasUpper = /[A-Z]/.test(pw);
-  const hasNum = /[0-9]/.test(pw);
-  const hasSpecial = /[^A-Za-z0-9]/.test(pw);
-  const score = [hasUpper, hasNum, hasSpecial].filter(Boolean).length;
-  if (score === 0) return { label: "Weak", color: "bg-primary/50", bars: 1 };
-  if (score === 1) return { label: "Fair", color: "bg-primary/65", bars: 2 };
-  if (score === 2) return { label: "Good", color: "bg-primary/80", bars: 3 };
-  return { label: "Strong", color: "bg-primary", bars: 4 };
-}
-
 function PasswordInput({
   value,
   onChange,
-  onKeyDown,
+  onBlur,
   placeholder,
   autoComplete,
   hasError,
 }: {
   value: string;
   onChange: (v: string) => void;
-  onKeyDown?: (e: React.KeyboardEvent) => void;
+  onBlur?: () => void;
   placeholder: string;
   autoComplete: string;
   hasError?: boolean;
@@ -50,8 +39,9 @@ function PasswordInput({
         placeholder={placeholder}
         value={value}
         onChange={e => onChange(e.target.value)}
-        onKeyDown={onKeyDown}
-        className={`h-[52px] w-full rounded-[14px] border bg-card px-4 pr-12 text-[15px] outline-none transition-colors ${
+        onBlur={onBlur}
+        aria-label="Password"
+        className={`h-[52px] w-full rounded-[14px] border bg-card px-4 pr-12 text-[16px] outline-none transition-colors ${
           hasError ? "border-destructive focus:border-destructive" : "border-border focus:border-primary"
         }`}
       />
@@ -75,10 +65,11 @@ function CodeEntryScreen({
   onBack,
 }: {
   email: string;
-  onVerified: () => void;
+  onVerified: () => Promise<void>;
   onBack: () => void;
 }) {
   const { verifyOtp, resendVerification } = useAuth();
+  const { widget, getToken } = useTurnstile();
   const [digits, setDigits] = useState<string[]>(["", "", "", "", "", ""]);
   const [verifying, setVerifying] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -101,14 +92,14 @@ function CodeEntryScreen({
     setVerifying(true);
     setError(null);
     const { error: otpError } = await verifyOtp(email, code);
-    setVerifying(false);
     if (otpError) {
+      setVerifying(false);
       setError("That code is incorrect or expired. Try again.");
       setDigits(["", "", "", "", "", ""]);
       inputsRef.current[0]?.focus();
       return;
     }
-    onVerified();
+    await onVerified();
   };
 
   const handleChange = (index: number, value: string) => {
@@ -149,7 +140,7 @@ function CodeEntryScreen({
     if (cooldown > 0) return;
     setResending(true);
     setError(null);
-    const { error: resendError } = await resendVerification(email);
+    const { error: resendError } = await resendVerification(email, await getToken());
     setResending(false);
     if (resendError) { setError(resendError); return; }
     setResent(true);
@@ -213,6 +204,7 @@ function CodeEntryScreen({
         Verify
       </button>
 
+      {widget}
       <button
         onClick={handleResend}
         disabled={resending || cooldown > 0}
@@ -229,165 +221,166 @@ function CodeEntryScreen({
 }
 
 // ── Main signup screen ────────────────────────────────────────────────────────
+// One screen: first name, email, password and an optional handicap. The bag,
+// yardages and home screen steps wait in the Get started list.
+const FIELD = "h-[52px] w-full rounded-[14px] border bg-card px-4 text-[16px] outline-none transition-colors";
+const FIELD_OK = "border-border focus:border-primary";
+const FIELD_BAD = "border-destructive focus:border-destructive";
+
 function OnboardingSignup() {
   const navigate = useNavigate();
   useForceLightMode();
   const { signUp } = useAuth();
+  const { widget, getToken } = useTurnstile();
 
+  const [firstName, setFirstName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [confirm, setConfirm] = useState("");
-  const [touched, setTouched] = useState({ email: false, password: false, confirm: false });
+  const [handicap, setHandicap] = useState("");
+  const [touched, setTouched] = useState({ email: false, password: false, handicap: false });
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [awaitingCode, setAwaitingCode] = useState(false);
+  // The account exists but the last save failed: Create account only retries that
+  const accountReady = useRef(false);
 
-  const strength = passwordStrength(password);
-  const emailValid = validateEmail(email);
-  const passwordLongEnough = password.length >= 8;
-  const passwordsMatch = password === confirm && confirm.length > 0;
-  const confirmMismatch = touched.confirm && confirm.length > 0 && password !== confirm;
+  const emailValid = validateEmail(email.trim());
+  const passwordValid = password.length >= 8;
+  const hcp = parseHandicap(handicap);
+  const canSubmit = !!firstName.trim() && emailValid && passwordValid && hcp.valid && !loading;
 
-  const canSubmit = emailValid && passwordLongEnough && passwordsMatch && !loading;
+  // On success this leaves the page, so it only returns after a failure.
+  const finish = async () => {
+    accountReady.current = true;
+    setAwaitingCode(false);
+    setLoading(true);
+    try {
+      await finishSignup(firstName, hcp.value);
+    } catch {
+      setLoading(false);
+      setError("Your account is ready, but we couldn't save your name. Check your connection and tap Create account again.");
+    }
+  };
 
   const submit = async () => {
-    setTouched({ email: true, password: true, confirm: true });
+    setTouched({ email: true, password: true, handicap: true });
     setError(null);
-
-    if (!emailValid) { setError("Please enter a valid email address."); return; }
-    if (!passwordLongEnough) { setError("Password must be at least 8 characters."); return; }
-    if (!passwordsMatch) { setError("Passwords do not match."); return; }
-
+    if (!canSubmit) return;
     setLoading(true);
-    const { error: signUpError } = await signUp(email.trim(), password);
-    setLoading(false);
+    // Keeps AuthGate from moving the new session off this screen mid save
+    setSignupBusy(true);
+    if (accountReady.current) { await finish(); return; }
 
-    if (signUpError) { setError(signUpError); return; }
-
-    const { data } = await supabase.auth.getSession();
-    if (!data.session) {
-      // Email confirmation required: collect the 6-digit code in-app
-      setAwaitingCode(true);
-    } else {
-      navigate({ to: "/onboarding/name" });
+    const { error: signUpError } = await signUp(email.trim(), password, {
+      firstName: firstName.trim(), handicap: hcp.value, captchaToken: await getToken(),
+    });
+    if (signUpError) {
+      setSignupBusy(false);
+      setLoading(false);
+      setError(signUpError);
+      return;
     }
+    const { data } = await supabase.auth.getSession();
+    if (data.session) { await finish(); return; }
+    // Confirm email is on in Supabase: collect the 6-digit code in-app
+    setLoading(false);
+    setAwaitingCode(true);
   };
 
   if (awaitingCode) {
     return (
       <CodeEntryScreen
         email={email.trim()}
-        onVerified={() => navigate({ to: "/onboarding/name" })}
-        onBack={() => setAwaitingCode(false)}
+        onVerified={finish}
+        onBack={() => { setSignupBusy(false); setAwaitingCode(false); }}
       />
     );
   }
 
   return (
-    <div className="min-h-screen bg-background flex flex-col px-6">
-      <div className="h-11" />
-
-      {/* Header */}
-      <div className="flex items-center justify-between pt-6">
-        <button
-          onClick={() => navigate({ to: "/onboarding/welcome" })}
-          className="text-muted-foreground -ml-1 p-1"
-          aria-label="Back"
-        >
+    <form
+      noValidate
+      onSubmit={(e) => { e.preventDefault(); void submit(); }}
+      className="min-h-screen bg-background flex flex-col px-6 pt-[env(safe-area-inset-top)]"
+    >
+      <div className="pt-6">
+        <button type="button" onClick={() => navigate({ to: "/onboarding/welcome" })} className="text-muted-foreground -ml-1 p-1" aria-label="Back">
           <ChevronLeft className="h-6 w-6" />
         </button>
-        <p className="text-muted-foreground type-label">Step 1 of 3</p>
-        <div className="w-8" />
       </div>
 
-      {/* Headline */}
-      <div className="mt-8">
-        <p className="text-muted-foreground type-label">Create account</p>
-        <h1 className="mt-2 type-title">
-          Let's get<br />you set up
-        </h1>
-      </div>
+      <h1 className="mt-4 type-title">Create your account</h1>
+      <p className="mt-2 text-[15px] text-muted-foreground">Free. Takes less than a minute.</p>
 
-      {/* Form */}
-      <div className="mt-10 space-y-4">
-
-        {/* Email */}
+      <div className="mt-6 space-y-4">
         <div>
-          <p className="text-muted-foreground mb-2 type-tag">Email</p>
+          <label htmlFor="su-name" className="mb-2 block text-muted-foreground type-tag">First name</label>
           <input
+            id="su-name"
+            type="text"
+            autoComplete="given-name"
+            maxLength={40}
+            placeholder="First name"
+            value={firstName}
+            onChange={(e) => setFirstName(e.target.value)}
+            className={`${FIELD} ${FIELD_OK}`}
+          />
+        </div>
+
+        <div>
+          <label htmlFor="su-email" className="mb-2 block text-muted-foreground type-tag">Email</label>
+          <input
+            id="su-email"
             type="email"
             autoComplete="email"
             placeholder="you@example.com"
             value={email}
-            onChange={e => setEmail(e.target.value)}
-            onBlur={() => setTouched(t => ({ ...t, email: true }))}
-            onKeyDown={e => { if (e.key === "Enter") submit(); }}
-            className={`h-[52px] w-full rounded-[14px] border bg-card px-4 text-[15px] outline-none transition-colors ${
-              touched.email && !emailValid
-                ? "border-destructive focus:border-destructive"
-                : "border-border focus:border-primary"
-            }`}
+            onChange={(e) => setEmail(e.target.value)}
+            onBlur={() => setTouched((t) => ({ ...t, email: email.length > 0 }))}
+            className={`${FIELD} ${touched.email && !emailValid ? FIELD_BAD : FIELD_OK}`}
           />
           {touched.email && !emailValid && (
             <p className="mt-1.5 text-[13px] text-destructive font-medium">Enter a valid email address.</p>
           )}
         </div>
 
-        {/* Password */}
         <div>
-          <p className="text-muted-foreground mb-2 type-tag">Password</p>
+          <p className="mb-2 text-muted-foreground type-tag">Password</p>
           <PasswordInput
             value={password}
-            onChange={v => { setPassword(v); setTouched(t => ({ ...t, password: true })); }}
-            onKeyDown={e => { if (e.key === "Enter") submit(); }}
-            placeholder="Min. 8 characters"
+            onChange={setPassword}
+            onBlur={() => setTouched((t) => ({ ...t, password: password.length > 0 }))}
+            placeholder="At least 8 characters"
             autoComplete="new-password"
-            hasError={touched.password && !passwordLongEnough}
+            hasError={touched.password && !passwordValid}
           />
-          {/* Strength bars */}
-          {password.length > 0 && (
-            <div className="mt-2 flex items-center gap-2">
-              <div className="flex gap-1 flex-1">
-                {[1, 2, 3, 4].map(i => (
-                  <div
-                    key={i}
-                    className={`h-1 flex-1 rounded-full transition-all ${
-                      i <= strength.bars ? strength.color : "bg-border"
-                    }`}
-                  />
-                ))}
-              </div>
-              {strength.label && (
-                <p className="text-[11px] font-semibold text-muted-foreground w-12 text-right">{strength.label}</p>
-              )}
-            </div>
-          )}
-          {touched.password && !passwordLongEnough && password.length > 0 && (
-            <p className="mt-1.5 text-[13px] text-destructive font-medium">Must be at least 8 characters.</p>
+          {touched.password && !passwordValid && (
+            <p className="mt-1.5 text-[13px] text-destructive font-medium">Use at least 8 characters.</p>
           )}
         </div>
 
-        {/* Confirm Password */}
         <div>
-          <p className="text-muted-foreground mb-2 type-tag">Confirm password</p>
-          <PasswordInput
-            value={confirm}
-            onChange={v => { setConfirm(v); setTouched(t => ({ ...t, confirm: true })); }}
-            onKeyDown={e => { if (e.key === "Enter") submit(); }}
-            placeholder="Re-enter your password"
-            autoComplete="new-password"
-            hasError={confirmMismatch}
+          <label htmlFor="su-hcp" className="mb-2 flex items-baseline justify-between text-muted-foreground">
+            <span className="type-tag">Handicap</span>
+            <span className="text-[11px]">Optional</span>
+          </label>
+          <input
+            id="su-hcp"
+            type="text"
+            autoComplete="off"
+            placeholder="14.2 or +2"
+            value={handicap}
+            onChange={(e) => setHandicap(e.target.value)}
+            onBlur={() => setTouched((t) => ({ ...t, handicap: true }))}
+            className={`${FIELD} ${touched.handicap && !hcp.valid ? FIELD_BAD : FIELD_OK}`}
           />
-          {confirmMismatch && (
-            <p className="mt-1.5 text-[13px] text-destructive font-medium">Passwords do not match.</p>
-          )}
-          {touched.confirm && passwordsMatch && (
-            <p className="mt-1.5 text-[13px] text-[var(--ok)] font-medium flex items-center gap-1"><Check className="h-3.5 w-3.5" /> Passwords match</p>
+          {touched.handicap && !hcp.valid && (
+            <p className="mt-1.5 text-[13px] text-destructive font-medium">Enter a handicap from +10 to 54, or leave it empty.</p>
           )}
         </div>
 
         {error && (
-          <div className="rounded-[12px] bg-destructive/10 border border-destructive/20 px-4 py-3">
+          <div role="alert" className="rounded-[12px] bg-destructive/10 border border-destructive/20 px-4 py-3">
             <p className="text-[13px] font-semibold text-destructive">{error}</p>
           </div>
         )}
@@ -395,15 +388,10 @@ function OnboardingSignup() {
 
       <div className="flex-1" />
 
-      {/* Footer */}
-      <div className="pb-10">
-        <div className="flex gap-1.5 justify-center mb-5">
-          <span className="h-1.5 w-4 rounded-full bg-primary" />
-          <span className="h-1.5 w-1.5 rounded-full bg-border" />
-          <span className="h-1.5 w-1.5 rounded-full bg-border" />
-        </div>
+      <div className="pb-10 pt-6">
+        {widget}
         <button
-          onClick={submit}
+          type="submit"
           disabled={!canSubmit}
           className="h-14 w-full rounded-[14px] bg-primary text-white disabled:opacity-40 active:opacity-90 transition-opacity type-button"
         >
@@ -412,7 +400,7 @@ function OnboardingSignup() {
               <span className="h-4 w-4 rounded-full border-2 border-white border-t-transparent animate-spin" />
               Creating account…
             </span>
-          ) : "Continue"}
+          ) : "Create account"}
         </button>
         <p className="mt-3 text-center text-[11px] leading-relaxed text-muted-foreground">
           By creating an account you agree to our{" "}
@@ -421,9 +409,9 @@ function OnboardingSignup() {
         </p>
         <div className="mt-3 flex items-center justify-center gap-1 text-[13px] text-muted-foreground">
           <span>Already have an account ·</span>
-          <button onClick={() => navigate({ to: "/login" })} className="text-primary font-semibold">Sign in</button>
+          <button type="button" onClick={() => navigate({ to: "/login" })} className="text-primary font-semibold">Sign in</button>
         </div>
       </div>
-    </div>
+    </form>
   );
 }
