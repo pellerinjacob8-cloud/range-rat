@@ -1,7 +1,7 @@
 import { createContext, useContext, useEffect, useState } from "react";
 import type { Session, User } from "@supabase/supabase-js";
 import { supabase } from "@/lib/supabase";
-import { fetchEmailVerified } from "@/lib/verifyEmail";
+import { fetchEmailVerified, syncEmailVerified } from "@/lib/verifyEmail";
 import { captchaMessage } from "@/components/Turnstile";
 
 interface AuthContextValue {
@@ -56,6 +56,18 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     fetchEmailVerified(userId).then((v) => { if (live) setEmailVerified(v); }).catch(() => {});
     return () => { live = false; };
   }, [userId]);
+  // Confirmed with a signup code or link, but not marked verified: the call at
+  // the end of signup got lost, or a link skipped it. The server decides. An
+  // email confirmed as the account was made proves nothing, so don't ask then.
+  const confirmedAt = session?.user.email_confirmed_at;
+  const createdAt = session?.user.created_at;
+  const provedEmail = !!confirmedAt && !!createdAt && Date.parse(confirmedAt) - Date.parse(createdAt) > 2000;
+  useEffect(() => {
+    if (!userId || emailVerified !== false || !provedEmail) return;
+    let live = true;
+    void syncEmailVerified().then((ok) => { if (live && ok) setEmailVerified(true); });
+    return () => { live = false; };
+  }, [userId, emailVerified, provedEmail]);
   // The link opens in the mail app or another tab, so check again on return.
   useEffect(() => {
     if (!userId || emailVerified !== false) return;

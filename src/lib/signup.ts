@@ -45,8 +45,9 @@ export async function finishSignup(firstName: string, handicap: number | undefin
     headers: { Authorization: `Bearer ${session.access_token}` },
     keepalive: true,
   }).catch(() => {});
-  // Signed up with an emailed code: that already verified the email
-  syncEmailVerified();
+  // Signed up with an emailed code: that already verified the email.
+  // AuthContext tries again on the next open if this call is lost.
+  void syncEmailVerified();
 
   // Signed up from a shared link: logged once, as a usage event
   const ref = takeReferralSource();

@@ -37,17 +37,23 @@ function loadTurnstile(): Promise<TurnstileApi | null> {
 // each auth call (a token works once). Gives undefined when the check is off
 // or couldn't run; Supabase then decides, see captchaMessage.
 export function useTurnstile() {
-  const box = useRef<HTMLDivElement>(null);
+  const box = useRef<HTMLDivElement | null>(null);
   const widgetId = useRef<string | null>(null);
   const settle = useRef<((token: string | undefined) => void) | null>(null);
 
-  useEffect(() => {
-    if (SITE_KEY) void loadTurnstile();
-    return () => {
+  useEffect(() => { if (SITE_KEY) void loadTurnstile(); }, []);
+
+  // A screen can hide its form and show it again without unmounting (sign in,
+  // Forgot password, back). The old box is gone then, so drop its widget and
+  // end any check still waiting on it; the next getToken renders a new one.
+  const attach = useCallback((el: HTMLDivElement | null) => {
+    if (!el) {
       settle.current?.(undefined);
+      settle.current = null;
       if (widgetId.current) api()?.remove(widgetId.current);
       widgetId.current = null;
-    };
+    }
+    box.current = el;
   }, []);
 
   const getToken = useCallback(async (): Promise<string | undefined> => {
@@ -73,7 +79,7 @@ export function useTurnstile() {
     });
   }, []);
 
-  return { widget: SITE_KEY ? <div ref={box} className="flex justify-center" /> : null, getToken };
+  return { widget: SITE_KEY ? <div ref={attach} className="flex justify-center" /> : null, getToken };
 }
 
 // Supabase's captcha errors, in plain words.
