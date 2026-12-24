@@ -6,31 +6,11 @@ import { useAuth } from "@/context/AuthContext";
 import { startCheckout, PRICES } from "@/lib/stripe";
 import { foundingDeadline, foundingPrice, foundingSpots, foundingTerm, useFoundingOffer } from "@/lib/foundingOffer";
 import { MONTHLY_PRICE, YEARLY_PRICE, YEARLY_SAVING } from "@/lib/pricing";
-import { PRO_HEADLINE, PRO_SUBLINE, ProPoints } from "@/components/ProPoints";
+import { PRO_HEADLINE, PRO_SUBLINE, ProPoints, SampleChart } from "@/components/ProPoints";
 
 export const Route = createFileRoute("/upgrade")({
   component: UpgradePage,
 });
-
-// Blurred on purpose: a made up trend, labeled as a sample.
-function SampleChart() {
-  return (
-    <div className="relative mt-7 overflow-hidden rounded-[22px] border border-border bg-card">
-      <div className="pointer-events-none select-none p-4 blur-[4px]" aria-hidden>
-        <p className="text-muted-foreground type-label">Stock Club Test</p>
-        {/* Fixed height: stretches to the column's width without growing taller */}
-        <svg viewBox="0 0 300 96" preserveAspectRatio="none" className="mt-3 block h-24 w-full text-primary">
-          {[16, 48, 80].map((y) => <line key={y} x1="0" x2="300" y1={y} y2={y} className="stroke-border" strokeWidth="1" vectorEffect="non-scaling-stroke" />)}
-          <path d="M0 78 L38 70 L76 74 L114 56 L152 60 L190 42 L228 46 L266 26 L300 18 V96 H0 Z" fill="currentColor" opacity="0.12" />
-          <path d="M0 78 L38 70 L76 74 L114 56 L152 60 L190 42 L228 46 L266 26 L300 18" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
-        </svg>
-      </div>
-      <span className="absolute inset-0 flex items-center justify-center">
-        <span className="rounded-full border border-gold-border bg-gold-bg px-3.5 py-1.5 text-[13px] font-bold text-gold">Sample: your trend over time</span>
-      </span>
-    </div>
-  );
-}
 
 function UpgradePage() {
   const navigate = useNavigate();
@@ -52,7 +32,7 @@ function UpgradePage() {
     if (!user) { navigate({ to: "/login" }); return; }
     setLoading(true);
     setError(null);
-    track("upgrade_clicked", { plan });
+    track("upgrade_clicked", { plan, from: "page" });
     try {
       await startCheckout(plan === "monthly" ? PRICES.monthly : PRICES.yearly);
     } catch (err: any) {
@@ -111,7 +91,7 @@ function UpgradePage() {
           <p className="mt-4 text-[15px] text-muted-foreground leading-relaxed max-w-xs mx-auto">{PRO_SUBLINE}</p>
         </div>
 
-        <SampleChart />
+        <SampleChart className="mt-7" />
 
         {/* What Pro adds */}
         <div className="mt-6 space-y-3.5">

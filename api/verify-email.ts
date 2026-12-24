@@ -18,6 +18,7 @@ import { verifyEmail } from "./_emailTemplates.js";
 
 const RESEND_WAIT_MS = 60 * 1000;
 const MAX_SENDS = 10; // per account, so nobody can flood a stranger's inbox
+const MAX_TAKEN = 10; // per account, so nobody can look up who has an account
 
 function readBody(req: IncomingMessage): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -79,20 +80,31 @@ async function handleLink(req: IncomingMessage, res: ServerResponse, supabase: A
   page(res, 200, "You're verified", "Thanks. Your account is all set.", open);
 }
 
-// Takes one of the account's sends, at most one a minute. The update only
+// Takes one of the account's sends, at most one a minute. A fixed typo skips
+// that wait: the email before it went to the wrong address. The update only
 // matches when it's allowed, so two quick taps can't both send.
-async function claimSend(supabase: Admin, userId: string, count: number): Promise<boolean> {
+async function claimSend(supabase: Admin, userId: string, count: number, wait: boolean): Promise<boolean> {
   if (count >= MAX_SENDS) return false;
   const cutoff = new Date(Date.now() - RESEND_WAIT_MS).toISOString();
-  const { data, error } = await supabase
+  let claim = supabase
     .from("profiles")
     .update({ verify_sent_at: new Date().toISOString(), verify_send_count: count + 1 })
     .eq("id", userId)
-    .eq("verify_send_count", count)
-    .or(`verify_sent_at.is.null,verify_sent_at.lt.${cutoff}`)
-    .select("id");
+    .eq("verify_send_count", count);
+  if (wait) claim = claim.or(`verify_sent_at.is.null,verify_sent_at.lt.${cutoff}`);
+  const { data, error } = await claim.select("id");
   if (error) throw new Error(error.message);
   return (data ?? []).length > 0;
+}
+
+// Gives a claimed send back when the email couldn't be changed, so none went out.
+async function returnSend(supabase: Admin, userId: string, count: number, sentAt: string | null): Promise<void> {
+  const { error } = await supabase
+    .from("profiles")
+    .update({ verify_sent_at: sentAt, verify_send_count: count })
+    .eq("id", userId)
+    .eq("verify_send_count", count + 1);
+  if (error) console.error("verify-email: send not returned:", error.message);
 }
 
 // The billing portal and account deletion find the Stripe customer by email,
@@ -121,7 +133,7 @@ async function handleApp(req: IncomingMessage, res: ServerResponse, supabase: Ad
 
   const { data: row, error } = await supabase
     .from("profiles")
-    .select("first_name, is_pro, email_verified_at, verify_send_count")
+    .select("first_name, is_pro, email_verified_at, verify_sent_at, verify_send_count")
     .eq("id", user.id)
     .maybeSingle();
   if (error) throw new Error(error.message);
@@ -135,7 +147,8 @@ async function handleApp(req: IncomingMessage, res: ServerResponse, supabase: Ad
       && Date.parse(user.email_confirmed_at) - Date.parse(user.created_at) > 2000
       && user.app_metadata?.email_changed !== true;
     if (typedCode) {
-      await supabase.from("profiles").update({ email_verified_at: user.email_confirmed_at }).eq("id", user.id);
+      const { error: syncError } = await supabase.from("profiles").update({ email_verified_at: user.email_confirmed_at }).eq("id", user.id);
+      if (syncError) throw new Error(syncError.message);
     }
     return json(200, { verified: typedCode });
   }
@@ -150,12 +163,13 @@ async function handleApp(req: IncomingMessage, res: ServerResponse, supabase: Ad
     return json(400, { error: "Bad request" });
   }
 
-  if (!(await claimSend(supabase, user.id, row.verify_send_count ?? 0))) {
-    return json(429, {
-      error: (row.verify_send_count ?? 0) >= MAX_SENDS
-        ? "Too many emails sent. Write to support@rangeratapp.com and we'll sort it out."
-        : "We just sent one. Wait a minute, then try again.",
-    });
+  const sends: number = row.verify_send_count ?? 0;
+  const takenTries = Number(user.app_metadata?.email_taken_tries) || 0;
+  if (sends >= MAX_SENDS || (newEmail && takenTries >= MAX_TAKEN)) {
+    return json(429, { error: "Too many tries. Write to support@rangeratapp.com and we'll sort it out." });
+  }
+  if (!(await claimSend(supabase, user.id, sends, !newEmail))) {
+    return json(429, { error: newEmail ? "Couldn't change your email. Please try again." : "We just sent one. Wait a minute, then try again." });
   }
 
   if (newEmail) {
@@ -166,7 +180,15 @@ async function handleApp(req: IncomingMessage, res: ServerResponse, supabase: Ad
     });
     if (changeError) {
       const taken = changeError.code === "email_exists" || /already/i.test(changeError.message);
-      if (!taken) console.error("verify-email change failed:", changeError.message);
+      if (taken) {
+        const { error: countError } = await supabase.auth.admin.updateUserById(user.id, { app_metadata: { email_taken_tries: takenTries + 1 } });
+        // Not counted: keep the send used, so tries still run out
+        if (countError) console.error("verify-email: try not counted:", countError.message);
+        else await returnSend(supabase, user.id, sends, row.verify_sent_at);
+      } else {
+        console.error("verify-email change failed:", changeError.message);
+        await returnSend(supabase, user.id, sends, row.verify_sent_at);
+      }
       return json(taken ? 409 : 500, { error: taken ? "That email already has an account." : "Couldn't change your email. Please try again." });
     }
     if (row.is_pro) {

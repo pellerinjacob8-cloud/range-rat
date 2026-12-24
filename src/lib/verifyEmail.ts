@@ -36,6 +36,8 @@ export async function changeEmail(email: string) {
   return result;
 }
 
-export function syncEmailVerified(): void {
-  call({ action: "sync" }, true).catch(() => {});
+// Marks the account verified if a signup code or link already proved the
+// email. True once it's marked.
+export function syncEmailVerified(): Promise<boolean> {
+  return call({ action: "sync" }, true).then((r) => r.verified === true).catch(() => false);
 }
