@@ -1,24 +1,17 @@
-import { useEffect, useState } from "react";
-import { Check, X, Zap } from "lucide-react";
+import { useEffect } from "react";
+import { X, Zap } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import { useLocation, useNavigate } from "@tanstack/react-router";
 import { track } from "@/lib/trackEvent";
 import { foundingPrice, foundingSpots, foundingTerm, useFoundingOffer } from "@/lib/foundingOffer";
-
-const PERKS = [
-  "Practice sessions built from your last round",
-  "Pro plans: Scoring day, Ball striking, Pre-round, Play holes",
-  "Round stat tiles, trends, and history",
-  "Random Practice mode",
-  "Range Rat Combine benchmark and history",
-  "Consistency test trends and miss patterns",
-  "Grid Game and Fairway Game",
-  "Custom sessions and unlimited saves",
-];
+import { MONTHLY_PRICE, YEARLY_PRICE, YEARLY_SAVING } from "@/lib/pricing";
+import { PRO_HEADLINE, PRO_SUBLINE, ProPoints } from "@/components/ProPoints";
 
 interface ProModalProps {
   open: boolean;
   onClose: () => void;
+  // Why it opened, for a locked feature. Without it the pop-up shows the
+  // upgrade page's line.
   reason?: string;
   // Usage events: which Pro feature was asked for. Defaults to the current screen.
   feature?: string;
@@ -48,51 +41,28 @@ export function ProModal({ open, onClose, reason, feature }: ProModalProps) {
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 px-4"
       onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}
     >
-      <div className="w-full max-w-[430px] rounded-[28px] bg-background p-6 shadow-2xl">
-        {/* Top row */}
-        <div className="flex items-start justify-between mb-5">
-          <div className="w-14 h-14 rounded-[16px] bg-gold-bg border border-gold-border flex items-center justify-center">
-            <Zap className="h-7 w-7 text-gold" />
+      <div className="max-h-[calc(100dvh-32px)] w-full max-w-[430px] overflow-y-auto rounded-[28px] bg-background p-6 shadow-2xl">
+        <div className="mb-4 flex items-center justify-between">
+          <div className="inline-flex items-center gap-1.5 bg-gold-bg border border-gold-border text-gold rounded-full px-3 py-1 type-chip">
+            <Zap className="h-3 w-3" />
+            Range Rat Pro
           </div>
-          <button type="button" onClick={onClose} aria-label="Close" className="text-muted-foreground p-2 -mr-2 -mt-1">
+          <button type="button" onClick={onClose} aria-label="Close" className="text-muted-foreground p-2 -mr-2">
             <X className="h-5 w-5" />
           </button>
         </div>
 
-        {/* Label */}
-        <div className="inline-flex items-center gap-1.5 bg-gold-bg border border-gold-border text-gold rounded-full px-3 py-1 mb-3 type-chip">
-          <Zap className="h-3 w-3" />
-          Range Rat Pro
-        </div>
+        <h2 className="type-title">{PRO_HEADLINE}</h2>
+        <p className="mt-3 text-[15px] text-muted-foreground leading-relaxed">{reason ?? PRO_SUBLINE}</p>
 
-        {/* Heading */}
-        <h2 className="type-title mb-2">
-          Unlock the<br />full game
-        </h2>
-
-        {/* Reason */}
-        <p className="text-[15px] text-muted-foreground mb-5 leading-relaxed">
-          {reason ?? "Upgrade to Pro for unlimited saves and every feature."}
-        </p>
-
-        {/* Perks */}
-        <div className="rounded-[22px] border border-border bg-muted/40 px-4 py-3.5 space-y-2.5 mb-5">
-          {PERKS.map((perk) => (
-            <div key={perk} className="flex items-center gap-2.5">
-              <div className="h-5 w-5 rounded-full bg-primary/10 flex items-center justify-center shrink-0">
-                <Check className="h-3 w-3 text-primary" />
-              </div>
-              <p className="text-[13px] font-semibold">{perk}</p>
-            </div>
-          ))}
-        </div>
+        <ProPoints className="my-6" />
 
         <button
           type="button"
           onClick={handleUpgrade}
           className="h-14 w-full rounded-[14px] bg-primary text-primary-foreground active:opacity-90 transition-opacity type-button"
         >
-          Upgrade to Pro
+          Go Pro
         </button>
 
         {founding ? (
@@ -101,8 +71,8 @@ export function ProModal({ open, onClose, reason, feature }: ProModalProps) {
             {foundingSpots(founding) ? ` ${foundingSpots(founding)}.` : ""} Cancel anytime.
           </p>
         ) : (
-          <p className="mt-3 text-center text-[11px] text-muted-foreground">
-            $49.99/yr <span className="font-semibold text-gold">(save 17%)</span> or $4.99/mo. Cancel anytime.
+          <p className="mt-3 text-center text-[13px] text-muted-foreground">
+            {YEARLY_PRICE}/yr <span className="font-semibold text-gold">(save {YEARLY_SAVING})</span> or {MONTHLY_PRICE}/mo. Cancel anytime.
           </p>
         )}
       </div>

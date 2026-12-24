@@ -18,6 +18,7 @@ import { loadFavoritesAsync, type Favorite } from "@/lib/favorites";
 import { loadTestAttempts, syncTestAttempts, type TestAttempt } from "@/lib/tests";
 import { queueInstallPrompt } from "@/lib/pwa";
 import { weekKey } from "@/lib/freeTaste";
+import { MONTHLY_PRICE } from "@/lib/pricing";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -82,7 +83,7 @@ function Home() {
     setMovedSeen(true);
     try { localStorage.setItem(MOVED_KEY, "1"); } catch {}
   };
-  const [proReason, setProReason] = useState<string | null>(null);
+  const [proOpen, setProOpen] = useState(false);
   // Last finished test: this device's copy first, then the database copy
   const latest = (all: TestAttempt[]) => all[all.length - 1] ?? null;
   const [lastTest, setLastTest] = useState<TestAttempt | null>(() => latest(loadTestAttempts()));
@@ -324,7 +325,7 @@ function Home() {
       {!isPro && (
         <button
           type="button"
-          onClick={() => setProReason("Upgrade to unlock test trends, Combine retakes, round stats, Pro games, and more.")}
+          onClick={() => setProOpen(true)}
           className="mt-5 w-full flex items-center gap-3 rounded-[22px] border border-gold-border bg-gold-bg px-4 py-3.5 text-left transition-opacity active:opacity-80"
         >
           <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[11px] bg-gold-bg border border-gold-border">
@@ -332,7 +333,7 @@ function Home() {
           </div>
           <div className="flex-1 min-w-0">
             <p className="type-card-sm">Unlock Pro features</p>
-            <p className="text-[13px] text-muted-foreground mt-0.5">Test trends, Combine retakes, round stats, and more. From $4.99/mo.</p>
+            <p className="text-[13px] text-muted-foreground mt-0.5">Test trends, Combine retakes, round stats, and more. From {MONTHLY_PRICE}/mo.</p>
           </div>
           <ChevronRight className="h-4 w-4 text-muted-foreground shrink-0" />
         </button>
@@ -341,9 +342,8 @@ function Home() {
       <StartSheet open={startStep !== null} step={startStep ?? "root"} onClose={() => setStartStep(null)} />
 
       <ProModal
-        open={proReason !== null}
-        onClose={() => setProReason(null)}
-        reason={proReason ?? undefined}
+        open={proOpen}
+        onClose={() => setProOpen(false)}
       />
     </AppShell>
   );
