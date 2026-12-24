@@ -8,6 +8,7 @@ import { toast } from "sonner";
 import { Check, ChevronLeft, ChevronRight, Link2, Repeat2, Share, Trophy, Zap } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { cn } from "@/lib/utils";
+import { MONTHLY_PRICE } from "@/lib/pricing";
 import { saveActiveMarker, clearActiveSession } from "@/lib/active-session";
 import {
   COMBINE_SHOTS,
@@ -656,7 +657,7 @@ function ResultsView({ attempt, isPro, onDone }: { attempt: CombineAttempt; isPr
             <Zap className="h-5 w-5 shrink-0 text-gold" />
             <span className="flex-1">
               <span className="block type-item text-foreground">Retake, track your trend, beat your best</span>
-              <span className="block text-[13px] text-muted-foreground">Retakes and Combine history are Pro. From $4.99/mo.</span>
+              <span className="block text-[13px] text-muted-foreground">Retakes and Combine history are Pro. From {MONTHLY_PRICE}/mo.</span>
             </span>
             <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
           </button>
