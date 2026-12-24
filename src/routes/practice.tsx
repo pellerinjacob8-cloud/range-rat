@@ -75,6 +75,7 @@ import {
 import { PuttingSessionView } from "@/components/PuttingSessionView";
 import { loadProfileName } from "@/lib/profile";
 import { cn } from "@/lib/utils";
+import { VerifyEmailCard } from "@/components/VerifyEmail";
 import { loadSharedSession, shareSession, SHARE_CODE_RE } from "@/lib/sessionShare";
 import { FOR_YOU_BUCKET, freePlanThisWeek, usedForYouThisWeek } from "@/lib/freeTaste";
 import { loadUsual, saveUsual, type Usual } from "@/lib/usual";
@@ -87,7 +88,6 @@ import { holedLine, passed, passLine, scoredShotsLine, scoredResults, shortBalls
 
 export const Route = createFileRoute("/practice")({
   validateSearch: (search: Record<string, unknown>) => ({
-    upgraded: search.upgraded === "true" ? true : undefined,
     start: search.start === "quick" ? ("quick" as const) : undefined,
     shared: typeof search.shared === "string" && SHARE_CODE_RE.test(search.shared) ? search.shared : undefined,
     // From the session builder: run a just-saved custom session, or open My Sessions
@@ -97,6 +97,8 @@ export const Route = createFileRoute("/practice")({
     open: ["mine", "build", "range", "putting", "sessions"].includes(search.open as string)
       ? (search.open as "mine" | "build" | "range" | "putting" | "sessions")
       : undefined,
+    // With open=range: the plan to pick (from the Pro welcome screen)
+    plan: PLANS.find((p) => p.value === search.plan)?.value,
     // From the Start button or Home: run "Your usual" (the last session started)
     usual: search.usual === "1" || search.usual === 1 || search.usual === true ? true : undefined,
   }),
@@ -322,10 +324,9 @@ const FOCUS_LABEL: Record<PlanFocus, string> = {
 // ─── Page ────────────────────────────────────────────────────────────────────
 
 function PracticePage() {
-  const { upgraded, start, shared, run: runId, open, usual } = Route.useSearch();
+  const { start, shared, run: runId, open, plan: planFromLink, usual } = Route.useSearch();
   const { isPro } = useAuth();
   const navigate = useNavigate();
-  const [showUpgradedModal, setShowUpgradedModal] = useState(!!upgraded);
   const [proOpen, setProOpen] = useState(false);
   const [proText, setProText] = useState("");
   const openPro = (text: string) => { setProText(text); setProOpen(true); };
@@ -506,6 +507,7 @@ function PracticePage() {
     if ((!runId && !open) || builderHandled.current) return;
     if ((runId || open === "sessions") && !favoritesLoaded) return;
     builderHandled.current = true;
+    if (planFromLink) setPlanKind(planFromLink);
     if (open === "putting") setAreaView(run ? "range" : "putting");
     else {
       setAreaView("range");
@@ -884,31 +886,6 @@ function PracticePage() {
   // ── Builder screen (driving range)
   return (
     <AppShell showBack onBack={() => setAreaView("picker")}>
-      {/* ── Upgraded success modal ── */}
-      {showUpgradedModal && (
-        <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 px-4 pb-8">
-          <div className="w-full max-w-[430px] rounded-[28px] bg-background p-6 text-center shadow-2xl">
-            <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-gold-bg border border-gold-border">
-              <Zap className="h-8 w-8 text-gold" />
-            </div>
-            <h2 className="type-title">Welcome to Pro</h2>
-            <p className="mt-2 text-[15px] text-muted-foreground">
-              Combine, Grid Game, custom sessions, and unlimited saves are now unlocked.
-            </p>
-            <button
-              type="button"
-              onClick={() => {
-                setShowUpgradedModal(false);
-                navigate({ to: "/practice", replace: true });
-              }}
-              className="mt-6 h-14 w-full rounded-[14px] bg-primary text-primary-foreground active:opacity-90 transition-opacity type-button"
-            >
-              Let's go
-            </button>
-          </div>
-        </div>
-      )}
-
       <div className="pb-32 space-y-6">
         {/* Build / Saved / My Sessions tab switcher */}
         <div className="pt-2 grid grid-cols-3 gap-2">
@@ -1462,6 +1439,8 @@ function RangeCompletionView({
           </p>
         )}
 
+        <VerifyEmailCard className="mt-8" />
+
         <div className="mt-8 w-full space-y-3">
           <Button
             onClick={onNewSession}
@@ -1966,6 +1945,8 @@ function PuttingCompletionView({
             <Stat label="Balls Hit" value={String(record.totalBalls)} serif />
           </div>
         </div>
+
+        <VerifyEmailCard className="mt-8" />
 
         <div className="mt-8 w-full space-y-3">
           <Button

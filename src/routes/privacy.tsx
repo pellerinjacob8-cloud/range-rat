@@ -24,7 +24,7 @@ function PrivacyPage() {
         </div>
 
         <h1 className="mt-4 type-title">Privacy Policy</h1>
-        <p className="mt-2 text-[13px] text-muted-foreground">Effective December 2, 2026</p>
+        <p className="mt-2 text-[13px] text-muted-foreground">Effective December 23, 2026</p>
 
         <div className="mt-8 space-y-7 text-[15px] leading-relaxed text-foreground">
           <Section title="Introduction">
@@ -36,7 +36,7 @@ function PrivacyPage() {
 
           <Section title="Information we collect">
             <BulletList items={[
-              <><strong>Account information.</strong> When you sign up we collect your email address, name, and which hand you play, to create and secure your account.</>,
+              <><strong>Account information.</strong> When you sign up we collect your email address, first name, and handicap if you add it, to create and secure your account.</>,
               <><strong>Golf data.</strong> What you enter or do in the app: your handicap index and its history, round stats (greens in regulation, fairways, putts, up and downs), the clubs in your bag (with optional brand and model), training aids you add, swing yardages, finished practice sessions (balls hit, blocks completed, areas practiced, putting results), saved sessions, sessions you share, Combine results, and consistency test results (each ball's result and any launch monitor numbers you enter).</>,
               <><strong>Shared sessions.</strong> When you share a practice session, we store the session (its name, clubs, ball counts, and cues) and your first name. Anyone with the link can see them, without an account. Deleting your account deletes the sessions you shared, and their links stop working.</>,
               <><strong>Subscription data.</strong> If you subscribe to Range Rat Pro, Stripe collects your payment method and billing details. We only store whether your Pro subscription is active. We never see or store your card number.</>,
@@ -63,7 +63,8 @@ function PrivacyPage() {
               <><strong>Supabase</strong> provides authentication and database hosting. Your account and golf data are stored in Supabase's infrastructure.</>,
               <><strong>Stripe</strong> processes subscription payments. Stripe's handling of your payment information is governed by the <a href="https://stripe.com/privacy" target="_blank" rel="noopener noreferrer" className="underline">Stripe Privacy Policy</a>.</>,
               <><strong>Vercel</strong> hosts the application and serves web pages.</>,
-              <><strong>Resend</strong> delivers account emails (sign-up codes, confirmations, password resets), our practice emails (a welcome email, a weekly recap of your practice, and an occasional reminder when you haven't practiced in a while), and notifies us when a new account is created, including the new user's name and email.</>,
+              <><strong>Resend</strong> delivers account emails (verification, sign-up codes, password resets), our practice emails (a welcome email, a weekly recap of your practice, and an occasional reminder when you haven't practiced in a while), and notifies us when a new account is created, including the new user's name and email.</>,
+              <><strong>Cloudflare Turnstile</strong> checks that sign-ups, sign-ins, and password resets come from a person. It receives technical information such as your IP address and browser details, under the <a href="https://www.cloudflare.com/privacypolicy/" target="_blank" rel="noopener noreferrer" className="underline">Cloudflare Privacy Policy</a>.</>,
               <><strong>Sentry</strong> receives error reports when something in the app breaks, so we can fix it.</>,
             ]} />
             We do not sell, rent, or share your personal information with advertisers or unrelated third parties.

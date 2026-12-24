@@ -2,16 +2,16 @@ import type { IncomingMessage, ServerResponse } from "http";
 import { timingSafeEqual } from "crypto";
 import { ensureSentry, Sentry } from "./_sentry.js";
 import { getSupabaseAdmin } from "./_config.js";
-import { loadPitch, sendEmail, unsubscribeUrl } from "./_email.js";
+import { loadPitch, sendEmail, unsubscribeUrl, verifyUrl } from "./_email.js";
 import { welcomeEmail } from "./_emailTemplates.js";
 
 // Three ways in, one founder email per signup (tracked by signup_notified_at):
 // 1. Supabase Database Webhook on INSERT into public.profiles. A trigger on
-//    auth.users inserts an empty row at account creation, before the name
-//    step, so this only sends the golfer's welcome email (once, tracked by
-//    welcome_sent_at). Until supabase-migration-signup-notify.sql runs it
+//    auth.users inserts the row at account creation (with the name since
+//    supabase-migration-quick-signup.sql), so this only sends the golfer's
+//    welcome email (once, tracked by welcome_sent_at). Until supabase-migration-signup-notify.sql runs it
 //    also sends the founder email right away, as before.
-// 2. The app, right after the name step (Authorization: Bearer <user token>).
+// 2. The app, right after signup finishes (Authorization: Bearer <user token>).
 //    Sends the founder email with name, email and Free or Pro.
 // 3. A Supabase pg_cron job every 10 minutes (POST ?sweep=1). Any signup
 //    still not reported 30 minutes after account creation gets the founder
@@ -110,7 +110,7 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
     const { data: userData } = await supabase.auth.admin.getUserById(record.id);
 
     // Runs alongside the founder notification and never fails it.
-    const welcome = sendWelcome(supabase, record, userData?.user?.email ?? null)
+    const welcome = sendWelcome(supabase, record, userData?.user?.email ?? null, !!userData?.user?.email_confirmed_at)
       .catch((err) => { Sentry.captureException(err); console.error("Welcome email error:", err); });
 
     // The founder email now waits for the name step or the 30 minute sweep.
@@ -263,6 +263,7 @@ async function sendWelcome(
   supabase: Admin,
   record: { id: string; first_name?: string | null; is_pro?: boolean | null },
   email: string | null,
+  autoConfirmed: boolean,
 ): Promise<void> {
   if (!email) return;
   // Skip if it already went out (a re-delivered webhook) or emails are off.
@@ -274,15 +275,26 @@ async function sendWelcome(
     .maybeSingle();
   if (!flagsError && (flags?.welcome_sent_at || flags?.emails_enabled === false)) return;
 
+  // Confirmed the moment it was created means Confirm email is off in
+  // Supabase, so nobody typed a code: this email carries the verify button.
+  // With it on, the code email already does that job.
+  let verifyLink: string | null = null;
+  if (autoConfirmed) {
+    const { data: v, error: verifyError } = await supabase
+      .from("profiles").select("email_verified_at").eq("id", record.id).maybeSingle();
+    if (!verifyError && !v?.email_verified_at) verifyLink = verifyUrl(record.id, email);
+  }
+
   const ok = await sendEmail(welcomeEmail({
     userId: record.id,
     email,
     firstName: (record.first_name ?? "").trim(),
     isPro: !!record.is_pro,
     unsubscribe: unsubscribeUrl(record.id),
-  }, record.is_pro ? null : await loadPitch()));
+  }, record.is_pro ? null : await loadPitch(), verifyLink));
 
   if (ok && !flagsError) {
-    await supabase.from("profiles").update({ welcome_sent_at: new Date().toISOString() }).eq("id", record.id);
+    const now = new Date().toISOString();
+    await supabase.from("profiles").update({ welcome_sent_at: now, ...(verifyLink ? { verify_sent_at: now } : {}) }).eq("id", record.id);
   }
 }

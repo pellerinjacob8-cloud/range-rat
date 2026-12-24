@@ -3,6 +3,7 @@ import { useState } from "react";
 import { Eye, EyeOff, KeyRound } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import { useForceLightMode } from "@/hooks/useForceLightMode";
+import { useTurnstile } from "@/components/Turnstile";
 
 export const Route = createFileRoute("/login")({
   component: LoginPage,
@@ -49,6 +50,7 @@ function PasswordInput({
 // ── Forgot password screen ────────────────────────────────────────────────────
 function ForgotPasswordScreen({ onBack }: { onBack: () => void }) {
   const { resetPassword } = useAuth();
+  const { widget, getToken } = useTurnstile();
   const [email, setEmail] = useState("");
   const [loading, setLoading] = useState(false);
   const [sent, setSent] = useState(false);
@@ -58,7 +60,7 @@ function ForgotPasswordScreen({ onBack }: { onBack: () => void }) {
     if (!email.trim()) return;
     setLoading(true);
     setError(null);
-    const { error } = await resetPassword(email.trim());
+    const { error } = await resetPassword(email.trim(), await getToken());
     setLoading(false);
     if (error) { setError(error); return; }
     setSent(true);
@@ -115,6 +117,7 @@ function ForgotPasswordScreen({ onBack }: { onBack: () => void }) {
           </div>
         )}
 
+        {widget}
         <button
           onClick={submit}
           disabled={loading || !email.trim()}
@@ -141,6 +144,7 @@ function LoginPage() {
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const { signIn } = useAuth();
+  const { widget, getToken } = useTurnstile();
   useForceLightMode();
 
   const resetForm = () => { setEmail(""); setPassword(""); setError(null); };
@@ -152,7 +156,7 @@ function LoginPage() {
       return;
     }
     setLoading(true);
-    const { error } = await signIn(email.trim(), password);
+    const { error } = await signIn(email.trim(), password, await getToken());
     setLoading(false);
     if (error) { setError(error); return; }
     // AuthGate handles redirect after sign-in
@@ -215,6 +219,7 @@ function LoginPage() {
           </div>
         )}
 
+        {widget}
         <button
           onClick={submit}
           disabled={loading || !email.trim() || !password}

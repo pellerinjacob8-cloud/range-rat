@@ -17,7 +17,7 @@ import { EMAIL_FROM, EMAIL_REPLY_TO, escapeHtml } from "./_email.js";
 //                     runs to the end of the period). Each cancel this week
 //                     adds its reason when the Stripe portal collected one
 //                     (subscription.cancellation_details).
-//   Signups           auth.users created_at (confirmed emails only).
+//   Signups           auth.users created_at, with how many verified their email.
 //   Pro rate          Pro accounts / all accounts.
 //   Active users      distinct users with any app_events row that week.
 //   Upgrade views     tab_viewed with tab /upgrade; taps are upgrade_clicked.
@@ -33,6 +33,7 @@ export interface OwnerReportInput {
   thisWeek: string;                 // Monday, YYYY-MM-DD
   weekKey: (at: string | number) => string;
   authUsers: Map<string, { email: string; createdAt: number }>;
+  verifiedIds: Set<string> | null; // null before the quick signup migration
   profiles: { id: string; is_pro: boolean | null }[];
 }
 
@@ -152,12 +153,12 @@ async function loadEventWeeks(
 }
 
 export async function buildOwnerReport(input: OwnerReportInput): Promise<{ subject: string; text: string }> {
-  const { supabase, thisWeek, weekKey, authUsers, profiles } = input;
+  const { supabase, thisWeek, weekKey, authUsers, profiles, verifiedIds } = input;
   const lastWeek = prevWeek(thisWeek);
   const adminIds = await loadAdminIds(supabase);
   const adminEmails = new Set([...adminIds].map((id) => authUsers.get(id)?.email.toLowerCase()).filter(Boolean) as string[]);
 
-  // Accounts with a confirmed email, minus admins.
+  // Every account that can sign in, verified or not, minus admins.
   const accounts = [...authUsers.entries()].filter(([id]) => !adminIds.has(id));
   const proIds = new Set(profiles.filter((p) => p.is_pro && !adminIds.has(p.id) && authUsers.has(p.id)).map((p) => p.id));
 
@@ -172,6 +173,9 @@ export async function buildOwnerReport(input: OwnerReportInput): Promise<{ subje
   const total = accounts.length;
   const totalLast = accounts.filter(([, a]) => weekKey(a.createdAt) < thisWeek).length;
   const signupsIn = (week: string) => accounts.filter(([, a]) => weekKey(a.createdAt) === week).length;
+  const verifiedNew = verifiedIds
+    ? `, ${accounts.filter(([id, a]) => weekKey(a.createdAt) === thisWeek && verifiedIds.has(id)).length} verified` : "";
+  const verifiedAll = verifiedIds ? `, ${accounts.filter(([id]) => verifiedIds.has(id)).length} verified` : "";
   const was = (n: number | string | null) => `(last week ${n ?? "unknown"})`;
 
   const lines: string[] = [];
@@ -182,12 +186,12 @@ export async function buildOwnerReport(input: OwnerReportInput): Promise<{ subje
     ? `Cancellations: ${stripe.cancelThis} ${was(stripe.cancelLast)}`
     : "Cancellations: unknown (Stripe lookup failed)");
   if (stripe?.reasonsThis.length) lines.push(`Why they canceled: ${stripe.reasonsThis.join("; ")}`);
-  lines.push(`Signups: ${signupsIn(thisWeek)} ${was(signupsIn(lastWeek))}`);
+  lines.push(`Signups: ${signupsIn(thisWeek)} ${was(signupsIn(lastWeek))}${verifiedNew}`);
   lines.push(events
     ? `Upgrade views: ${events.this.upgradeViews} ${was(events.last.upgradeViews)}, taps: ${events.this.upgradeClicks} ${was(events.last.upgradeClicks)}`
     : "Upgrade views and taps: unavailable (app_events can't be read)");
   lines.push(`Pro rate: ${pct(pro, total)}% of accounts ${was(proLast === null ? null : `${pct(proLast, totalLast)}%`)}`);
-  lines.push(`Accounts: ${total} ${was(totalLast)}`);
+  lines.push(`Accounts: ${total} ${was(totalLast)}${verifiedAll}`);
   lines.push(events
     ? `Active this week: ${events.this.active} ${was(events.last.active)}`
     : "Active this week: unavailable (app_events can't be read)");

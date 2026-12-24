@@ -2,12 +2,13 @@ import { createHmac, timingSafeEqual } from "crypto";
 import { getStripe } from "./_config.js";
 import { getFoundingOffer } from "./_founding.js";
 
-// Shared pieces for the app emails (welcome, weekly recap, practice nudge).
+// Shared pieces for the app emails (welcome, verify, weekly recap, practice nudge).
 // Sent through Resend from the already verified send.rangeratapp.com domain.
 //
 // Env vars (server-only, never prefix with VITE_):
 //   RESEND_API_KEY             already used for transactional email
-//   EMAIL_UNSUBSCRIBE_SECRET   any long random string; signs unsubscribe links
+//   EMAIL_UNSUBSCRIBE_SECRET   any long random string; signs unsubscribe and
+//                              verify links
 
 export const EMAIL_FROM = "Jacob at Range Rat <hello@send.rangeratapp.com>";
 export const EMAIL_REPLY_TO = "support@rangeratapp.com";
@@ -91,6 +92,33 @@ export function unsubscribeUrl(userId: string): string | null {
   return `${appUrl()}/api/email-unsubscribe?u=${encodeURIComponent(userId)}&t=${encodeURIComponent(token)}`;
 }
 
+// ─── Verify links ─────────────────────────────────────────────────────────────
+
+const VERIFY_DAYS = 30;
+
+// Signed over the address too, so fixing a mistyped email ends older links.
+function verifyToken(userId: string, email: string, expires: string): string | null {
+  const secret = unsubscribeSecret();
+  if (!secret) return null;
+  return createHmac("sha256", secret).update(`verify:${userId}:${email.toLowerCase()}:${expires}`).digest("base64url");
+}
+
+export function verifyUrl(userId: string, email: string): string | null {
+  const expires = String(Date.now() + VERIFY_DAYS * 24 * 60 * 60 * 1000);
+  const token = verifyToken(userId, email, expires);
+  if (!token) return null;
+  return `${appUrl()}/api/verify-email?u=${encodeURIComponent(userId)}&x=${expires}&t=${encodeURIComponent(token)}`;
+}
+
+export function verifyTokenMatches(userId: string, email: string, expires: string, token: string): boolean {
+  if (!/^\d{13}$/.test(expires) || Number(expires) < Date.now()) return false;
+  const expected = verifyToken(userId, email, expires);
+  if (!expected) return false;
+  const a = Buffer.from(token);
+  const b = Buffer.from(expected);
+  return a.length === b.length && timingSafeEqual(a, b);
+}
+
 // ─── Layout ───────────────────────────────────────────────────────────────────
 
 export interface EmailParts {
@@ -101,6 +129,8 @@ export interface EmailParts {
   body?: { html: string; text: string };
   // Optional: a personal note (Pro thank you) reads better without one.
   button?: { label: string; url: string };
+  // Optional quieter text link under the button.
+  link?: { label: string; url: string };
   // Personal sign off, one string per paragraph (plain text), before "Jacob".
   outro: string[];
   pitch?: { html: string; text: string };
@@ -129,7 +159,8 @@ export function renderEmail(parts: EmailParts): { html: string; text: string } {
 <tr><td style="padding: 14px 28px 0;">${intro}</td></tr>
 ${parts.body ? `<tr><td style="padding: 4px 28px 0;">${parts.body.html}</td></tr>` : ""}
 ${parts.button ? `<tr><td style="padding: 10px 28px 22px;">
-  <a href="${parts.button.url}" style="display: inline-block; background: #0D2D5A; color: #ffffff; text-decoration: none; font-weight: 700; font-size: 16px; padding: 14px 24px; border-radius: 12px;">${escapeHtml(parts.button.label)}</a>
+  <a href="${parts.button.url}" style="display: inline-block; background: #0D2D5A; color: #ffffff; text-decoration: none; font-weight: 700; font-size: 16px; padding: 14px 24px; border-radius: 12px;">${escapeHtml(parts.button.label)}</a>${parts.link ? `
+  <p style="margin: 14px 0 0; font-size: 15px;"><a href="${parts.link.url}" style="color: #0D2D5A; font-weight: 600;">${escapeHtml(parts.link.label)}</a></p>` : ""}
 </td></tr>` : ""}
 <tr><td style="padding: 0 28px 10px;">${outro}<p style="${P}">Jacob</p></td></tr>
 ${parts.pitch?.html ?? ""}
@@ -145,6 +176,7 @@ ${parts.pitch?.html ?? ""}
     ...parts.intro,
     parts.body?.text ?? "",
     parts.button ? `${parts.button.label}: ${parts.button.url}` : "",
+    parts.link ? `${parts.link.label}: ${parts.link.url}` : "",
     ...parts.outro,
     "Jacob",
   ].filter(Boolean).join("\n\n")

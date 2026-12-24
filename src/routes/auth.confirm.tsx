@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { MailCheck, Check } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { useAuth } from "@/context/AuthContext";
+import { useTurnstile } from "@/components/Turnstile";
 
 export const Route = createFileRoute("/auth/confirm")({
   component: AuthConfirm,
@@ -11,6 +12,7 @@ export const Route = createFileRoute("/auth/confirm")({
 function AuthConfirm() {
   const navigate = useNavigate();
   const { resendVerification, signOut } = useAuth();
+  const { widget, getToken } = useTurnstile();
   const [status, setStatus] = useState<"loading" | "success" | "error" | "waiting">("loading");
   const [error, setError] = useState<string | null>(null);
   const [resending, setResending] = useState(false);
@@ -93,7 +95,7 @@ function AuthConfirm() {
     const { data: { user } } = await supabase.auth.getUser();
     if (!user?.email) return;
     setResending(true);
-    const { error } = await resendVerification(user.email);
+    const { error } = await resendVerification(user.email, await getToken());
     setResending(false);
     if (error) { setError(error); return; }
     setResent(true);
@@ -148,6 +150,7 @@ function AuthConfirm() {
             <p className="text-[15px] font-semibold text-destructive mb-4">{error}</p>
           )}
 
+          {widget}
           <button
             onClick={handleResend}
             disabled={resending || cooldown > 0}

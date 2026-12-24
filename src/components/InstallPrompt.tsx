@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useLocation } from "@tanstack/react-router";
 import { X, Share, SquarePlus, EllipsisVertical, Ellipsis, ArrowDown, Check, Smartphone } from "lucide-react";
 import {
@@ -14,6 +14,7 @@ import {
   runNativeInstall,
   shouldShowInstallPrompt,
 } from "@/lib/pwa";
+import { useAuth } from "@/context/AuthContext";
 
 function StepNum({ n }: { n: number }) {
   return (
@@ -25,9 +26,14 @@ function StepNum({ n }: { n: number }) {
 
 // "Add to Home Screen" pop-up. Shows right after the first real action
 // (queueInstallPrompt), or on Home if it was never seen or a week has passed
-// since it was closed once. Never shows when opened from the home screen.
+// since it was closed once. While the email still needs verifying it waits for
+// Home, so the done screen only asks for one thing. Never shows when opened
+// from the home screen.
 export function InstallPrompt() {
   const { pathname } = useLocation();
+  const { emailVerified } = useAuth();
+  const waitForHome = useRef(false);
+  waitForHome.current = emailVerified === false && pathname !== "/";
   const [open, setOpen] = useState(false);
   const [native, setNative] = useState(() => canNativeInstall());
 
@@ -39,7 +45,7 @@ export function InstallPrompt() {
     return () => clearTimeout(t);
   };
 
-  useEffect(() => onInstallPromptQueued(() => { showSoon(); }), []);
+  useEffect(() => onInstallPromptQueued(() => { if (!waitForHome.current) showSoon(); }), []);
   useEffect(() => onNativeInstallReady(() => setNative(true)), []);
   useEffect(() => {
     if (pathname === "/") return showSoon();
