@@ -364,8 +364,6 @@ function StatsPage() {
   if (historyOpen) {
     const sorted = [...roundHistory].sort((a, b) => new Date(b.recordedAt).getTime() - new Date(a.recordedAt).getTime());
     const fmtDate = (d: string) => new Date(d).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
-    // Free sees the stats from their latest round; older rounds are Pro.
-    const latestRoundId = playedRounds[playedRounds.length - 1]?.id;
     return (
       <AppShell>
         <div className="pb-8">
@@ -376,12 +374,8 @@ function StatsPage() {
           <p className="text-[13px] text-muted-foreground mb-[18px]">
             {playedRounds.length} round{playedRounds.length === 1 ? "" : "s"} played, {indexHistory.length} index update{indexHistory.length === 1 ? "" : "s"}
           </p>
-          {!isPro && playedRounds.length > 1 && (
-            <p className="mb-3 text-[13px] text-muted-foreground">Your latest round is open. Pro keeps the stats from every round.</p>
-          )}
           <div className="flex flex-col gap-[10px]">
             {sorted.map((entry, i) => {
-              const locked = !isPro && entry.id !== latestRoundId;
               return (
                 <div key={entry.id} className="rounded-[22px] border border-border bg-card p-[14px_16px]">
                   <div className="flex items-start justify-between mb-[11px]">
@@ -425,8 +419,7 @@ function StatsPage() {
                   </div>
                   {entry.kind === "round" && (
                     <div
-                      className={cn("relative grid gap-1 border-t border-border pt-[10px]", entry.roundType === "sim" ? "grid-cols-3" : "grid-cols-4", locked && "cursor-pointer")}
-                      onClick={locked ? () => showPro("Pro keeps the stats from every round and turns them into practice sessions built for your game.", "round_history") : undefined}
+                      className={cn("grid gap-1 border-t border-border pt-[10px]", entry.roundType === "sim" ? "grid-cols-3" : "grid-cols-4")}
                     >
                       {[
                         { label: "GIR", value: entry.gir !== undefined ? `${entry.gir}%` : "–" },
@@ -436,7 +429,7 @@ function StatsPage() {
                       ].map(({ label, value }) => (
                         <div key={label} className="text-center">
                           <p className="text-muted-foreground type-tag">{label}</p>
-                          <p className={cn("mt-[3px] font-stats text-[20px] text-foreground leading-none", locked && value !== "–" && "blur-[5px] select-none")} aria-hidden={locked && value !== "–"}>{value}</p>
+                          <p className="mt-[3px] font-stats text-[20px] text-foreground leading-none">{value}</p>
                         </div>
                       ))}
                     </div>
@@ -446,7 +439,6 @@ function StatsPage() {
             })}
           </div>
         </div>
-        <ProModal open={proReason !== null} onClose={() => setProReason(null)} reason={proReason?.reason} feature={proReason?.feature} />
       </AppShell>
     );
   }
@@ -1122,7 +1114,7 @@ function RoundsPane({ isPro, playedRounds, courseRounds, indexCount, onLog, onIn
               const cfg = STAT_CONFIG[key];
               const cur = latest[key];
               const last = prev?.[key];
-              // Comparing rounds is history, so the change line is Pro
+              // Every round's numbers are free; comparing rounds is Pro
               const delta = isPro && cur !== undefined && last !== undefined ? +(cur - last).toFixed(1) : null;
               const improved = delta !== null && (cfg.betterDown ? delta < 0 : delta > 0);
               return (
@@ -1153,7 +1145,7 @@ function RoundsPane({ isPro, playedRounds, courseRounds, indexCount, onLog, onIn
             <div className="mt-3">
               <OverTimeTeaser
                 line="See how this changes over time"
-                onTap={() => onPro("Pro keeps every round and charts your GIR, fairways, putts and up and downs over time.", "round_stats")}
+                onTap={() => onPro("Pro charts your GIR, fairways, putts and up and downs over time.", "round_stats")}
               />
             </div>
           )}

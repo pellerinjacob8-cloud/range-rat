@@ -333,7 +333,7 @@ function Home() {
           </div>
           <div className="flex-1 min-w-0">
             <p className="type-card-sm">Unlock Pro features</p>
-            <p className="text-[13px] text-muted-foreground mt-0.5">Test trends, Combine retakes, round stats, and more. From {MONTHLY_PRICE}/mo.</p>
+            <p className="text-[13px] text-muted-foreground mt-0.5">Test trends, round stat charts, unlimited saved sessions, and more. From {MONTHLY_PRICE}/mo.</p>
           </div>
           <ChevronRight className="h-4 w-4 text-muted-foreground shrink-0" />
         </button>

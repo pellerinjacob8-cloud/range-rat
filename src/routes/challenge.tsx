@@ -78,7 +78,7 @@ function ChallengePage() {
         )}
 
         <p className="mt-2 text-center text-[15px] text-muted-foreground">
-          33 shots across wedges, irons, long game and driver, at the range or on a sim. Your first Combine is free.
+          33 shots across wedges, irons, long game and driver, at the range or on a sim. Free to take.
         </p>
 
         <div className="flex-1" />

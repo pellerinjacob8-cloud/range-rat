@@ -1,12 +1,5 @@
 import { isMonitorAttempt, skillLabel, type CombineAttempt } from "@/lib/combine";
 
-// ─── Free first Combine ───────────────────────────────────────────────────────
-
-// Free accounts get one finished Combine. Retakes need Pro.
-export function canStartCombine(isPro: boolean, finishedAttempts: number): boolean {
-  return isPro || finishedAttempts === 0;
-}
-
 // ─── Share link ───────────────────────────────────────────────────────────────
 
 // The score travels in the link itself (no database row), so a shared page

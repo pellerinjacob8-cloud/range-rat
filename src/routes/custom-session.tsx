@@ -29,6 +29,7 @@ import { saveSimMode, startSimMode } from "@/lib/simMode";
 import { addTrainingAid, cleanAidName, fetchTrainingAids, loadCachedAids, MAX_AID_LENGTH } from "@/lib/trainingAids";
 import { FREE_TEST_LIMIT, atFreeTestLimit, newTestId, saveCustomTest, syncCustomTests } from "@/lib/customTests";
 import { track } from "@/lib/trackEvent";
+import { practiceInProgress, putUnsavedRun } from "@/lib/unsavedRun";
 
 export const Route = createFileRoute("/custom-session")({
   // ?mode=test builds a test for the Test tab: every block is scored.
@@ -416,6 +417,8 @@ function CustomSessionBuilderPage() {
   const [saving, setSaving] = useState(false);
   const { isPro } = useAuth();
   const [proOpen, setProOpen] = useState(false);
+  // Free account at its saved limit tapped Save: one small line, no pop-up.
+  const [limitNote, setLimitNote] = useState(false);
 
   // Top counter: ticks up when the golf ball lands, not when Add is tapped.
   const counterRef = useRef<HTMLDivElement>(null);
@@ -565,7 +568,8 @@ function CustomSessionBuilderPage() {
     });
 
   // Save and Start both end on the Name your session step. Save lands on My
-  // Sessions with the session there; Start runs it.
+  // Sessions with the session there; Start runs it. A free account already
+  // keeping its one session skips the step: Start runs it unsaved.
   const save = async (andRun: boolean) => {
     if (blocks.length === 0 || saving) return;
     setSaving(true);
@@ -574,14 +578,21 @@ function CustomSessionBuilderPage() {
       return;
     }
     try {
-      // Free accounts keep FREE_CUSTOM_LIMIT custom sessions. Checked before
-      // the name step so the blocks stay on screen if they hit the limit.
+      // Free accounts keep FREE_CUSTOM_LIMIT custom sessions. Practice itself
+      // is never capped: at the limit, Start runs the session without saving.
       const atLimit = !isPro && isAtCustomFreeLimit(await loadFavoritesAsync());
       if (editing) {
         const changed = JSON.stringify(toDrills(blocks, clubs)) !== JSON.stringify(editing.session);
         setNameStep({ andRun, changed, canSaveNew: !atLimit });
+      } else if (atLimit && andRun) {
+        if (practiceInProgress()) {
+          toast("Finish or end the session you're in first. Your blocks are still here.");
+        } else {
+          putUnsavedRun({ name, drills: toDrills(blocks, clubs) });
+          navigate({ to: "/practice", search: { once: true } });
+        }
       } else if (atLimit) {
-        setProOpen(true);
+        setLimitNote(true);
       } else {
         setNameStep({ andRun, changed: true, canSaveNew: true });
       }
@@ -760,6 +771,12 @@ function CustomSessionBuilderPage() {
             <span className="text-[13px] font-semibold tabular-nums opacity-70">{blocks.length} of {MAX_BLOCKS}</span>
           )}
         </button>
+        {limitNote && !isPro && blocks.length > 0 && (
+          <p className="mt-2 text-center text-[13px] leading-snug text-muted-foreground">
+            Free accounts keep {FREE_CUSTOM_LIMIT} saved session. Start this one without saving, or{" "}
+            <button type="button" onClick={() => setProOpen(true)} className="font-bold text-gold">go Pro to save more</button>.
+          </p>
+        )}
         {blocks.length > 0 && (
           <div className="mt-2 grid grid-cols-[1fr_2fr] gap-2">
             <button

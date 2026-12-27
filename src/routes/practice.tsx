@@ -10,7 +10,7 @@ import { loadRunMode, type RunMode } from "@/lib/runMode";
 import { SimReport } from "@/components/SimEntry";
 import { allSimShots, simReady, type BlockShots } from "@/lib/simShots";
 import { saveSimMode, startSimMode } from "@/lib/simMode";
-import { Bookmark, BookmarkCheck, Check, ChevronDown, ChevronRight, Flame, Gamepad2, Lock, Library, MoreHorizontal, Pencil, Plus, RotateCcw, Ruler, Share, Shuffle, Sparkles, Star, Trash2, Trophy, Zap } from "lucide-react";
+import { Bookmark, BookmarkCheck, Check, ChevronDown, ChevronRight, Flame, Gamepad2, Lock, Library, MoreHorizontal, Pencil, Plus, RotateCcw, Ruler, Share, Shuffle, Sparkles, Star, Trash2, Trophy } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { Button } from "@/components/ui/button";
 import {
@@ -22,9 +22,11 @@ import {
 import {
   loadFavoritesAsync,
   saveFavorite,
+  saveCustomSessionAsync,
   deleteFavorite,
   renameFavoriteAsync,
   isAtFreeLimit,
+  isAtCustomFreeLimit,
   FREE_LIMIT,
   FREE_CUSTOM_LIMIT,
   type Favorite,
@@ -80,6 +82,7 @@ import { VerifyEmailCard } from "@/components/VerifyEmail";
 import { loadSharedSession, shareSession, SHARE_CODE_RE } from "@/lib/sessionShare";
 import { FOR_YOU_BUCKET, freePlanThisWeek, usedForYouThisWeek } from "@/lib/freeTaste";
 import { loadUsual, saveUsual, type Usual } from "@/lib/usual";
+import { takeUnsavedRun } from "@/lib/unsavedRun";
 import { PRACTICE_AREAS, YOUR_SESSIONS } from "@/components/PracticeAreas";
 import { NavCard, SOFT_TILE } from "@/components/NavCard";
 import { LibraryLink, useLibrarySave } from "@/components/library/LibraryButtons";
@@ -93,6 +96,8 @@ export const Route = createFileRoute("/practice")({
     shared: typeof search.shared === "string" && SHARE_CODE_RE.test(search.shared) ? search.shared : undefined,
     // From the session builder: run a just-saved custom session, or open My Sessions
     run: typeof search.run === "string" && /^custom-[\w-]{1,40}$/.test(search.run) ? search.run : undefined,
+    // From the session builder: run a session that wasn't saved (free limit)
+    once: search.once === "1" || search.once === 1 || search.once === true ? true : undefined,
     // Which part of Practice to open: the range builder, the Putting Green, or
     // Your sessions (Saved or My Sessions). "build" and "mine" are older links.
     open: ["mine", "build", "range", "putting", "sessions"].includes(search.open as string)
@@ -121,7 +126,8 @@ export const Route = createFileRoute("/practice")({
 const ACTIVE_KEY = "range-rat:active-session";
 const PREFS_KEY  = "range-rat:plan-prefs";
 
-type RunSource = "plan" | "saved" | "custom" | "shared";
+// "unsaved": built in My Sessions and run without saving it
+type RunSource = "plan" | "saved" | "custom" | "shared" | "unsaved";
 
 interface RunState {
   blocks: PracticeBlock[];
@@ -328,7 +334,7 @@ const FOCUS_LABEL: Record<PlanFocus, string> = {
 const SESSION_COUNT_KEY = "range-rat:session-count";
 
 function PracticePage() {
-  const { start, shared, run: runId, open, plan: planFromLink, usual } = Route.useSearch();
+  const { start, shared, run: runId, once, open, plan: planFromLink, usual } = Route.useSearch();
   const { isPro } = useAuth();
   const navigate = useNavigate();
   const [proOpen, setProOpen] = useState(false);
@@ -541,6 +547,23 @@ function PracticePage() {
     navigate({ to: "/practice", search: {}, replace: true });
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [runId, open, favoritesLoaded, favorites]);
+
+  // ?once=1: start the session the builder handed over without saving it. The
+  // param is cleared so a refresh resumes the run instead.
+  const onceHandled = useRef(false);
+  useEffect(() => {
+    if (!once || onceHandled.current) return;
+    onceHandled.current = true;
+    const built = takeUnsavedRun();
+    if (built && !run && !(puttingConfig && puttingStations.length > 0)) {
+      setAreaView("range");
+      setPracticeTab("mine");
+      setDone(null);
+      setRun({ blocks: drillsToBlocks(built.drills), index: 0, label: built.name, source: "unsaved", goal: "custom", sim: startSimMode(built.drills) });
+      track("session_started", { area: "range", goal: "custom", bucket: null });
+    }
+    navigate({ to: "/practice", search: {}, replace: true });
+  }, [once, run, puttingConfig, puttingStations, navigate]);
 
   // Persist the active range run whenever it moves
   useEffect(() => {
@@ -1089,7 +1112,7 @@ function PracticePage() {
             ) : (
               <button
                 type="button"
-                onClick={() => openPro("Pro reads your last round and builds today's practice around it, plus Pro plans, Combine, and more.")}
+                onClick={() => openPro("Pro reads your last round and builds today's practice around it, plus Pro plans, trends, and more.")}
                 className="flex w-full items-center gap-2.5 rounded-[22px] border border-gold-border bg-gold-bg p-4 text-left active:opacity-90"
               >
                 <Sparkles className="h-4 w-4 shrink-0 text-gold" />
@@ -1374,23 +1397,43 @@ function RangeCompletionView({
   const [saveOpen, setSaveOpen] = useState(false);
   const [proReason, setProReason] = useState<string | null>(null);
   const [favName, setFavName] = useState(() => {
+    if (done.source === "unsaved") return done.label;
     const date = new Date().toLocaleDateString("en-US", { month: "long", day: "numeric" });
     return `${done.label} · ${date}`;
   });
   const [saved, setSaved] = useState(false);
-  const [existingFavs, setExistingFavs] = useState<Favorite[]>([]);
-  useEffect(() => { loadFavoritesAsync().then(setExistingFavs); }, []);
+  const [saving, setSaving] = useState(false);
+  // Free account at its saved limit tapped Save: one small line, no pop-up.
+  const [limitNote, setLimitNote] = useState(false);
+  // Shared and unsaved sessions go to My Sessions; plan sessions go to Saved.
+  const toMySessions = done.source === "shared" || done.source === "unsaved";
+  // Loading starts with the screen, so a tap on Save rarely has to wait.
+  const [favsLoading] = useState<Promise<Favorite[]>>(() => loadFavoritesAsync().catch(() => []));
 
-  const handleSaveClick = () => {
-    if (!isPro && isAtFreeLimit(existingFavs)) {
-      setProReason(`Free accounts can save up to ${FREE_LIMIT} session${FREE_LIMIT !== 1 ? "s" : ""}. Go Pro for unlimited saves and sessions built from your rounds.`);
+  const handleSaveClick = async () => {
+    const favs = await favsLoading;
+    if (!isPro && (toMySessions ? isAtCustomFreeLimit(favs) : isAtFreeLimit(favs))) {
+      setLimitNote(true);
       return;
     }
     setSaveOpen(true);
   };
 
-  const confirmSave = () => {
-    saveFavorite(favName, PLAN_INPUT, blocksToDrills(done.blocks));
+  const confirmSave = async () => {
+    if (saving) return;
+    if (toMySessions) {
+      setSaving(true);
+      try {
+        await saveCustomSessionAsync(favName, blocksToDrills(done.blocks));
+      } catch {
+        toast.error("Couldn't save the session. Check your connection and try again.");
+        setSaving(false);
+        return;
+      }
+      setSaving(false);
+    } else {
+      saveFavorite(favName, PLAN_INPUT, blocksToDrills(done.blocks));
+    }
     setSaveOpen(false);
     setSaved(true);
     onFavoriteSaved();
@@ -1465,7 +1508,7 @@ function RangeCompletionView({
             New Session
           </Button>
 
-          {(done.source === "plan" || done.source === "shared") && (saved ? (
+          {(done.source === "plan" || toMySessions) && (saved ? (
             <div className="flex w-full items-center justify-center gap-2 rounded-[14px] border border-border bg-card px-4 py-4 text-primary type-button">
               <BookmarkCheck className="h-4 w-4" />
               Saved
@@ -1477,9 +1520,22 @@ function RangeCompletionView({
               className="flex w-full items-center justify-center gap-2 rounded-[14px] border border-border bg-card px-4 py-4 text-muted-foreground transition type-button"
             >
               <Bookmark className="h-4 w-4" />
-              {done.source === "shared" ? "Save to My Sessions" : "Save Session"}
+              {toMySessions ? "Save to My Sessions" : "Save Session"}
             </button>
           ))}
+          {limitNote && !isPro && (
+            <p className="text-center text-[13px] leading-snug text-muted-foreground">
+              Free accounts keep {toMySessions ? FREE_CUSTOM_LIMIT : FREE_LIMIT} saved session.{" "}
+              <button
+                type="button"
+                onClick={() => setProReason("Go Pro to save as many sessions as you want.")}
+                className="font-bold text-gold"
+              >
+                Go Pro to save more
+              </button>
+              .
+            </p>
+          )}
 
           <button
             type="button"
@@ -1536,7 +1592,7 @@ function RangeCompletionView({
             <button
               type="button"
               onClick={confirmSave}
-              disabled={!favName.trim()}
+              disabled={!favName.trim() || saving}
               className="type-button flex-1 rounded-[14px] bg-primary py-3 text-primary-foreground disabled:opacity-40 active:opacity-90"
             >
               Save
@@ -2010,30 +2066,20 @@ function CustomSessionsTab({
   scoreHistory: ScoreHistory;
 }) {
   const navigate = useNavigate();
-  const { isPro } = useAuth();
   const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
-  const [proOpen, setProOpen] = useState(false);
   const [preview, setPreview] = useState<PreviewData | null>(null);
-
-  // Free accounts can keep FREE_CUSTOM_LIMIT custom sessions; Pro is unlimited.
-  const atFreeLimit = !isPro && sessions.length >= FREE_CUSTOM_LIMIT;
 
   return (
     <div className="space-y-3">
-      {/* New session button */}
+      {/* New session: always opens the builder. The free limit only shows on Save. */}
       <button
         type="button"
-        onClick={() => (atFreeLimit ? setProOpen(true) : navigate({ to: "/custom-session" }))}
+        onClick={() => navigate({ to: "/custom-session" })}
         className="type-button w-full h-14 rounded-[14px] border-2 border-dashed border-border flex items-center justify-center gap-2 text-muted-foreground active:bg-muted transition-colors"
       >
-        {atFreeLimit ? <Zap className="h-4 w-4 text-gold" /> : <Plus className="h-4 w-4" />}
+        <Plus className="h-4 w-4" />
         New Session
       </button>
-      {!isPro && (
-        <p className="text-center text-[13px] text-muted-foreground">
-          Free accounts keep {FREE_CUSTOM_LIMIT} custom session. Pro is unlimited.
-        </p>
-      )}
       <LibraryLink />
 
       {sessions.length === 0 ? (
@@ -2103,12 +2149,6 @@ function CustomSessionsTab({
         })
       )}
       <PreviewSheet data={preview} onClose={() => setPreview(null)} />
-      <ProModal
-        open={proOpen}
-        onClose={() => setProOpen(false)}
-        reason={`Free accounts can keep ${FREE_CUSTOM_LIMIT} custom session. Go Pro to build and save as many as you want.`}
-        feature="Custom sessions"
-      />
     </div>
   );
 }

@@ -213,7 +213,8 @@ export function GolfCalendar({ events, isPro, onLocked, streak, ballsIn }: GolfC
                 isToday && "ring-2 ring-offset-2 ring-offset-background ring-foreground/30",
                 selected === cell.key && "ring-2 ring-offset-2 ring-offset-background ring-primary",
               );
-              return isPro && !future ? (
+              // Free opens today; every other day is Pro
+              return !future && (isPro || isToday) ? (
                 <button key={i} type="button" className={cls} aria-label={dayLabel(cell.key)}
                   onClick={() => setSelected(selected === cell.key ? null : cell.key)}>
                   {cell.date}{dot}
@@ -224,7 +225,7 @@ export function GolfCalendar({ events, isPro, onLocked, streak, ballsIn }: GolfC
             })}
           </div>
 
-          {isPro && selected && (
+          {selected && (isPro || selected === today) && (
             <div className="mt-3 rounded-[14px] border border-border bg-background p-3">
               <p className="text-muted-foreground type-label">{dayLabel(selected)}</p>
               {selectedEvents.length === 0 ? (
@@ -310,7 +311,7 @@ export function GolfCalendar({ events, isPro, onLocked, streak, ballsIn }: GolfC
           <Crown className="h-4 w-4 shrink-0 text-gold" />
           <span className="flex-1 text-[13px] leading-snug">
             <span className="font-semibold">See your whole year.</span>{" "}
-            <span className="text-muted-foreground">Past months, tap any day, and your practice patterns.</span>
+            <span className="text-muted-foreground">Past months, past days, and your practice patterns.</span>
           </span>
           <span className="shrink-0 text-gold type-tag">Pro</span>
         </button>

@@ -9,8 +9,8 @@ export const PRO_SUBLINE = "Free shows you today. Pro shows you the trend.";
 const PRO_POINTS = [
   { title: "Know what to practice", body: "Built for you sessions and Pro plans" },
   { title: "See if it worked", body: "Stats, test trends and miss patterns over time" },
-  { title: "Make it yours", body: "Unlimited custom sessions and tests" },
-  { title: "Never lose the thread", body: "Your full practice and round history" },
+  { title: "Make it yours", body: "Save unlimited custom sessions and tests" },
+  { title: "Never lose the thread", body: "Every past month and day on your golf calendar" },
 ];
 
 // Blurred on purpose: a made up trend, labeled as a sample. Compact is the
