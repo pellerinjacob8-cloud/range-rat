@@ -264,7 +264,7 @@ export function FairwayPicker({ width, carry, onChange }: {
         </div>
       )}
       <p className="mt-2 text-center text-[13px] font-semibold text-muted-foreground">
-        Hit = in the fairway, <span className="text-foreground">{width} yds wide</span>{carry ? <> and <span className="text-foreground">{carry.min} to {carry.max}</span> carry</> : null}.
+        Hit = within <span className="text-foreground">{width / 2} yds left or right</span>{carry ? <> and <span className="text-foreground">{carry.min} to {carry.max}</span> carry</> : null}.
       </p>
     </div>
   );

@@ -65,7 +65,7 @@ export function hitRule(score: BlockScore | undefined, short: ShortSpec | undefi
     if (score.radius) return `Hit = inside ${score.radius} ft`;
     return short.kind === "putt" ? "Hit = holed" : null;
   }
-  if (score.fairway) return `Hit = in the fairway (${score.fairway} yds wide)${score.carry ? `, ${score.carry.min} to ${score.carry.max} carry` : ""}`;
+  if (score.fairway) return `Hit = within ${score.fairway / 2} yds left or right${score.carry ? `, ${score.carry.min} to ${score.carry.max} carry` : ""}`;
   return score.radius ? `Hit = inside ${score.radius} yds` : null;
 }
 

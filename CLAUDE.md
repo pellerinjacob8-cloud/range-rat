@@ -123,11 +123,19 @@ Pro is checked with `isPro` from `src/context/AuthContext.tsx` (reads `profiles.
 - Done screen adds `SimReport`: long, short, left, right, in grid, "Most misses went short (5 of 9).", one tip, carry vs target and offline spread. Range mode is unchanged.
 - Saved per ball (target, carry, offline, result) as `sim` on each block in `sessions.block_scores`, with `mode: "sim"`. No SQL. `session_completed` adds `sim_mode: 1`. Free for everyone; miss patterns over time are for the January Stats tab (Pro). Custom tests do not have Sim mode yet.
 
+## Both parts of a miss and ball entry (2026-12-27)
+
+- A ball is in when its straight-line distance from the target is inside the circle, the line included (`insideCircle` in `tests.ts`). Decided by Jacob: keep the circle, show the distance.
+- Each miss saves every way it missed on the shot as `miss: ["short", "left"]` (jsonb, no SQL); `result` keeps the bigger one. A part counts from half the circle size (`circleMiss`). Fairway: line and carry window judged apart (`fairwayMiss`). Grids count both parts, `missPattern` leads with a pair when half the misses share it, percentages are of balls missed.
+- Older shots are filled in on read: tests from their window (`attemptShots`), sim balls from the circle size that fits the ins and outs (`fillMiss` in `simShots.ts`).
+- One entry for Sim mode and launch monitor tests (`SimShotEntry`): type carry, type offline, L/R (stays on the last side used), Log ball. A live line ("Out: short and left, 12 yds away") sits above the button. Jacob wants no extra taps here.
+- Fairway blocks measure carry against the block's target, not the middle of the carry range. In the builder the carry range moves with the target (`patchBlock`).
+
 ## Fairway scoring (2026-12-15)
 
 - Scored full swing blocks pick a target: Green (the dispersion circle) or Fairway. Fairway has a top-down fairway graphic (`FairwayPicker` in `DispersionCircle.tsx`) with width chips 20, 30, 40, 50 plus Custom (10 to 80 yds), default 30. Optional Carry range switch (off by default, starts 10 yds either side of the block's target, steps of 5). Stored on the block as `score.fairway` and `score.carry: { min, max }` (`cleanScore`, no SQL); a fairway block has no `radius`.
 - Hit = offline within half the width; with a carry range, a carry outside it is short or long (offline wins when both miss). `classifyFairwayShot` in `simShots.ts`.
-- Range mode: Hit and Miss as before, with a short fairway strip under "Hit = in the fairway (30 yds wide)". Sim mode: the same carry and offline entry with no target yardage needed; carry is optional when there is no carry range. Fairway shots with no carry range save `target: null`. The Sim report shows Left / Fairway / Right when every ball came from such blocks, else the full grid.
+- Range mode: Hit and Miss as before, with a short fairway strip under "Hit = within 15 yds left or right". Sim mode: the same carry and offline entry with no target yardage needed; carry is optional when there is no carry range. Fairway shots with no carry range save `target: null`. The Sim report shows Left / Fairway / Right when every ball came from such blocks, else the full grid.
 - Free, like circle scoring. Shared links, tests, last and best and auto names work as before.
 
 ## Session builder layout (2026-12-02)

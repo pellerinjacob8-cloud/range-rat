@@ -25,6 +25,7 @@ import { PUTTING_COMBINE, PUTTING_COMBINE_ID, PUTTING_TESTS, builtInTest, combin
 import { ProModal } from "@/components/ProModal";
 import { useAuth } from "@/context/AuthContext";
 import { cn } from "@/lib/utils";
+import { SimShotEntry } from "@/components/SimEntry";
 import { CARD_SUB, IconTile, SOFT_TILE } from "@/components/NavCard";
 import { PreviewSheet, minutesLabel, roughMinutes, type PreviewData, type PreviewFact } from "@/components/PreviewSheet";
 import { track } from "@/lib/trackEvent";
@@ -35,7 +36,7 @@ import { loadCombineAttempts, syncCombineAttempts, type CombineAttempt } from "@
 import {
   TESTS, SET_SIZE, LADDER_RUNGS, RESULT_LABELS, ballsFor, ballsPerRung, isFullLength,
   testDef, passMark, defaultWindow, windowLabel, targetFor, ladderRungs,
-  classifyMonitorShot, summarize, missPattern, missTip, attemptKey,
+  attemptShots, missLabel, missNote, summarize, missPattern, missTip, attemptKey,
   loadActiveRun, saveActiveRun, clearActiveRun,
   loadTestAttempts, saveTestAttempt, syncTestAttempts, newAttemptId,
   type ActiveRun, type ShotResult, type TestAttempt, type TestConfig, type TestDef,
@@ -1361,7 +1362,7 @@ function RunView({ initial, onFinish, onQuit }: { initial: ActiveRun; onFinish: 
     setShots(next);
     saveActiveRun({ config, shots: next });
     // Set break: show the set's score when one finishes
-    let text = shot.result === "in" ? "In" : RESULT_LABELS[shot.result];
+    let text = shot.miss?.length ? missLabel(shot.miss) : RESULT_LABELS[shot.result];
     if (next.length % SET_SIZE === 0) {
       const setHits = next.slice(-SET_SIZE).filter((s) => s.result === "in").length;
       text = `Set ${next.length / SET_SIZE} done: ${setHits} of ${SET_SIZE}`;
@@ -1445,7 +1446,16 @@ function RunView({ initial, onFinish, onQuit }: { initial: ActiveRun; onFinish: 
         </div>
 
         {config.monitor
-          ? <MonitorEntry key={idx} config={config} target={target} onLog={record} />
+          ? <div className="mt-5">
+              <SimShotEntry
+                target={target ?? undefined}
+                radius={config.window}
+                fairway={config.testId === "fairway" ? { width: config.window } : undefined}
+                needOffline={config.testId === "fairway"}
+                autoFocus
+                onLog={record}
+              />
+            </div>
           : <TapPad testId={config.testId} onTap={(result) => record({ target, result })} />}
       </div>
 
@@ -1545,94 +1555,13 @@ function PadBtn({ children, onClick, Icon, primary }: { children: React.ReactNod
   );
 }
 
-function MonitorEntry({ config, target, onLog }: { config: TestConfig; target: number | null; onLog: (s: TestShot) => void }) {
-  const carryRef = useRef<HTMLInputElement>(null);
-  const [carry, setCarry] = useState("");
-  const [offline, setOffline] = useState("");
-  const [side, setSide] = useState<"L" | "R">("R");
-  useEffect(() => { carryRef.current?.focus({ preventScroll: true }); }, []);
-
-  const needCarry = config.testId !== "fairway";
-  const carryNum = carry.trim() === "" ? undefined : Number(carry);
-  const offNum = offline.trim() === "" ? undefined : Number(offline) * (side === "L" ? -1 : 1);
-  const valid = (!needCarry || (carryNum !== undefined && carryNum > 0 && carryNum < 450))
-    && (carryNum === undefined || Number.isFinite(carryNum))
-    && (offNum === undefined || Number.isFinite(offNum))
-    && (needCarry || offNum !== undefined);
-  const preview = valid ? classifyMonitorShot(config.testId, target, config.window, carryNum, offNum) : null;
-
-  const log = () => {
-    if (!valid || !preview) return;
-    onLog({
-      target,
-      result: preview,
-      ...(carryNum !== undefined ? { carry: carryNum } : {}),
-      ...(offNum !== undefined ? { offline: offNum } : {}),
-    });
-  };
-
-  return (
-    <div className="mt-5 space-y-3">
-      <div className="grid grid-cols-2 gap-2.5">
-        <label className="rounded-2xl border border-border bg-card px-4 py-3">
-          <span className="text-muted-foreground type-label">Carry{needCarry ? "" : " (optional)"}</span>
-          <input
-            ref={carryRef}
-            inputMode="decimal"
-            value={carry}
-            onChange={(e) => setCarry(e.target.value.replace(/[^0-9.]/g, ""))}
-            placeholder={target ? String(target) : "yds"}
-            className="mt-1 w-full bg-transparent font-stats text-[34px] leading-none tabular-nums outline-none placeholder:text-muted-foreground/40"
-          />
-        </label>
-        <div className="rounded-2xl border border-border bg-card px-4 py-3">
-          <span className="text-muted-foreground type-label">Offline</span>
-          <div className="mt-1 flex items-center gap-2">
-            <input
-              inputMode="decimal"
-              value={offline}
-              onChange={(e) => setOffline(e.target.value.replace(/[^0-9.]/g, ""))}
-              onKeyDown={(e) => { if (e.key === "Enter") log(); }}
-              placeholder="0"
-              className="w-full min-w-0 bg-transparent font-stats text-[34px] leading-none tabular-nums outline-none placeholder:text-muted-foreground/40"
-            />
-            <div className="flex shrink-0 overflow-hidden rounded-[10px] border border-border">
-              {(["L", "R"] as const).map((s) => (
-                <button
-                  key={s}
-                  type="button"
-                  onClick={() => setSide(s)}
-                  className={cn("px-2.5 py-1.5 text-[13px] font-bold", side === s ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground")}
-                >
-                  {s}
-                </button>
-              ))}
-            </div>
-          </div>
-        </div>
-      </div>
-      <button
-        type="button"
-        disabled={!valid}
-        onClick={log}
-        className={cn(
-          "h-14 w-full rounded-[14px] transition-colors disabled:opacity-40 type-button",
-          preview === "in" ? "bg-ok text-white" : "bg-primary text-primary-foreground",
-        )}
-      >
-        {preview ? `Log ball: ${preview === "in" ? (config.testId === "fairway" ? "Fairway" : "In") : RESULT_LABELS[preview]}` : "Log ball"}
-      </button>
-    </div>
-  );
-}
-
 // ─── Results ──────────────────────────────────────────────────────────────────
 
 function ResultsView({ attempt, attempts, isPro, onAgain, onDone }: {
   attempt: TestAttempt; attempts: TestAttempt[]; isPro: boolean; onAgain: () => void; onDone: () => void;
 }) {
   const def = testDef(attempt.testId);
-  const s = summarize(attempt.shots, attempt.testId);
+  const s = summarize(attemptShots(attempt), attempt.testId);
   const mark = passMark(def, attempt.total);
   const passed = attempt.hits >= mark;
   // Best and "vs last time" only compare tests of the same length
@@ -1641,8 +1570,8 @@ function ResultsView({ attempt, attempts, isPro, onAgain, onDone }: {
   const isPb = same.length > 0 && attempt.hits > prevBest;
   const prev = same[same.length - 1];
   const diff = prev ? attempt.hits - prev.hits : null;
-  const pattern = missPattern(s.misses);
-  const tip = missTip(s.misses);
+  const pattern = missPattern(s);
+  const tip = missTip(s);
   const [showPro, setShowPro] = useState(false);
 
   return (
@@ -1689,6 +1618,7 @@ function ResultsView({ attempt, attempts, isPro, onAgain, onDone }: {
         <div className="mt-4 rounded-2xl border border-border bg-card p-4">
           <p className="text-muted-foreground type-label">Where the misses went</p>
           <MissCompass misses={s.misses} hits={s.hits} fairway={attempt.testId === "fairway"} />
+          {missNote(s) && <p className="mt-2 text-[13px] text-muted-foreground">{missNote(s)}</p>}
           {pattern && <p className="mt-3 text-[15px] font-semibold">{pattern}</p>}
           {tip && <p className="mt-1 text-[13px] text-muted-foreground">{tip}</p>}
         </div>
@@ -1926,9 +1856,9 @@ export function ProgressSection({ attempts, combine, isPro }: { attempts: TestAt
   const change = early.length > 0 && pcts.length >= 4
     ? avgRecent - Math.round(early.reduce((a, b) => a + b, 0) / early.length)
     : null;
-  const allShots = list.flatMap((a) => a.shots);
+  const allShots = list.flatMap(attemptShots);
   const all = summarize(allShots, first.testId);
-  const pattern = missPattern(all.misses);
+  const pattern = missPattern(all);
   const spreads = list
     .filter((a) => a.monitor)
     .map((a) => summarize(a.shots, a.testId).carrySpread)
@@ -1984,6 +1914,7 @@ export function ProgressSection({ attempts, combine, isPro }: { attempts: TestAt
       <div className="rounded-[22px] border border-border bg-card p-4">
         <p className="type-item">Miss pattern, all tests</p>
         <MissCompass misses={all.misses} hits={all.hits} fairway={first.testId === "fairway"} />
+        {missNote(all) && <p className="mt-2 text-[13px] text-muted-foreground">{missNote(all)}</p>}
         {pattern && <p className="mt-3 text-[15px] font-semibold">{pattern}</p>}
       </div>
 
