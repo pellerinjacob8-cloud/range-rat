@@ -1,10 +1,12 @@
+import { CIRCLE_SIZES } from "./drills";
 import type { PracticeBlock } from "./practicePlan";
-import { classifyMonitorShot, summarize, type ShotResult, type TestShot } from "./tests";
+import { circleMiss, classifyMonitorShot, insideCircle, summarize, type MissPart, type ShotResult, type TestShot } from "./tests";
 
 // Sim mode (launch monitor), a switch on any session. Scored full swing blocks
 // take a carry and offline number per ball, typed by hand. Hit or miss comes
 // from the same math as the Stock Club Test: in when the ball finishes inside
-// the block's circle around the target, otherwise named by the bigger miss.
+// the block's circle around the target, otherwise named by the bigger miss,
+// with both parts of the miss kept in `miss`.
 // Each logged ball also adds an "h" or "m" to the block's taps, so ball boxes,
 // pass marks and saving work the same as Range mode.
 
@@ -43,21 +45,30 @@ export function simRadius(b: PracticeBlock): number {
 
 // Fairway blocks: left or right when the ball finishes outside half the
 // width; with a carry window, short or long when the carry misses it.
-// Offline wins when both miss. No carry window: carry is only tracked.
+// `result` is the line when both miss. No carry window: carry is only tracked.
 export function isFairwayBlock(b: PracticeBlock | undefined): boolean {
   return !!b?.score?.fairway && !b.short;
 }
 
 export function classifyFairwayShot(width: number, window: { min: number; max: number } | undefined, carry: number | undefined, offline: number): ShotResult {
-  if (Math.abs(offline) > width / 2) return offline < 0 ? "left" : "right";
-  if (window && carry !== undefined) {
-    if (carry < window.min) return "short";
-    if (carry > window.max) return "long";
-  }
-  return "in";
+  const parts = fairwayMiss(width, window, carry, offline);
+  return parts[parts.length - 1] ?? "in";
 }
 
-// The carry a fairway shot is measured against: the middle of its window.
+// Both parts of a fairway miss, each judged on its own: the line against half
+// the width, the distance against the carry window when there is one.
+export function fairwayMiss(width: number, window: { min: number; max: number } | undefined, carry: number | undefined, offline: number): MissPart[] {
+  const parts: MissPart[] = [];
+  if (window && carry !== undefined) {
+    if (carry < window.min) parts.push("short");
+    else if (carry > window.max) parts.push("long");
+  }
+  if (Math.abs(offline) > width / 2) parts.push(offline < 0 ? "left" : "right");
+  return parts;
+}
+
+// The carry a fairway shot is measured against when the block has no target:
+// the middle of its window.
 export function carryMid(window: { min: number; max: number }): number {
   return Math.round((window.min + window.max) / 2);
 }
@@ -66,11 +77,12 @@ export function classifySimShot(target: number, radius: number, carry: number, o
   return classifyMonitorShot("stock", target, radius, carry, offline);
 }
 
-// "148, 3 R" for the last ball logged.
+// "148 carry to 150, 3 R" for the last ball logged. The target is named
+// because a random block already shows the next one.
 export function shotLine(s: SimShot): string {
   const off = s.offline ?? 0;
   const side = off === 0 ? "online" : `${Math.abs(off)} ${off < 0 ? "L" : "R"}`;
-  return s.carry === undefined ? side : `${s.carry} carry, ${side}`;
+  return s.carry === undefined ? side : `${s.carry} carry${s.target !== null ? ` to ${s.target}` : ""}, ${side}`;
 }
 
 // Every logged ball across a finished session, or empty when none.
@@ -98,8 +110,25 @@ export function parseSimShots(raw: unknown): SimShot[] | undefined {
       const target = r.target === null ? null : num(r.target);
       if (!result || target === undefined) return null;
       const carry = num(r.carry), offline = num(r.offline);
-      return { target, result, ...(carry !== undefined ? { carry } : {}), ...(offline !== undefined ? { offline } : {}) };
+      const miss = Array.isArray(r.miss) ? r.miss.filter((m): m is MissPart => m !== "in" && results.includes(m as ShotResult)) : [];
+      return { target, result, ...(carry !== undefined ? { carry } : {}), ...(offline !== undefined ? { offline } : {}), ...(miss.length ? { miss } : {}) };
     })
     .filter((s): s is SimShot => s !== null);
-  return shots.length ? shots : undefined;
+  return shots.length ? fillMiss(shots) : undefined;
+}
+
+// Balls saved before 2026-12-27 kept only the bigger miss, and the block's
+// circle size wasn't saved. The size is read back from which balls were in and
+// out; when none fits (a fairway with a carry window) the one miss stays.
+function fillMiss(shots: SimShot[]): SimShot[] {
+  const off = (s: SimShot) => s.offline ?? 0;
+  const old = shots.filter((s) => !s.miss && s.target !== null && s.carry !== undefined);
+  if (!old.some((s) => s.result !== "in")) return shots;
+  const fits = CIRCLE_SIZES.filter((r) => old.every((s) => insideCircle(s.carry! - s.target!, off(s), r) === (s.result === "in")));
+  const radius = fits.includes(SIM_DEFAULT_RADIUS) ? SIM_DEFAULT_RADIUS : fits[0];
+  if (!radius) return shots;
+  return shots.map((s) => {
+    if (s.miss || s.result === "in" || s.target === null || s.carry === undefined) return s;
+    return { ...s, miss: circleMiss(s.carry - s.target, off(s), radius) };
+  });
 }

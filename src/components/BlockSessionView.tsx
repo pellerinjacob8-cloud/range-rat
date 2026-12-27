@@ -23,7 +23,7 @@ import { alignShots, isFairwayBlock, isSimBlock, shotLine, simRadius, simReady, 
 import { FairwayStrip } from "@/components/DispersionCircle";
 import { SimShotEntry } from "@/components/SimEntry";
 import { SimSwitch } from "@/components/SimSwitch";
-import { RESULT_LABELS } from "@/lib/tests";
+import { RESULT_LABELS, missLabel } from "@/lib/tests";
 
 const HINT_KEY = "range-rat:seen-block-hint";
 
@@ -388,7 +388,7 @@ export function BlockSessionView({ blocks, index, onIndexChange, taps, onTapsCha
               </p>
               {lastSim && (
                 <p className="mt-2 text-[13px] font-semibold tabular-nums text-muted-foreground">
-                  Last ball: {shotLine(lastSim)} · {fairwayBlock && lastSim.result === "in" ? "Fairway" : RESULT_LABELS[lastSim.result]}
+                  Last ball: {shotLine(lastSim)} · {fairwayBlock && lastSim.result === "in" ? "Fairway" : lastSim.miss?.length ? missLabel(lastSim.miss) : RESULT_LABELS[lastSim.result]}
                 </p>
               )}
             </>

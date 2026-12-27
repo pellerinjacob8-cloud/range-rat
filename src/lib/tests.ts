@@ -7,12 +7,16 @@
 
 export type TestId = "stock" | "ladder" | "fairway";
 export type ShotResult = "in" | "left" | "right" | "short" | "long";
+export type MissPart = Exclude<ShotResult, "in">;
 
 export interface TestShot {
   target: number | null; // carry target in yards; null for Fairway Finder
   result: ShotResult;
   carry?: number;   // launch monitor carry, yards
   offline?: number; // launch monitor offline, yards; negative = left
+  // Every way the ball missed, distance first: ["short", "left"]. `result`
+  // keeps the bigger one. Absent on hits, tapped balls and older shots.
+  miss?: MissPart[];
 }
 
 export interface TestConfig {
@@ -167,9 +171,43 @@ export function classifyMonitorShot(
     return off < 0 ? "left" : "right";
   }
   const err = carry - target;
-  if (Math.hypot(err, off) <= window) return "in";
+  if (insideCircle(err, off, window)) return "in";
   if (Math.abs(off) > Math.abs(err)) return off < 0 ? "left" : "right";
   return err < 0 ? "short" : "long";
+}
+
+// A ball exactly on the line is in. The tiny allowance covers decimals like
+// 151.4 - 150, which computes to a hair over 1.4.
+export function insideCircle(err: number, off: number, radius: number): boolean {
+  return Math.hypot(err, off) <= radius + 1e-6;
+}
+
+// Both parts of a miss around a circle: distance (short / long) and line
+// (left / right). A part counts once it is at least half the circle, so
+// 12 right and 0.2 short is only right. A miss always has at least one part.
+export function circleMiss(err: number, off: number, radius: number): MissPart[] {
+  if (insideCircle(err, off, radius)) return [];
+  const parts: MissPart[] = [];
+  if (Math.abs(err) >= radius / 2) parts.push(err < 0 ? "short" : "long");
+  if (Math.abs(off) >= radius / 2) parts.push(off < 0 ? "left" : "right");
+  return parts;
+}
+
+// "Short and left"
+export function missLabel(parts: MissPart[]): string {
+  const s = parts.join(" and ");
+  return s.charAt(0).toUpperCase() + s.slice(1);
+}
+
+// A test's shots with both miss parts filled in, worked out from the carry and
+// offline on monitor balls saved before `miss` was. Tapped balls have one.
+export function attemptShots(a: Pick<TestAttempt, "testId" | "window" | "shots">): TestShot[] {
+  if (a.testId === "fairway") return a.shots;
+  return a.shots.map((s) => {
+    if (s.miss || s.result === "in" || s.target === null || s.carry === undefined) return s;
+    const miss = circleMiss(s.carry - s.target, s.offline ?? 0, a.window);
+    return miss.length ? { ...s, miss } : s;
+  });
 }
 
 // ─── Summaries ────────────────────────────────────────────────────────────────
@@ -178,7 +216,10 @@ export interface TestSummary {
   hits: number;
   total: number;
   pct: number; // 0-100
-  misses: Record<Exclude<ShotResult, "in">, number>;
+  // Balls that missed each way. A ball that was short and left counts in both,
+  // so these can add up to more than total - hits.
+  misses: Record<MissPart, number>;
+  pairs: Record<string, number>; // balls that missed two ways: "short and left"
   sets: { hits: number; total: number }[];
   // Monitor only: carry error against each ball's target (yards)
   carryBias?: number;   // average; negative = short
@@ -202,7 +243,13 @@ const round1 = (n: number) => Math.round(n * 10) / 10;
 export function summarize(shots: TestShot[], testId?: TestId): TestSummary {
   const hits = shots.filter((s) => s.result === "in").length;
   const misses = { left: 0, right: 0, short: 0, long: 0 };
-  for (const s of shots) if (s.result !== "in") misses[s.result]++;
+  const pairs: Record<string, number> = {};
+  for (const s of shots) {
+    if (s.result === "in") continue;
+    const parts = s.miss?.length ? s.miss : [s.result];
+    for (const p of parts) misses[p]++;
+    if (parts.length === 2) pairs[parts.join(" and ")] = (pairs[parts.join(" and ")] ?? 0) + 1;
+  }
 
   const sets: TestSummary["sets"] = [];
   for (let i = 0; i < shots.length; i += SET_SIZE) {
@@ -215,6 +262,7 @@ export function summarize(shots: TestShot[], testId?: TestId): TestSummary {
     total: shots.length,
     pct: shots.length ? Math.round((hits / shots.length) * 100) : 0,
     misses,
+    pairs,
     sets,
   };
 
@@ -230,7 +278,7 @@ export function summarize(shots: TestShot[], testId?: TestId): TestSummary {
     if (testId !== "ladder") summary.avgCarry = round1(mean(withCarry.map((s) => s.carry!)));
   }
   const withOffline = shots.filter((s) => s.offline !== undefined);
-  if (withOffline.length >= 2) summary.offlineSpread = round1(sd(withOffline.map((s) => s.offline!)));
+  if (withOffline.length >= 2 && withOffline.some((s) => s.offline !== 0)) summary.offlineSpread = round1(sd(withOffline.map((s) => s.offline!)));
 
   return summary;
 }
@@ -239,23 +287,35 @@ export const RESULT_LABELS: Record<ShotResult, string> = {
   in: "In", left: "Left", right: "Right", short: "Short", long: "Long",
 };
 
-// "Most misses went right (9 of 13)" once there are enough misses to say so
-export function missPattern(misses: TestSummary["misses"]): string | null {
-  const entries = Object.entries(misses) as [Exclude<ShotResult, "in">, number][];
-  const totalMisses = entries.reduce((a, [, n]) => a + n, 0);
-  if (totalMisses < 3) return null;
-  const [dir, n] = entries.sort((a, b) => b[1] - a[1])[0];
-  if (n / totalMisses < 0.5) return "Your misses are spread around. No single pattern yet.";
-  return `Most misses went ${dir} (${n} of ${totalMisses}).`;
+type MissCounts = Pick<TestSummary, "misses" | "pairs" | "hits" | "total">;
+
+function topMiss(s: MissCounts): [MissPart, number] {
+  return (Object.entries(s.misses) as [MissPart, number][]).sort((a, b) => b[1] - a[1])[0];
+}
+
+// "Most misses were short and left (7 of 13)." or "Most misses went right
+// (9 of 13)." once there are enough misses to say so
+export function missPattern(s: MissCounts): string | null {
+  const missed = s.total - s.hits;
+  if (missed < 3) return null;
+  const pair = Object.entries(s.pairs).sort((a, b) => b[1] - a[1])[0];
+  if (pair && pair[1] / missed >= 0.5) return `Most misses were ${pair[0]} (${pair[1]} of ${missed}).`;
+  const [dir, n] = topMiss(s);
+  if (n / missed < 0.5) return "Your misses are spread around. No single pattern yet.";
+  return `Most misses went ${dir} (${n} of ${missed}).`;
+}
+
+// Explains counts that add up to more than the balls missed.
+export function missNote(s: MissCounts): string | null {
+  return Object.keys(s.pairs).length ? "A ball that missed two ways counts in both." : null;
 }
 
 // One line on what to work on, from the miss pattern
-export function missTip(misses: TestSummary["misses"]): string | null {
-  const entries = Object.entries(misses) as [Exclude<ShotResult, "in">, number][];
-  const totalMisses = entries.reduce((a, [, n]) => a + n, 0);
-  if (totalMisses < 3) return null;
-  const [dir, n] = entries.sort((a, b) => b[1] - a[1])[0];
-  if (n / totalMisses < 0.5) return null;
+export function missTip(s: MissCounts): string | null {
+  const missed = s.total - s.hits;
+  if (missed < 3) return null;
+  const [dir, n] = topMiss(s);
+  if (n / missed < 0.5) return null;
   switch (dir) {
     case "left":
     case "right":

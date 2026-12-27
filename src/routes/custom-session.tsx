@@ -179,6 +179,7 @@ interface BlockValue {
   carryOn?: boolean;
   cmin?: number;
   cmax?: number;
+  cref?: number; // the target the carry window was set around, so it can follow
   oneShot: boolean; // a single Make or Miss pressure shot
   yards?: number;   // target carry; filled from the club's saved yardage
   // Random block: a new target every ball inside rmin to rmax. "yardage"
@@ -311,9 +312,20 @@ function scoreAim(b: BlockValue): { radius?: number; fairway?: number; carry?: {
 // The carry window, or a default around the block's target (20 yds wide).
 function carryWindow(b: BlockValue): { min: number; max: number } {
   const mid = b.yards ?? 250;
-  const min = b.cmin ?? Math.max(1, mid - 10);
-  const max = b.cmax ?? mid + 10;
+  const fit = (n: number) => Math.max(1, Math.min(MAX_TARGET_YARDS, n));
+  const min = fit(b.cmin ?? mid - 10);
+  const max = fit(b.cmax ?? mid + 10);
   return { min: Math.min(min, max), max: Math.max(min, max) };
+}
+
+// A change to a block. When the target moves, a carry window already set moves
+// with it: 240 to 260 around 250 becomes 220 to 240 around 230.
+function patchBlock<T extends BlockValue>(b: T, patch: Partial<BlockValue>): T {
+  const next = { ...b, ...patch };
+  if (patch.cmin !== undefined || patch.cmax !== undefined) return { ...next, cref: next.yards ?? b.cref ?? 250 };
+  if (patch.yards === undefined || next.cmin === undefined || next.cmax === undefined) return next;
+  const by = b.cref === undefined ? 0 : patch.yards - b.cref;
+  return { ...next, cmin: next.cmin + by, cmax: next.cmax + by, cref: patch.yards };
 }
 
 // The clubs a Club and yardage block draws from (none for Yardage only).
@@ -349,7 +361,7 @@ function fromDrill(d: SessionDrill): BuilderBlock {
     target: score?.target ?? "",
     radius: kind === "full" ? (score ? score.radius ?? (score.fairway ? DEFAULT_RADIUS : undefined) : DEFAULT_RADIUS) : DEFAULT_RADIUS,
     ...(kind === "full" && score?.fairway
-      ? { aim: "fairway" as const, fw: score.fairway, ...(score.carry ? { carryOn: true, cmin: score.carry.min, cmax: score.carry.max } : {}) }
+      ? { aim: "fairway" as const, fw: score.fairway, ...(score.carry ? { carryOn: true, cmin: score.carry.min, cmax: score.carry.max, cref: d.yards } : {}) }
       : {}),
     oneShot: !!score && balls === 1 && !random,
     ...(kind === "full" && !random && d.yards ? { yards: d.yards } : {}),
@@ -548,7 +560,7 @@ function CustomSessionBuilderPage() {
   };
 
   const update = (key: string, patch: Partial<BlockValue>) =>
-    setBlocks((prev) => prev.map((b) => (b.key === key ? { ...b, ...patch } : b)));
+    setBlocks((prev) => prev.map((b) => (b.key === key ? patchBlock(b, patch) : b)));
 
   const remove = (key: string) => {
     const index = blocks.findIndex((b) => b.key === key);
@@ -799,7 +811,7 @@ function CustomSessionBuilderPage() {
         open={sheetOpen}
         onOpenChange={setSheetOpen}
         value={draft}
-        onChange={(patch) => setDraft((d) => ({ ...d, ...patch }))}
+        onChange={(patch) => setDraft((d) => patchBlock(d, patch))}
         onAdd={addBlock}
         clubs={clubs}
         aids={aids}
@@ -2271,9 +2283,9 @@ function AimFields({ value, onChange, yards }: { value: BlockValue; onChange: (p
           </label>
           {value.carryOn && (
             <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
-              <BigStepper value={carryWindow(value).min} onChange={(n) => onChange({ cmin: n })} label="shortest carry" max={400} step={5} />
+              <BigStepper value={carryWindow(value).min} onChange={(n) => onChange({ cmin: n, cmax: carryWindow(value).max })} label="shortest carry" max={400} step={5} />
               <span className="text-[15px] font-normal text-muted-foreground">to</span>
-              <BigStepper value={carryWindow(value).max} onChange={(n) => onChange({ cmax: n })} label="longest carry" max={400} step={5} />
+              <BigStepper value={carryWindow(value).max} onChange={(n) => onChange({ cmin: carryWindow(value).min, cmax: n })} label="longest carry" max={400} step={5} />
             </div>
           )}
         </>

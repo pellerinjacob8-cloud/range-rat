@@ -12,7 +12,7 @@ import { cn } from "@/lib/utils";
 import { buildEvents, fetchTestsAndCombine, weeklyStreak, dayKey } from "@/lib/activity";
 import { weekKey } from "@/lib/freeTaste";
 import { queueInstallPrompt } from "@/lib/pwa";
-import { testDef, passMark, summarize, missPattern, missTip, type TestAttempt, type TestShot, type ShotResult } from "@/lib/tests";
+import { attemptShots, missNote, testDef, passMark, summarize, missPattern, missTip, type TestAttempt, type TestShot, type ShotResult } from "@/lib/tests";
 import type { CombineAttempt } from "@/lib/combine";
 import type { CustomTestAttempt } from "@/lib/customTests";
 import { PUTTING_COMBINE_ID, combineScore } from "@/lib/puttingTests";
@@ -141,7 +141,7 @@ function missSources(tests: TestAttempt[], sessions: SavedSession[]): MissSource
     .map((t): MissSource => {
       let name = "Test";
       try { name = testDef(t.testId).name; } catch {}
-      return { at: t.completedAt, label: t.testId === "ladder" ? name : `${name}, ${t.club}`, shots: t.shots };
+      return { at: t.completedAt, label: t.testId === "ladder" ? name : `${name}, ${t.club}`, shots: attemptShots(t) };
     });
   const fromSim = sessions
     .filter((s) => s.blockScores?.mode === "sim")
@@ -1294,7 +1294,8 @@ function MissesPane({ isPro, sources, range, onPro }: {
         <p className="text-muted-foreground type-label">Last time, {fmtDay(latest.at)}</p>
         <p className="mt-0.5 type-item">{latest.label}</p>
         <MissGrid misses={latestSum.misses} hits={latestSum.hits} />
-        <p className="mt-3 text-[15px] font-semibold">{missPattern(latestSum.misses) ?? "Not enough misses to call a pattern yet."}</p>
+        {missNote(latestSum) && <p className="mt-2 text-[13px] text-muted-foreground">{missNote(latestSum)}</p>}
+        <p className="mt-3 text-[15px] font-semibold">{missPattern(latestSum) ?? "Not enough misses to call a pattern yet."}</p>
       </div>
       {isPro ? (
         <div className="rounded-[22px] border border-border bg-card p-4">
@@ -1305,8 +1306,9 @@ function MissesPane({ isPro, sources, range, onPro }: {
             <>
               <p className="mt-0.5 type-item">{inR.length} {inR.length === 1 ? "session" : "sessions"}, {overall.total} balls</p>
               <MissGrid misses={overall.misses} hits={overall.hits} />
-              <p className="mt-3 text-[15px] font-semibold">{missPattern(overall.misses) ?? "Not enough misses to call a pattern yet."}</p>
-              {missTip(overall.misses) && <p className="mt-1 text-[13px] text-muted-foreground leading-snug">{missTip(overall.misses)}</p>}
+              {missNote(overall) && <p className="mt-2 text-[13px] text-muted-foreground">{missNote(overall)}</p>}
+              <p className="mt-3 text-[15px] font-semibold">{missPattern(overall) ?? "Not enough misses to call a pattern yet."}</p>
+              {missTip(overall) && <p className="mt-1 text-[13px] text-muted-foreground leading-snug">{missTip(overall)}</p>}
             </>
           )}
         </div>
