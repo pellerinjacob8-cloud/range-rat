@@ -24,6 +24,8 @@ import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/
 import { DispersionPicker, FairwayPicker } from "@/components/DispersionCircle";
 import { flyBall } from "@/lib/flyBall";
 import { StartButtons } from "@/components/SessionStart";
+import { SimSwitch } from "@/components/SimSwitch";
+import { saveSimMode, startSimMode } from "@/lib/simMode";
 import { addTrainingAid, cleanAidName, fetchTrainingAids, loadCachedAids, MAX_AID_LENGTH } from "@/lib/trainingAids";
 import { FREE_TEST_LIMIT, atFreeTestLimit, newTestId, saveCustomTest, syncCustomTests } from "@/lib/customTests";
 import { track } from "@/lib/trackEvent";
@@ -250,16 +252,11 @@ function valueKey(b: BlockValue): string {
   return JSON.stringify(v);
 }
 
-function toDrills(blocks: BuilderBlock[], clubs: ClubOption[], sim = false): SessionDrill[] {
+function toDrills(blocks: BuilderBlock[], clubs: ClubOption[]): SessionDrill[] {
   return blocks.map((b): SessionDrill => {
     if (b.orig && valueKey(b) === b.orig.value) {
-      // Unchanged since it was loaded: keep the saved block, only following
-      // the Range or Sim switch on full swing blocks.
-      const drill = b.orig.drill;
-      if (sim === !!drill.sim || drill.short) return drill;
-      if (sim) return { ...drill, sim: true };
-      const { sim: _s, ...rangeDrill } = drill;
-      return rangeDrill;
+      // Unchanged since it was loaded: keep the saved block.
+      return b.orig.drill;
     }
     const base = {
       id: b.key,
@@ -291,9 +288,6 @@ function toDrills(blocks: BuilderBlock[], clubs: ClubOption[], sim = false): Ses
       ...(b.scored
         ? { score: { need: needFor(b), ...target, ...scoreAim(b) } }
         : {}),
-      // Sim mode is stored on every full swing block, so saved sessions and
-      // shared links keep it. The runner only uses it on scored blocks.
-      ...(sim ? { sim: true } : {}),
     };
   });
 }
@@ -399,7 +393,7 @@ function CustomSessionBuilderPage() {
   // Name your session: the last step of every save, never skipped.
   const [nameStep, setNameStep] = useState<{ andRun: boolean; changed: boolean; canSaveNew: boolean } | null>(null);
   const [customName, setCustomName] = useState("");
-  const [sim, setSim] = useState(false);
+  const [sim, setSim] = useState(() => startSimMode());
   const [blocks, setBlocks] = useState<BuilderBlock[]>([]);
   const [bag, setBag] = useState<Club[]>([]);
   const [yardages, setYardages] = useState<YardageMap>({});
@@ -437,7 +431,7 @@ function CustomSessionBuilderPage() {
     fetchTrainingAids().then(setAids).catch(() => {});
   }, []);
 
-  // Edit: load the saved session's blocks, name and Range or Sim.
+  // Edit: load the saved session's blocks and name.
   useEffect(() => {
     if (!editId) return;
     let live = true;
@@ -458,7 +452,7 @@ function CustomSessionBuilderPage() {
           return b;
         }));
         setCustomName(fav.name);
-        setSim(fav.session.some((d) => d.sim));
+        setSim(startSimMode(fav.session));
         setEditing(fav);
         setEditLoading(false);
       })
@@ -584,7 +578,7 @@ function CustomSessionBuilderPage() {
       // the name step so the blocks stay on screen if they hit the limit.
       const atLimit = !isPro && isAtCustomFreeLimit(await loadFavoritesAsync());
       if (editing) {
-        const changed = JSON.stringify(toDrills(blocks, clubs, sim)) !== JSON.stringify(editing.session);
+        const changed = JSON.stringify(toDrills(blocks, clubs)) !== JSON.stringify(editing.session);
         setNameStep({ andRun, changed, canSaveNew: !atLimit });
       } else if (atLimit) {
         setProOpen(true);
@@ -604,7 +598,7 @@ function CustomSessionBuilderPage() {
     if (!clean) return;
     setSaving(true);
     try {
-      const drills = toDrills(blocks, clubs, sim);
+      const drills = toDrills(blocks, clubs);
       let id: string;
       if (editing && !nameStep.changed) {
         // Name only (or nothing): the session and its stats stay as they are.
@@ -695,7 +689,7 @@ function CustomSessionBuilderPage() {
       </div>
 
       <div className="flex-1 px-4 pb-48">
-        {!isTest && <ModeSwitch sim={sim} onChange={setSim} />}
+        {!isTest && <ModeSwitch sim={sim} onChange={(on) => { setSim(on); saveSimMode(on); }} />}
 
         <NameField value={customName} auto={autoName(blocks, isTest)} onChange={setCustomName} />
 
@@ -824,31 +818,16 @@ function CustomSessionBuilderPage() {
 // ─── Range or Sim ─────────────────────────────────────────────────────────────
 
 // Top of the builder. Range keeps Hit and Miss taps. Sim mode asks for carry
-// and offline on scored full swing blocks and works out hit or miss.
+// and offline on scored full swing blocks and works out hit or miss. Not
+// saved with the session: it's the last mode used, and can flip on any run.
 function ModeSwitch({ sim, onChange }: { sim: boolean; onChange: (on: boolean) => void }) {
   return (
     <div className="mt-3">
-      <div className="grid grid-cols-2 gap-1 rounded-full bg-muted p-1" role="tablist" aria-label="Where you're hitting">
-        {([false, true] as const).map((on) => (
-          <button
-            key={String(on)}
-            type="button"
-            role="tab"
-            aria-selected={sim === on}
-            onClick={() => onChange(on)}
-            className={cn(
-              "h-9 rounded-full type-chip transition-colors",
-              sim === on ? "bg-primary text-primary-foreground shadow-sm" : "text-muted-foreground",
-            )}
-          >
-            {on ? "Sim / launch monitor" : "Range"}
-          </button>
-        ))}
-      </div>
+      <SimSwitch full sim={sim} onChange={onChange} />
       <p className="mt-1.5 px-1 text-[13px] text-muted-foreground">
         {sim
-          ? "Scored full swing blocks ask for carry and offline from your sim. Hit or miss is worked out for you, and the end screen shows where your misses went."
-          : "Tap Hit or Miss on scored blocks. Switch to Sim if you hit into a launch monitor."}
+          ? "Scored full swing blocks ask for carry and offline from your sim. Hit or miss is worked out for you, and the end screen shows where your misses went. You can switch any time."
+          : "Tap Hit or Miss on scored blocks. Switch to Sim any time you hit into a launch monitor."}
       </p>
     </div>
   );

@@ -3,11 +3,13 @@ import { X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { SessionDrill } from "@/lib/drills";
 import { BlockList } from "@/components/SessionStart";
+import { SimSwitch } from "@/components/SimSwitch";
+import { saveSimMode, startSimMode } from "@/lib/simMode";
 
 // A quick look before a test or saved session starts: what it is, how long,
 // how it's scored and how you did last time, then Start or Not now. Pops out
-// with the same spring, dim and blur as the Start menu. Read only: nothing
-// here changes the setup.
+// with the same spring, dim and blur as the Start menu. Nothing here changes
+// the setup; Range or Sim only picks how the balls are recorded.
 
 export interface PreviewFact {
   label: string;
@@ -24,8 +26,23 @@ export interface PreviewData {
   // Small tag next to the eyebrow, such as "Free" or "Pro"
   tag?: string;
   blocks?: SessionDrill[];
+  // Show the Range or Sim switch (sessions with blocks Sim can measure)
+  simSwitch?: boolean;
   startLabel?: string;
   onStart: () => void;
+}
+
+// Kept as the last mode used, which is what Start opens with.
+function PreviewSim({ blocks }: { blocks: SessionDrill[] }) {
+  const [sim, setSim] = useState(() => startSimMode(blocks));
+  return (
+    <div className="mb-3">
+      <SimSwitch full sim={sim} onChange={(on) => { setSim(on); saveSimMode(on); }} />
+      <p className="mt-1.5 px-1 text-[13px] text-muted-foreground">
+        {sim ? "Type carry and offline for each scored ball." : "Tap Hit or Miss for each scored ball."} You can switch any time.
+      </p>
+    </div>
+  );
 }
 
 export function PreviewSheet({ data, onClose }: { data: PreviewData | null; onClose: () => void }) {
@@ -113,6 +130,7 @@ export function PreviewSheet({ data, onClose }: { data: PreviewData | null; onCl
         </div>
 
         <div className="border-t border-border px-5 pt-3 pb-4">
+          {d.simSwitch && <PreviewSim blocks={d.blocks ?? []} />}
           <button
             type="button"
             onClick={() => { d.onStart(); onClose(); }}

@@ -8,7 +8,8 @@ import { BlockPreview, StartButtons } from "@/components/SessionStart";
 import { PreviewSheet, minutesLabel, roughMinutes, type PreviewData } from "@/components/PreviewSheet";
 import { loadRunMode, type RunMode } from "@/lib/runMode";
 import { SimReport } from "@/components/SimEntry";
-import { allSimShots, type BlockShots } from "@/lib/simShots";
+import { allSimShots, simReady, type BlockShots } from "@/lib/simShots";
+import { saveSimMode, startSimMode } from "@/lib/simMode";
 import { Bookmark, BookmarkCheck, Check, ChevronDown, ChevronRight, Flame, Gamepad2, Lock, Library, MoreHorizontal, Pencil, Plus, RotateCcw, Ruler, Share, Shuffle, Sparkles, Star, Trash2, Trophy, Zap } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { Button } from "@/components/ui/button";
@@ -84,7 +85,7 @@ import { NavCard, SOFT_TILE } from "@/components/NavCard";
 import { LibraryLink, useLibrarySave } from "@/components/library/LibraryButtons";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { useIsAdmin } from "@/lib/library";
-import { holedLine, passed, passLine, scoredShotsLine, scoredResults, shortBallsOf, type BlockTaps, type SavedBlockScore, type SavedBlockScores } from "@/lib/blockScores";
+import { ballsScored, holedLine, passed, passLine, scoredShotsLine, scoredResults, shortBallsOf, type BlockTaps, type SavedBlockScore, type SavedBlockScores } from "@/lib/blockScores";
 
 export const Route = createFileRoute("/practice")({
   validateSearch: (search: Record<string, unknown>) => ({
@@ -134,6 +135,7 @@ interface RunState {
   shareCode?: string; // link code when started from a shared session
   sourceId?: string;  // saved session (favorite) id, so scored results can show on its card
   taps?: BlockTaps;   // scored blocks: Hit / Miss taps per block id
+  sim?: boolean;      // Range (off) or Sim for the next balls, flipped any time
   shots?: BlockShots; // Sim mode: carry and offline per ball, per block id
   checked?: string[]; // Checklist mode: blocks checked off
 }
@@ -323,6 +325,8 @@ const FOCUS_LABEL: Record<PlanFocus, string> = {
 
 // ─── Page ────────────────────────────────────────────────────────────────────
 
+const SESSION_COUNT_KEY = "range-rat:session-count";
+
 function PracticePage() {
   const { start, shared, run: runId, open, plan: planFromLink, usual } = Route.useSearch();
   const { isPro } = useAuth();
@@ -496,6 +500,16 @@ function PracticePage() {
     return () => window.removeEventListener("focus", reloadFavorites);
   }, []);
 
+  // The last known count puts Your sessions in its spot right away, so the
+  // cards don't jump under a thumb when the sessions finish loading.
+  const [rememberedCount] = useState(() => {
+    try { return Number(localStorage.getItem(SESSION_COUNT_KEY)) || 0; } catch { return 0; }
+  });
+  useEffect(() => {
+    if (!favoritesLoaded) return;
+    try { localStorage.setItem(SESSION_COUNT_KEY, String(favorites.length)); } catch {}
+  }, [favoritesLoaded, favorites.length]);
+
   const autoFavorites = favorites.filter((f) => f.sessionInput !== null);
   const customSessions = favorites.filter((f) => f.sessionInput === null);
 
@@ -613,7 +627,7 @@ function PracticePage() {
       .then((s) => {
         if (!s) { toast.error("That shared session isn't available."); return; }
         setDone(null);
-        setRun({ blocks: s.blocks, index: 0, label: s.name, source: "shared", goal: "shared", shareCode: shared });
+        setRun({ blocks: s.blocks, index: 0, label: s.name, source: "shared", goal: "shared", shareCode: shared, sim: startSimMode(s.blocks) });
         track("session_started", { area: "range", goal: "shared", bucket: null });
         track("shared_session_started", { blocks: s.blocks.length, code: shared });
       })
@@ -623,7 +637,7 @@ function PracticePage() {
 
   const startFavorite = (fav: Favorite, source: RunSource) => {
     setDone(null);
-    setRun({ blocks: drillsToBlocks(fav.session), index: 0, label: fav.name, source, goal: source, sourceId: fav.id });
+    setRun({ blocks: drillsToBlocks(fav.session), index: 0, label: fav.name, source, goal: source, sourceId: fav.id, sim: startSimMode(fav.session) });
     track("session_started", { area: "range", goal: source, bucket: null });
     saveUsual({ kind: "favorite", id: fav.id, label: fav.name });
   };
@@ -782,6 +796,8 @@ function PracticePage() {
         onIndexChange={(i) => setRun((r) => (r ? { ...r, index: i } : r))}
         taps={run.taps}
         onTapsChange={(id, t) => setRun((r) => (r ? { ...r, taps: { ...r.taps, [id]: t } } : r))}
+        sim={run.sim ?? startSimMode(run.blocks)}
+        onSimChange={(on) => { saveSimMode(on); setRun((r) => (r ? { ...r, sim: on } : r)); }}
         shots={run.shots}
         onShotsChange={(id, list) => setRun((r) => (r ? { ...r, shots: { ...r.shots, [id]: list } } : r))}
         checked={run.checked}
@@ -807,7 +823,7 @@ function PracticePage() {
     return (
       <AreaPickerView
         onPick={(area) => setAreaView(area)}
-        sessionCount={favorites.length}
+        sessionCount={favoritesLoaded ? favorites.length : rememberedCount}
         onSessions={() => {
           // Open My Sessions if there are custom sessions, else Saved if there are saves
           setAreaView("range");
@@ -1431,7 +1447,7 @@ function RangeCompletionView({
         )}
 
         {/* Sim mode: where the misses went across the logged balls */}
-        <SimReport shots={allSimShots(done.scores)} />
+        <SimReport shots={allSimShots(done.scores)} scoredBalls={ballsScored(done.scores)} />
 
         {done.focus && usedForYou && (
           <p className="mt-5 inline-flex items-center gap-1.5 rounded-full border border-gold-border bg-gold-bg px-3 py-1.5 text-[13px] font-semibold text-gold">
@@ -1549,6 +1565,27 @@ function AreaPickerView({ onPick, sessionCount, onSessions }: {
   const isAdmin = useIsAdmin();
   const { isPro } = useAuth();
   const [randomLocked, setRandomLocked] = useState(false);
+
+  // Saved and My Sessions live inside the range builder; this row makes them findable.
+  // The one navy card on the screen, like the Combine card on the Test tab.
+  // First card once there is a session to open, otherwise below the areas.
+  const sessionsCard = (
+    <button
+      type="button"
+      onClick={onSessions}
+      className="flex min-h-[68px] w-full items-center gap-3 rounded-[22px] bg-primary px-4 py-3 text-left shadow-[0_12px_30px_-14px_rgba(13,45,90,0.5)] transition"
+    >
+      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[11px] bg-white/10">
+        <Star className="h-4 w-4 text-white" />
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block type-card-sm text-white">{YOUR_SESSIONS.label}</span>
+        <span className="mt-0.5 block truncate text-[13px] leading-snug text-white/70">{YOUR_SESSIONS.sub(sessionCount)}</span>
+      </span>
+      <ChevronRight className="h-5 w-5 shrink-0 text-white/70" />
+    </button>
+  );
+
   return (
     <AppShell>
       <div className="pb-16">
@@ -1558,6 +1595,8 @@ function AreaPickerView({ onPick, sessionCount, onSessions }: {
         </div>
 
         <div className="mt-5 space-y-2.5">
+          {sessionCount > 0 && sessionsCard}
+
           {PRACTICE_AREAS.map(({ key, Icon, label, sub }) => (
             <NavCard
               key={key}
@@ -1569,22 +1608,7 @@ function AreaPickerView({ onPick, sessionCount, onSessions }: {
             />
           ))}
 
-          {/* Saved and My Sessions live inside the range builder; this row makes them findable.
-              The one navy card on the screen, like the Combine card on the Test tab. */}
-          <button
-            type="button"
-            onClick={onSessions}
-            className="flex min-h-[68px] w-full items-center gap-3 rounded-[22px] bg-primary px-4 py-3 text-left shadow-[0_12px_30px_-14px_rgba(13,45,90,0.5)] transition"
-          >
-            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[11px] bg-white/10">
-              <Star className="h-4 w-4 text-white" />
-            </span>
-            <span className="min-w-0 flex-1">
-              <span className="block type-card-sm text-white">{YOUR_SESSIONS.label}</span>
-              <span className="mt-0.5 block truncate text-[13px] leading-snug text-white/70">{YOUR_SESSIONS.sub(sessionCount)}</span>
-            </span>
-            <ChevronRight className="h-5 w-5 shrink-0 text-white/70" />
-          </button>
+          {sessionCount === 0 && sessionsCard}
 
           {/* Random Practice was only on the Games list. Same compact card as the
               areas above; free accounts get the Pro modal on tap. */}
@@ -2244,6 +2268,7 @@ function sessionPreview(fav: Favorite, eyebrow: string, mode: RunMode, history: 
     ],
     history: scoreHistoryText(fav.id, history),
     blocks: fav.session,
+    simSwitch: fav.session.some(simReady),
     startLabel: mode === "checklist" ? "Start checklist" : "Start guided",
     onStart,
   };

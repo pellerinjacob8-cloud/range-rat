@@ -8,6 +8,9 @@ import { totalBalls } from "@/lib/practicePlan";
 import { parseChallengeScore } from "@/lib/customTests";
 import { useYardRounding } from "@/lib/yardRounding";
 import { ruleTag, shortTag } from "@/lib/shortGame";
+import { simReady } from "@/lib/simShots";
+import { saveSimMode, startSimMode } from "@/lib/simMode";
+import { SimSwitch } from "@/components/SimSwitch";
 
 // Public page opened from a shared session link. No sign-in needed (listed
 // with the auth routes in __root.tsx). "Run this session" opens it in
@@ -32,11 +35,13 @@ function SharedSessionPage() {
   const [state, setState] = useState<"loading" | "missing" | "ready">("loading");
   const [, roundYds] = useYardRounding();
   const [shared, setShared] = useState<SharedSession | null>(null);
+  // Range or Sim is the opener's pick, kept on the phone through signup.
+  const [sim, setSim] = useState(false);
 
   useEffect(() => {
     let live = true;
     loadSharedSession(code)
-      .then((s) => { if (!live) return; setShared(s); setState(s ? "ready" : "missing"); })
+      .then((s) => { if (!live) return; setShared(s); setSim(startSimMode(s?.blocks)); setState(s ? "ready" : "missing"); })
       .catch(() => { if (live) setState("missing"); });
     return () => { live = false; };
   }, [code]);
@@ -100,7 +105,6 @@ function SharedSessionPage() {
             <p className="mt-2 text-center text-[15px] font-semibold">{shared.name}</p>
             <p className="mt-1 text-center text-[15px] text-muted-foreground tabular-nums">
               {shared.blocks.length} block{shared.blocks.length !== 1 ? "s" : ""} · {balls} balls
-              {shared.blocks.some((b) => b.sim && b.score) ? " · Sim mode" : ""}
             </p>
 
             <ol className="mt-6 rounded-2xl border border-border bg-card divide-y divide-border">
@@ -142,6 +146,11 @@ function SharedSessionPage() {
             <div className="flex-1" />
 
             <div className="pt-6 pb-10">
+              {!isTest && shared.blocks.some(simReady) && (
+                <div className="mb-3">
+                  <SimSwitch full sim={sim} onChange={(on) => { setSim(on); saveSimMode(on); }} />
+                </div>
+              )}
               <button
                 type="button"
                 onClick={runIt}

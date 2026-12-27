@@ -1,6 +1,6 @@
 import type { PracticeBlock } from "./practicePlan";
 import { shortTitle } from "./shortGame";
-import { isSimBlock, parseSimShots, type BlockShots, type SimShot } from "./simShots";
+import { alignShots, isSimBlock, parseSimShots, type BlockShots, type SimShot } from "./simShots";
 
 // Scored blocks in custom sessions. While a block runs, each tap is kept in
 // order as a string ("h" for a hit, "m" for a miss) so Undo can drop the last
@@ -91,14 +91,15 @@ export interface SavedBlockScore {
   need: number;
   balls: number;
   putts?: number; // streak blocks: every putt it took
-  // Sim mode: every ball as logged (target, carry, offline, result), kept
-  // for stats over time. Only when every tap has a logged ball behind it.
+  // Sim mode: every logged ball (target, carry, offline, result), kept for
+  // stats over time. Fewer than the block's balls when some were hit in
+  // Range mode; hits and misses above always count every ball.
   sim?: SimShot[];
 }
 
 export interface SavedBlockScores {
   source?: string; // the saved session (favorite) id it was run from
-  mode?: "sim";    // run in Sim mode (launch monitor numbers typed by hand)
+  mode?: "sim";    // at least one ball logged in Sim mode (numbers typed by hand)
   blocks: SavedBlockScore[];
   // Balls from putting and chipping blocks in this session (saved from
   // 2026-12-09), so Profile can split Balls hit into range, putting and
@@ -129,17 +130,18 @@ export function passed(b: SavedBlockScore): boolean {
 
 // Scored blocks the golfer actually tapped, in run order. A scored block left
 // untouched (skipped with Next) doesn't count toward "Passed X of Y".
-// Sim mode blocks add their logged balls, when there is one for every tap
-// (a score typed in Checklist mode has none).
+// Balls logged in Sim mode are added; Range balls in the same block only count
+// as hits and misses (a score typed in Checklist mode has no logged balls).
 export function scoredResults(blocks: PracticeBlock[], taps: BlockTaps | undefined, shots?: BlockShots): SavedBlockScore[] {
   const out: SavedBlockScore[] = [];
   for (const b of blocks) {
     const tapped = taps?.[b.id] ?? "";
     const t = tallyOf(b, tapped);
     if (!t || (t.putts ?? t.hits + t.misses) === 0) continue;
-    const logged = isSimBlock(b) ? shots?.[b.id] : undefined;
-    const sim = logged && logged.length > 0 && logged.length === tapped.length ? logged : undefined;
-    out.push({ ...savedScoreOf(b, t), ...(sim ? { sim } : {}) });
+    const sim = isSimBlock(b)
+      ? alignShots(shots?.[b.id], tapped.length).filter((s): s is SimShot => s !== null)
+      : [];
+    out.push({ ...savedScoreOf(b, t), ...(sim.length ? { sim } : {}) });
   }
   return out;
 }
@@ -151,6 +153,11 @@ export function scoredShotsLine(blocks: SavedBlockScore[]): string {
   const balls = blocks.reduce((n, b) => n + b.balls, 0);
   const pct = balls ? Math.round((hits / balls) * 100) : 0;
   return `Scored shots: ${hits} of ${balls} · ${pct}%`;
+}
+
+// Balls tapped or logged across the scored blocks.
+export function ballsScored(blocks: SavedBlockScore[]): number {
+  return blocks.reduce((n, b) => n + (b.putts ?? b.hits + b.misses), 0);
 }
 
 // "Holed 14 of 20" across the putting blocks scored on makes (not lag or
