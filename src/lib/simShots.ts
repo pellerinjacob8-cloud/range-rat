@@ -1,7 +1,7 @@
 import type { PracticeBlock } from "./practicePlan";
 import { classifyMonitorShot, summarize, type ShotResult, type TestShot } from "./tests";
 
-// Sim mode (launch monitor) for custom sessions. Scored full swing blocks
+// Sim mode (launch monitor), a switch on any session. Scored full swing blocks
 // take a carry and offline number per ball, typed by hand. Hit or miss comes
 // from the same math as the Stock Club Test: in when the ball finishes inside
 // the block's circle around the target, otherwise named by the bigger miss.
@@ -9,15 +9,32 @@ import { classifyMonitorShot, summarize, type ShotResult, type TestShot } from "
 // pass marks and saving work the same as Range mode.
 
 export type SimShot = TestShot;
-export type BlockShots = Record<string, SimShot[]>;
+// Per block, lined up with its taps: the logged shot for a Sim ball, null for
+// a ball tapped Hit or Miss in Range mode. May be shorter than the taps when
+// the latest balls were Range balls.
+export type BallShots = (SimShot | null)[];
+export type BlockShots = Record<string, BallShots>;
 
 // Older scored blocks have no circle. Sim mode uses the builder's default.
 export const SIM_DEFAULT_RADIUS = 5;
 
-// Blocks that use the carry and offline entry: scored full swing blocks in a
-// Sim mode session. Streak (pressure) blocks are putting only.
-export function isSimBlock(b: PracticeBlock | undefined): boolean {
-  return !!b && !!b.sim && !!b.score && !b.short && !b.score.streak;
+type AimBlock = Pick<PracticeBlock, "score" | "short" | "yards" | "random">;
+
+// Blocks that can use the carry and offline entry: scored full swing blocks.
+// Streak (pressure) blocks are putting only.
+export function isSimBlock(b: AimBlock | undefined): boolean {
+  return !!b && !!b.score && !b.short && !b.score.streak;
+}
+
+// Sim also needs something to measure against: a target yardage, a random
+// number or a fairway. Without one the block keeps Hit and Miss.
+export function simReady(b: AimBlock | undefined): boolean {
+  return isSimBlock(b) && (!!b!.yards || !!b!.random || !!b!.score?.fairway);
+}
+
+// The block's shots with one entry per tap, Range balls as null.
+export function alignShots(shots: BallShots | undefined, taps: number): BallShots {
+  return Array.from({ length: taps }, (_, i) => shots?.[i] ?? null);
 }
 
 export function simRadius(b: PracticeBlock): number {

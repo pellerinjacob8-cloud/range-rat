@@ -143,7 +143,8 @@ export function MissGrid({ misses, hits, lineOnly }: { misses: TestSummary["miss
 
 // End of session report in Sim mode: where the misses went, the pattern line
 // ("Most misses went short (5 of 9)."), one tip, and carry and offline numbers.
-export function SimReport({ shots }: { shots: SimShot[] }) {
+// Sim balls only: `scoredBalls` is every scored ball, Range ones included.
+export function SimReport({ shots, scoredBalls }: { shots: SimShot[]; scoredBalls: number }) {
   if (shots.length === 0) return null;
   const s = simSummary(shots);
   const pattern = missPattern(s.misses);
@@ -177,7 +178,11 @@ export function SimReport({ shots }: { shots: SimShot[] }) {
           ))}
         </div>
       )}
-      <p className="mt-3 text-[13px] text-muted-foreground">From {shots.length} logged {shots.length === 1 ? "ball" : "balls"} in scored blocks.</p>
+      <p className="mt-3 text-[13px] text-muted-foreground">
+        {scoredBalls > shots.length
+          ? `Covers the ${shots.length} sim ${shots.length === 1 ? "ball" : "balls"} out of ${scoredBalls} scored.`
+          : `From ${shots.length} sim ${shots.length === 1 ? "ball" : "balls"} in scored blocks.`}
+      </p>
     </div>
   );
 }

@@ -37,8 +37,8 @@ export interface PracticeBlock {
   yards?: number;     // target carry in yards from a custom session
   random?: RandomSpec; // random block: a new target every ball
   short?: ShortSpec;   // putting or chipping block from a custom session
-  // Sim mode (launch monitor) session: scored full swing blocks take a carry
-  // and offline number per ball, and hit or miss is worked out from them.
+  // Built in Sim mode before 2026-12-27. Range or Sim is now picked per run;
+  // this is only the opening guess until a first choice (startSimMode).
   sim?: boolean;
   // Wedge blocks: shown as "Wedge" with a pick of the golfer's own wedges.
   // Each option carries its own cue and target, so the numbers follow the

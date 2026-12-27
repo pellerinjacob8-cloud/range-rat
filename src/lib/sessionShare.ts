@@ -52,7 +52,7 @@ function cleanBlock(raw: unknown, i: number): PracticeBlock | null {
     ...(cleanYards(b.yards) ?? {}),
     ...(cleanRandom(b.random) ?? {}),
     ...(cleanShort(b.short) ?? {}),
-    // Sim mode travels with the share, so the receiver logs carry and offline too.
+    // Only on links sent before 2026-12-27. The opener picks Range or Sim now.
     ...(b.sim === true ? { sim: true } : {}),
   };
 }
@@ -96,12 +96,11 @@ export async function shareSession(
   const code = newShareCode();
   const sender = cleanFirstName(senderFirstName);
   const title = name.trim().slice(0, 80) || "Range session";
-  const payload = blocks.slice(0, MAX_BLOCKS).map(({ section, club, balls, unit, cue, detail, aid, score, yards, random, short, sim }) => ({
+  const payload = blocks.slice(0, MAX_BLOCKS).map(({ section, club, balls, unit, cue, detail, aid, score, yards, random, short }) => ({
     section, club, balls, unit, cue, ...(detail ? { detail } : {}), ...(aid ? { aid } : {}), ...(score ? { score } : {}),
     ...(yards ? { yards } : {}),
     ...(random ? { random: withoutSeed(random) } : {}),
     ...(short ? { short } : {}),
-    ...(sim ? { sim: true } : {}),
   }));
   const saved = insertSharedSession(code, sender, title, payload).then(() => true, () => false);
   const url = sessionShareUrl(window.location.origin, code) + (opts?.query ? `?${opts.query}` : "");

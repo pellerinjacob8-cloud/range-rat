@@ -8,7 +8,8 @@ import { BlockPreview, StartButtons } from "@/components/SessionStart";
 import { PreviewSheet, minutesLabel, roughMinutes, type PreviewData } from "@/components/PreviewSheet";
 import { loadRunMode, type RunMode } from "@/lib/runMode";
 import { SimReport } from "@/components/SimEntry";
-import { allSimShots, type BlockShots } from "@/lib/simShots";
+import { allSimShots, simReady, type BlockShots } from "@/lib/simShots";
+import { saveSimMode, startSimMode } from "@/lib/simMode";
 import { Bookmark, BookmarkCheck, Check, ChevronDown, ChevronRight, Flame, Gamepad2, Lock, Library, MoreHorizontal, Pencil, Plus, RotateCcw, Ruler, Share, Shuffle, Sparkles, Star, Trash2, Trophy, Zap } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { Button } from "@/components/ui/button";
@@ -84,7 +85,7 @@ import { NavCard, SOFT_TILE } from "@/components/NavCard";
 import { LibraryLink, useLibrarySave } from "@/components/library/LibraryButtons";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { useIsAdmin } from "@/lib/library";
-import { holedLine, passed, passLine, scoredShotsLine, scoredResults, shortBallsOf, type BlockTaps, type SavedBlockScore, type SavedBlockScores } from "@/lib/blockScores";
+import { ballsScored, holedLine, passed, passLine, scoredShotsLine, scoredResults, shortBallsOf, type BlockTaps, type SavedBlockScore, type SavedBlockScores } from "@/lib/blockScores";
 
 export const Route = createFileRoute("/practice")({
   validateSearch: (search: Record<string, unknown>) => ({
@@ -134,6 +135,7 @@ interface RunState {
   shareCode?: string; // link code when started from a shared session
   sourceId?: string;  // saved session (favorite) id, so scored results can show on its card
   taps?: BlockTaps;   // scored blocks: Hit / Miss taps per block id
+  sim?: boolean;      // Range (off) or Sim for the next balls, flipped any time
   shots?: BlockShots; // Sim mode: carry and offline per ball, per block id
   checked?: string[]; // Checklist mode: blocks checked off
 }
@@ -625,7 +627,7 @@ function PracticePage() {
       .then((s) => {
         if (!s) { toast.error("That shared session isn't available."); return; }
         setDone(null);
-        setRun({ blocks: s.blocks, index: 0, label: s.name, source: "shared", goal: "shared", shareCode: shared });
+        setRun({ blocks: s.blocks, index: 0, label: s.name, source: "shared", goal: "shared", shareCode: shared, sim: startSimMode(s.blocks) });
         track("session_started", { area: "range", goal: "shared", bucket: null });
         track("shared_session_started", { blocks: s.blocks.length, code: shared });
       })
@@ -635,7 +637,7 @@ function PracticePage() {
 
   const startFavorite = (fav: Favorite, source: RunSource) => {
     setDone(null);
-    setRun({ blocks: drillsToBlocks(fav.session), index: 0, label: fav.name, source, goal: source, sourceId: fav.id });
+    setRun({ blocks: drillsToBlocks(fav.session), index: 0, label: fav.name, source, goal: source, sourceId: fav.id, sim: startSimMode(fav.session) });
     track("session_started", { area: "range", goal: source, bucket: null });
     saveUsual({ kind: "favorite", id: fav.id, label: fav.name });
   };
@@ -794,6 +796,8 @@ function PracticePage() {
         onIndexChange={(i) => setRun((r) => (r ? { ...r, index: i } : r))}
         taps={run.taps}
         onTapsChange={(id, t) => setRun((r) => (r ? { ...r, taps: { ...r.taps, [id]: t } } : r))}
+        sim={run.sim ?? startSimMode(run.blocks)}
+        onSimChange={(on) => { saveSimMode(on); setRun((r) => (r ? { ...r, sim: on } : r)); }}
         shots={run.shots}
         onShotsChange={(id, list) => setRun((r) => (r ? { ...r, shots: { ...r.shots, [id]: list } } : r))}
         checked={run.checked}
@@ -1443,7 +1447,7 @@ function RangeCompletionView({
         )}
 
         {/* Sim mode: where the misses went across the logged balls */}
-        <SimReport shots={allSimShots(done.scores)} />
+        <SimReport shots={allSimShots(done.scores)} scoredBalls={ballsScored(done.scores)} />
 
         {done.focus && usedForYou && (
           <p className="mt-5 inline-flex items-center gap-1.5 rounded-full border border-gold-border bg-gold-bg px-3 py-1.5 text-[13px] font-semibold text-gold">
@@ -2264,6 +2268,7 @@ function sessionPreview(fav: Favorite, eyebrow: string, mode: RunMode, history: 
     ],
     history: scoreHistoryText(fav.id, history),
     blocks: fav.session,
+    simSwitch: fav.session.some(simReady),
     startLabel: mode === "checklist" ? "Start checklist" : "Start guided",
     onStart,
   };
