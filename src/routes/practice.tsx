@@ -323,6 +323,8 @@ const FOCUS_LABEL: Record<PlanFocus, string> = {
 
 // ─── Page ────────────────────────────────────────────────────────────────────
 
+const SESSION_COUNT_KEY = "range-rat:session-count";
+
 function PracticePage() {
   const { start, shared, run: runId, open, plan: planFromLink, usual } = Route.useSearch();
   const { isPro } = useAuth();
@@ -495,6 +497,16 @@ function PracticePage() {
     window.addEventListener("focus", reloadFavorites);
     return () => window.removeEventListener("focus", reloadFavorites);
   }, []);
+
+  // The last known count puts Your sessions in its spot right away, so the
+  // cards don't jump under a thumb when the sessions finish loading.
+  const [rememberedCount] = useState(() => {
+    try { return Number(localStorage.getItem(SESSION_COUNT_KEY)) || 0; } catch { return 0; }
+  });
+  useEffect(() => {
+    if (!favoritesLoaded) return;
+    try { localStorage.setItem(SESSION_COUNT_KEY, String(favorites.length)); } catch {}
+  }, [favoritesLoaded, favorites.length]);
 
   const autoFavorites = favorites.filter((f) => f.sessionInput !== null);
   const customSessions = favorites.filter((f) => f.sessionInput === null);
@@ -807,7 +819,7 @@ function PracticePage() {
     return (
       <AreaPickerView
         onPick={(area) => setAreaView(area)}
-        sessionCount={favorites.length}
+        sessionCount={favoritesLoaded ? favorites.length : rememberedCount}
         onSessions={() => {
           // Open My Sessions if there are custom sessions, else Saved if there are saves
           setAreaView("range");
@@ -1549,6 +1561,27 @@ function AreaPickerView({ onPick, sessionCount, onSessions }: {
   const isAdmin = useIsAdmin();
   const { isPro } = useAuth();
   const [randomLocked, setRandomLocked] = useState(false);
+
+  // Saved and My Sessions live inside the range builder; this row makes them findable.
+  // The one navy card on the screen, like the Combine card on the Test tab.
+  // First card once there is a session to open, otherwise below the areas.
+  const sessionsCard = (
+    <button
+      type="button"
+      onClick={onSessions}
+      className="flex min-h-[68px] w-full items-center gap-3 rounded-[22px] bg-primary px-4 py-3 text-left shadow-[0_12px_30px_-14px_rgba(13,45,90,0.5)] transition"
+    >
+      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[11px] bg-white/10">
+        <Star className="h-4 w-4 text-white" />
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block type-card-sm text-white">{YOUR_SESSIONS.label}</span>
+        <span className="mt-0.5 block truncate text-[13px] leading-snug text-white/70">{YOUR_SESSIONS.sub(sessionCount)}</span>
+      </span>
+      <ChevronRight className="h-5 w-5 shrink-0 text-white/70" />
+    </button>
+  );
+
   return (
     <AppShell>
       <div className="pb-16">
@@ -1558,6 +1591,8 @@ function AreaPickerView({ onPick, sessionCount, onSessions }: {
         </div>
 
         <div className="mt-5 space-y-2.5">
+          {sessionCount > 0 && sessionsCard}
+
           {PRACTICE_AREAS.map(({ key, Icon, label, sub }) => (
             <NavCard
               key={key}
@@ -1569,22 +1604,7 @@ function AreaPickerView({ onPick, sessionCount, onSessions }: {
             />
           ))}
 
-          {/* Saved and My Sessions live inside the range builder; this row makes them findable.
-              The one navy card on the screen, like the Combine card on the Test tab. */}
-          <button
-            type="button"
-            onClick={onSessions}
-            className="flex min-h-[68px] w-full items-center gap-3 rounded-[22px] bg-primary px-4 py-3 text-left shadow-[0_12px_30px_-14px_rgba(13,45,90,0.5)] transition"
-          >
-            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[11px] bg-white/10">
-              <Star className="h-4 w-4 text-white" />
-            </span>
-            <span className="min-w-0 flex-1">
-              <span className="block type-card-sm text-white">{YOUR_SESSIONS.label}</span>
-              <span className="mt-0.5 block truncate text-[13px] leading-snug text-white/70">{YOUR_SESSIONS.sub(sessionCount)}</span>
-            </span>
-            <ChevronRight className="h-5 w-5 shrink-0 text-white/70" />
-          </button>
+          {sessionCount === 0 && sessionsCard}
 
           {/* Random Practice was only on the Games list. Same compact card as the
               areas above; free accounts get the Pro modal on tap. */}
