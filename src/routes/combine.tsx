@@ -7,6 +7,7 @@ import { loadProfileName } from "@/lib/profile";
 import { toast } from "sonner";
 import { Check, ChevronLeft, ChevronRight, Link2, Repeat2, Share, Trophy, Zap } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
+import { StartBar } from "@/components/StartBar";
 import { cn } from "@/lib/utils";
 import { MONTHLY_PRICE } from "@/lib/pricing";
 import { saveActiveMarker, clearActiveSession } from "@/lib/active-session";
@@ -169,7 +170,7 @@ function CombineLobby({ onStart, isPro, monitor, onMonitorChange }: { onStart: (
 
   return (
     <AppShell showBack>
-      <div className="pb-28">
+      <div className="pb-14">
         <p className="pt-2 text-muted-foreground type-label">Benchmark</p>
         <h1 className="mt-2 type-title">
           Range Rat<br />Combine
@@ -292,18 +293,15 @@ function CombineLobby({ onStart, isPro, monitor, onMonitorChange }: { onStart: (
       </div>
 
       {/* CTA */}
-      <div className="fixed inset-x-0 z-40 bg-gradient-to-t from-background via-background/95 to-transparent"
-           style={{ bottom: "calc(68px + env(safe-area-inset-bottom))" }}>
-        <div className="mx-auto w-full max-w-[430px] px-4 pt-6 pb-4">
-          <button
-            type="button"
-            onClick={onStart}
-            className="h-14 w-full rounded-[14px] bg-primary text-primary-foreground active:opacity-90 type-button"
-          >
-            {attempts.length === 0 ? "Start Combine" : "New Attempt"}
-          </button>
-        </div>
-      </div>
+      <StartBar>
+        <button
+          type="button"
+          onClick={onStart}
+          className="h-14 w-full rounded-[14px] bg-primary text-primary-foreground active:opacity-90 type-button"
+        >
+          {attempts.length === 0 ? "Start Combine" : "New Attempt"}
+        </button>
+      </StartBar>
       <ProModal
         open={showPro}
         onClose={() => setShowPro(false)}
@@ -613,7 +611,7 @@ function ResultsView({ attempt, isPro, onDone }: { attempt: CombineAttempt; isPr
 
   return (
     <AppShell showBack>
-      <div className="pb-28">
+      <div className="pb-14">
         <p className="pt-2 text-muted-foreground type-label">Results</p>
 
         {/* Overall score */}
@@ -713,18 +711,15 @@ function ResultsView({ attempt, isPro, onDone }: { attempt: CombineAttempt; isPr
       </div>
 
       {/* CTA */}
-      <div className="fixed inset-x-0 z-40 bg-gradient-to-t from-background via-background/95 to-transparent"
-           style={{ bottom: "calc(68px + env(safe-area-inset-bottom))" }}>
-        <div className="mx-auto w-full max-w-[430px] px-4 pt-6 pb-4">
-          <button
-            type="button"
-            onClick={onDone}
-            className="h-14 w-full rounded-[14px] bg-primary text-primary-foreground active:opacity-90 type-button"
-          >
-            Done
-          </button>
-        </div>
-      </div>
+      <StartBar>
+        <button
+          type="button"
+          onClick={onDone}
+          className="h-14 w-full rounded-[14px] bg-primary text-primary-foreground active:opacity-90 type-button"
+        >
+          Done
+        </button>
+      </StartBar>
       <ProModal
         open={showPro}
         onClose={() => setShowPro(false)}

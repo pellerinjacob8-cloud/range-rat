@@ -52,7 +52,7 @@ export function AppShell({ children, showBack = false, onBack, hideTabBar = fals
   const OtherIcon = onProfile ? User : Menu;
 
   return (
-    <div className="min-h-screen bg-background text-foreground flex flex-col">
+    <div data-menu-collapsed={collapsed} className="min-h-screen bg-background text-foreground flex flex-col">
       {/* The safe area padding lives on the sticky header, so its background
           covers the iPhone status bar while scrolling instead of the page
           showing through under the time and battery. */}
@@ -159,7 +159,7 @@ export function AppShell({ children, showBack = false, onBack, hideTabBar = fals
               aria-expanded={startOpen}
               className="rr-tabbar-start"
             >
-              <span className={cn("flex h-14 w-14 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-[0_10px_24px_-8px_rgba(13,45,90,0.6)] ring-4 transition-[box-shadow] duration-200", startOpen || collapsed ? "ring-transparent" : "ring-background")}>
+              <span className={cn("flex h-[63px] w-[63px] shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-[0_10px_24px_-8px_rgba(13,45,90,0.6)] ring-4 transition-[box-shadow] duration-200", startOpen || collapsed ? "ring-transparent" : "ring-background")}>
                 <Plus
                   className={cn("h-7 w-7 transition-transform duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)]", startOpen && "rotate-[135deg]")}
                   strokeWidth={2.4}

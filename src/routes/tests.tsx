@@ -20,6 +20,7 @@ import {
   type CustomRun, type CustomTest, type CustomTestAttempt,
 } from "@/lib/customTests";
 import { AppShell } from "@/components/AppShell";
+import { StartBar } from "@/components/StartBar";
 import { PUTTING_COMBINE, PUTTING_COMBINE_ID, PUTTING_TESTS, builtInTest, combineScore, isBuiltIn, pressurePutts, type BuiltInTest } from "@/lib/puttingTests";
 import { ProModal } from "@/components/ProModal";
 import { useAuth } from "@/context/AuthContext";
@@ -1208,7 +1209,7 @@ function SetupView({ testId, onBack, onStart }: { testId: TestId; onBack: () => 
 
   return (
     <AppShell showBack onBack={onBack}>
-      <div className="pb-36">
+      <div className="pb-14">
         <p className="pt-2 text-muted-foreground type-label">{def.focus}</p>
         <h1 className="mt-2 type-title">{def.name}</h1>
         <p className="mt-3 text-[15px] text-muted-foreground">{def.blurb}</p>
@@ -1308,7 +1309,7 @@ function SetupView({ testId, onBack, onStart }: { testId: TestId; onBack: () => 
         </div>
       </div>
 
-      <BottomBar>
+      <StartBar>
         <button
           type="button"
           disabled={!ready}
@@ -1317,7 +1318,7 @@ function SetupView({ testId, onBack, onStart }: { testId: TestId; onBack: () => 
         >
           Start test
         </button>
-      </BottomBar>
+      </StartBar>
     </AppShell>
   );
 }
