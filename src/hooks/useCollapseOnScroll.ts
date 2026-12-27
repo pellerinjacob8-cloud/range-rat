@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
-const DOWN_PX = 60; // scrolled down this far: collapse
+const DOWN_PX = 100; // scrolled down this far: collapse
 const UP_PX = 10;   // scrolled up this far: expand (a little slack for a resting thumb)
 const TOP_PX = 8;   // at the top: always expanded
 const SETTLE_MS = 400; // a new screen can jump to its saved scroll position

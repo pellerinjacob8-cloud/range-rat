@@ -12,6 +12,7 @@ import { allSimShots, simReady, type BlockShots } from "@/lib/simShots";
 import { saveSimMode, startSimMode } from "@/lib/simMode";
 import { Bookmark, BookmarkCheck, Check, ChevronDown, ChevronRight, Flame, Gamepad2, Lock, Library, MoreHorizontal, Pencil, Plus, RotateCcw, Ruler, Share, Shuffle, Sparkles, Star, Trash2, Trophy } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
+import { StartBar } from "@/components/StartBar";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -925,7 +926,7 @@ function PracticePage() {
   // ── Builder screen (driving range)
   return (
     <AppShell showBack onBack={() => setAreaView("picker")}>
-      <div className="pb-32 space-y-6">
+      <div className="pb-14 space-y-6">
         {/* Build / Saved / My Sessions tab switcher */}
         <div className="pt-2 grid grid-cols-3 gap-2">
           {(["build", "saved", "mine"] as const).map((tab) => {
@@ -1352,19 +1353,16 @@ function PracticePage() {
       </div>
 
       {practiceTab === "build" && (
-        <div className="fixed inset-x-0 z-40 bg-gradient-to-t from-background via-background/95 to-transparent"
-             style={{ bottom: "calc(68px + env(safe-area-inset-bottom))", backdropFilter: "blur(8px)" }}>
-          <div className="mx-auto w-full max-w-[430px] px-4 pt-6 pb-4">
-            <Button
-              size="lg"
-              disabled={plan.length === 0}
-              onClick={startPlan}
-              className="h-14 w-full rounded-[14px] type-button"
-            >
-              Start · {planBalls} balls
-            </Button>
-          </div>
-        </div>
+        <StartBar>
+          <Button
+            size="lg"
+            disabled={plan.length === 0}
+            onClick={startPlan}
+            className="h-14 w-full rounded-[14px] type-button"
+          >
+            <span>Start · {planBalls} <span className="text-[12px]">balls</span></span>
+          </Button>
+        </StartBar>
       )}
 
       <ProModal
@@ -1764,7 +1762,7 @@ function PuttingBuilder({
 
   return (
     <AppShell showBack onBack={onBack}>
-      <div className="pb-32 space-y-7">
+      <div className="pb-20 space-y-7">
         <div className="pt-2 pb-2">
           <p className="text-muted-foreground type-label">Putting Green</p>
           <h1 className="mt-1.5 type-title">Build your practice</h1>
@@ -1927,22 +1925,19 @@ function PuttingBuilder({
         </div>
       </div>
 
-      <div className="fixed inset-x-0 z-40 bg-gradient-to-t from-background via-background/95 to-transparent"
-           style={{ bottom: "calc(68px + env(safe-area-inset-bottom))", backdropFilter: "blur(8px)" }}>
-        <div className="mx-auto w-full max-w-[430px] px-4 pt-6 pb-4">
-          {!canGenerate && missingHint && (
-            <p className="mb-2 text-center text-[13px] font-medium text-muted-foreground">{missingHint}</p>
-          )}
-          <Button
-            size="lg"
-            disabled={!canGenerate}
-            onClick={generate}
-            className="h-14 w-full rounded-[14px] active:opacity-90 transition-opacity type-button"
-          >
-            Start Putting Practice
-          </Button>
-        </div>
-      </div>
+      <StartBar>
+        {!canGenerate && missingHint && (
+          <p className="mb-2 text-center text-[13px] font-medium text-muted-foreground">{missingHint}</p>
+        )}
+        <Button
+          size="lg"
+          disabled={!canGenerate}
+          onClick={generate}
+          className="h-14 w-full rounded-[14px] active:opacity-90 transition-opacity type-button"
+        >
+          Start Putting Practice
+        </Button>
+      </StartBar>
     </AppShell>
   );
 }

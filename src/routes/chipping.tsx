@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Check, ChevronRight, CircleDot, Flag, MapPin, Plus, RotateCcw, Trophy, UserRound, X } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
+import { StartBar } from "@/components/StartBar";
 import { cn } from "@/lib/utils";
 import { track } from "@/lib/trackEvent";
 import { loadProfileName } from "@/lib/profile";
@@ -220,7 +221,7 @@ function ChippingHome({ history, loaded, onStart, onUpDown }: {
 
   return (
     <AppShell showBack onBack={() => navigate({ to: "/practice" })}>
-      <div className="pb-36">
+      <div className="pb-14">
         <p className="pt-2 text-muted-foreground type-label">Around the green</p>
         <h1 className="mt-1.5 type-title">Chipping</h1>
         <p className="mt-2.5 text-[15px] text-muted-foreground">
@@ -344,7 +345,7 @@ function ChippingHome({ history, loaded, onStart, onUpDown }: {
         </div>
       </div>
 
-      <BottomBar>
+      <StartBar>
         <button
           type="button"
           onClick={() => onStart(config)}
@@ -352,7 +353,7 @@ function ChippingHome({ history, loaded, onStart, onUpDown }: {
         >
           Start {modeLabel(config.mode)}
         </button>
-      </BottomBar>
+      </StartBar>
     </AppShell>
   );
 }
@@ -625,7 +626,7 @@ function UpDownSetup({ initialPlayers, onBack, onStart }: { initialPlayers: numb
   const multi = names.length > 1;
   return (
     <AppShell showBack onBack={onBack}>
-      <div className="pb-36">
+      <div className="pb-14">
         <p className="pt-2 text-muted-foreground type-label">Chipping game</p>
         <h1 className="mt-1.5 type-title">Up and Down</h1>
         <p className="mt-2.5 text-[15px] text-muted-foreground">
@@ -705,7 +706,7 @@ function UpDownSetup({ initialPlayers, onBack, onStart }: { initialPlayers: numb
           </ul>
         </div>
       </div>
-      <BottomBar>
+      <StartBar>
         <button
           type="button"
           onClick={() => onStart(names, holes)}
@@ -713,7 +714,7 @@ function UpDownSetup({ initialPlayers, onBack, onStart }: { initialPlayers: numb
         >
           Tee off
         </button>
-      </BottomBar>
+      </StartBar>
     </AppShell>
   );
 }
