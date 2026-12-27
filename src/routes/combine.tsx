@@ -33,7 +33,6 @@ import {
   type DistanceControl,
 } from "@/lib/combine";
 import {
-  canStartCombine,
   challengeHeadline,
   challengeOutcome,
   clearChallenge,
@@ -55,8 +54,7 @@ export const Route = createFileRoute("/combine")({
 
 type Screen = "lobby" | "shot" | "results";
 
-// Free accounts can take one Combine (so a friend from a shared score can
-// try it); the lobby asks for Pro before a retake.
+// Free accounts can take the Combine as often as they like. The trend is Pro.
 function CombinePage() {
   const { isPro, loading } = useAuth();
   if (loading) return null;
@@ -161,14 +159,9 @@ function CombinePageInner({ isPro }: { isPro: boolean }) {
 function CombineLobby({ onStart, isPro, monitor, onMonitorChange }: { onStart: () => void; isPro: boolean; monitor: boolean; onMonitorChange: (on: boolean) => void }) {
   const navigate = useNavigate();
   const [attempts, setAttempts] = useState<CombineAttempt[]>(loadCombineAttempts);
-  // Free accounts wait for the database copy, so a Combine taken on another
-  // device still counts as their free one.
-  const [synced, setSynced] = useState(false);
-  useEffect(() => { syncCombineAttempts().then((a) => { setAttempts(a); setSynced(true); }); }, []);
+  useEffect(() => { syncCombineAttempts().then(setAttempts); }, []);
   const [showPro, setShowPro] = useState(false);
   const [challenge] = useState(() => loadChallenge());
-  const canStart = canStartCombine(isPro, attempts.length);
-  const checking = !isPro && !synced;
   const last     = attempts[attempts.length - 1];
   const pb       = attempts.length > 0
     ? Math.max(...attempts.map(a => a.overallScore))
@@ -184,9 +177,6 @@ function CombineLobby({ onStart, isPro, monitor, onMonitorChange }: { onStart: (
         <p className="mt-3 text-[15px] text-muted-foreground">
           33 standardized shots: wedges, irons, long game, driver. Same test every time.
         </p>
-        {!isPro && synced && attempts.length === 0 && (
-          <p className="mt-3 text-[15px] font-semibold text-primary">Your first Combine is free.</p>
-        )}
         {challenge && (
           <div className="mt-4 rounded-2xl border border-primary/30 bg-primary/5 p-4 flex items-center gap-3">
             <Trophy className="h-5 w-5 shrink-0 text-primary" />
@@ -266,8 +256,22 @@ function CombineLobby({ onStart, isPro, monitor, onMonitorChange }: { onStart: (
           </div>
         )}
 
-        {/* 10-session trend */}
-        {attempts.length > 1 && (
+        {/* 10-session trend (Pro). Free gets one quiet row, opened only by a tap. */}
+        {!isPro && attempts.length > 1 && (
+          <button
+            type="button"
+            onClick={() => setShowPro(true)}
+            className="mt-4 w-full rounded-2xl border border-gold-border bg-gold-bg p-4 flex items-center gap-3 text-left active:opacity-90"
+          >
+            <Zap className="h-5 w-5 shrink-0 text-gold" />
+            <span className="flex-1">
+              <span className="block type-item text-foreground">See your trend</span>
+              <span className="block text-[13px] text-muted-foreground">Pro charts every Combine over time.</span>
+            </span>
+            <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
+          </button>
+        )}
+        {isPro && attempts.length > 1 && (
           <div className="mt-4 rounded-2xl border border-border bg-card p-4">
             <p className="text-muted-foreground mb-3 type-label">Trend</p>
             <div className="h-[60px] flex items-end gap-1.5">
@@ -293,19 +297,18 @@ function CombineLobby({ onStart, isPro, monitor, onMonitorChange }: { onStart: (
         <div className="mx-auto w-full max-w-[430px] px-4 pt-6 pb-4">
           <button
             type="button"
-            disabled={checking}
-            onClick={() => (canStart ? onStart() : setShowPro(true))}
-            className="h-14 w-full rounded-[14px] bg-primary text-primary-foreground active:opacity-90 disabled:opacity-40 inline-flex items-center justify-center gap-2 type-button"
+            onClick={onStart}
+            className="h-14 w-full rounded-[14px] bg-primary text-primary-foreground active:opacity-90 type-button"
           >
-            {checking ? "Loading" : !canStart ? <><Zap className="h-4 w-4" /> Retake with Pro</> : attempts.length === 0 ? "Start Combine" : "New Attempt"}
+            {attempts.length === 0 ? "Start Combine" : "New Attempt"}
           </button>
         </div>
       </div>
       <ProModal
         open={showPro}
         onClose={() => setShowPro(false)}
-        feature="combine_retake"
-        reason="Your free Combine is done. Go Pro to retake it, track your trend, and beat your best."
+        feature="combine_trend"
+        reason="Pro charts every Combine over time, so you can see if practice is paying off."
       />
     </AppShell>
   );
@@ -647,7 +650,7 @@ function ResultsView({ attempt, isPro, onDone }: { attempt: CombineAttempt; isPr
 
         <ShareScore attempt={attempt} beat={challenge} />
 
-        {/* Free accounts: the one free Combine is done */}
+        {/* Free accounts: the trend is Pro */}
         {!isPro && (
           <button
             type="button"
@@ -656,8 +659,8 @@ function ResultsView({ attempt, isPro, onDone }: { attempt: CombineAttempt; isPr
           >
             <Zap className="h-5 w-5 shrink-0 text-gold" />
             <span className="flex-1">
-              <span className="block type-item text-foreground">Retake, track your trend, beat your best</span>
-              <span className="block text-[13px] text-muted-foreground">Retakes and Combine history are Pro. From {MONTHLY_PRICE}/mo.</span>
+              <span className="block type-item text-foreground">Is your score going up?</span>
+              <span className="block text-[13px] text-muted-foreground">Pro charts every Combine over time. From {MONTHLY_PRICE}/mo.</span>
             </span>
             <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
           </button>
@@ -725,8 +728,8 @@ function ResultsView({ attempt, isPro, onDone }: { attempt: CombineAttempt; isPr
       <ProModal
         open={showPro}
         onClose={() => setShowPro(false)}
-        feature="combine_retake"
-        reason="Go Pro to retake the Combine, track your trend, and beat your best."
+        feature="combine_trend"
+        reason="Pro charts every Combine over time, so you can see if practice is paying off."
       />
     </AppShell>
   );

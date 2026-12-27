@@ -31,7 +31,6 @@ import { saveActiveMarker, clearActiveSession, loadActiveMarker } from "@/lib/ac
 import { fetchPlayableBag, fetchYardages, type Club, type YardageMap } from "@/lib/db";
 import { sortForYardages } from "@/lib/clubOrder";
 import { loadCombineAttempts, syncCombineAttempts, type CombineAttempt } from "@/lib/combine";
-import { canStartCombine } from "@/lib/combineShare";
 import {
   TESTS, SET_SIZE, LADDER_RUNGS, RESULT_LABELS, ballsFor, ballsPerRung, isFullLength,
   testDef, passMark, defaultWindow, windowLabel, targetFor, ladderRungs,
@@ -457,7 +456,7 @@ function LobbyView({ attempts, isPro, onPick, onRunAgain, custom }: {
             title="Combines"
             sub={combineSub}
           >
-            <CombineCard attempts={combine} isPro={isPro} />
+            <CombineCard attempts={combine} />
             <div className="mt-2.5">
               <PuttingCombineCard
                 attempts={puttingCombine}
@@ -669,12 +668,11 @@ function SubRow({ id, open, onToggle, title, sub, divider = false, children }: {
   );
 }
 
-// The Combine opens its own screen; its lobby asks for Pro before a retake.
-function CombineCard({ attempts, isPro }: { attempts: CombineAttempt[]; isPro: boolean }) {
+// The Combine opens its own screen. Free to retake; its trend is Pro.
+function CombineCard({ attempts }: { attempts: CombineAttempt[] }) {
   const navigate = useNavigate();
   const last = attempts[attempts.length - 1];
   const best = attempts.length ? Math.max(...attempts.map((a) => a.overallScore)) : null;
-  const locked = !canStartCombine(isPro, attempts.length);
   return (
     <button
       type="button"
@@ -690,17 +688,10 @@ function CombineCard({ attempts, isPro }: { attempts: CombineAttempt[]; isPro: b
           <p className="mt-0.5 text-[13px] leading-snug text-white/70">
             {last
               ? `Last ${last.overallScore} · Best ${best}`
-              : isPro ? "33 shots, every club, out of 100" : "33 shots, every club. First one free."}
+              : "33 shots, every club, out of 100"}
           </p>
         </div>
-        {locked ? (
-          <span className="flex shrink-0 items-center gap-1 rounded-full border border-gold-border bg-gold-bg px-2 py-0.5">
-            <Zap className="h-3 w-3 text-gold" />
-            <span className="text-gold type-tag">Pro</span>
-          </span>
-        ) : (
-          <ChevronRight className="h-5 w-5 shrink-0 text-white/70" />
-        )}
+        <ChevronRight className="h-5 w-5 shrink-0 text-white/70" />
       </div>
     </button>
   );
