@@ -13,12 +13,14 @@ export type StartStep = "root" | "practice" | "play";
 interface StartSheetProps {
   open: boolean;
   step?: StartStep;
+  // The Start button is on the right (collapsed menu), so pop out of there.
+  fromRight?: boolean;
   onClose: () => void;
 }
 
 // The center Start button (and Home's two big buttons): pick Practice or
 // Play, then one tap to what you came to do.
-export function StartSheet({ open, step: initial = "root", onClose }: StartSheetProps) {
+export function StartSheet({ open, step: initial = "root", fromRight = false, onClose }: StartSheetProps) {
   const navigate = useNavigate();
   const [step, setStep] = useState<StartStep>(initial);
   const usual = useUsual(open);
@@ -68,6 +70,7 @@ export function StartSheet({ open, step: initial = "root", onClose }: StartSheet
       {/* Floats just above the Start button and grows out of it. */}
       <div
         data-shown={shown}
+        style={fromRight ? { transformOrigin: "calc(100% - 30px) 100%" } : undefined}
         className="rr-start-panel relative mx-3 mb-[calc(108px+env(safe-area-inset-bottom))] w-[calc(100%-24px)] max-w-[406px] max-h-[calc(100dvh-140px)] overflow-y-auto rounded-[28px] bg-background px-4 pt-4 pb-4 shadow-[0_24px_60px_-20px_rgba(0,0,0,0.45)]"
         onClick={(e) => e.stopPropagation()}
         role="dialog"

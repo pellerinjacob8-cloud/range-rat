@@ -381,6 +381,127 @@
   .rr-step-in { animation: none; }
 }
 
+/* Bottom menu (AppShell.tsx). Expanded it is a full width bar; scrolled down it
+   folds into a round button with the current tab's icon on the left, and the
+   Start button slides to the right. Everything is placed from the bottom edge
+   so the pieces meet exactly. */
+.rr-tabbar {
+  --safe: env(safe-area-inset-bottom, 0px);
+  --col: min(100vw, 430px);                      /* app column width */
+  --dot: 52px;                                   /* round button size */
+  --dot-b: max(16px, calc(var(--safe) - 6px));   /* round button to screen bottom */
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: calc(76px + var(--safe));
+  pointer-events: none; /* only the pieces take taps, never the gap between them */
+}
+/* A quick spring on the way in, with a very small overshoot. */
+.rr-tabbar[data-collapsed="true"] { --ease: cubic-bezier(0.34, 1.2, 0.64, 1); }
+
+.rr-tabbar-shell {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 0;
+  background: color-mix(in oklab, var(--background) 94%, transparent);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+  box-shadow: 0 0 0 1px var(--border), 0 0 0 0 transparent;
+  pointer-events: auto;
+  transition: left 300ms var(--ease), bottom 300ms var(--ease), width 300ms var(--ease),
+    height 300ms var(--ease), border-radius 300ms ease-out, box-shadow 300ms ease-out,
+    opacity 200ms ease-out, scale 120ms ease-out;
+}
+.rr-tabbar[data-collapsed="false"] .rr-tabbar-shell { scale: none; cursor: default; }
+.rr-tabbar[data-collapsed="true"] .rr-tabbar-shell {
+  left: calc(50% - var(--col) / 2 + 16px);
+  bottom: var(--dot-b);
+  width: var(--dot);
+  height: var(--dot);
+  border-radius: 26px;
+  box-shadow: 0 0 0 1px var(--border), 0 10px 24px -10px rgba(13, 45, 90, 0.45);
+}
+.rr-tabbar-other { opacity: 0; transition: opacity 160ms ease-out; }
+.rr-tabbar[data-collapsed="true"] .rr-tabbar-other { opacity: 1; }
+
+.rr-tabbar-row {
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  width: var(--col);
+  height: 100%;
+  margin-left: calc(var(--col) / -2);
+}
+/* Five equal slots: four tabs and Start in the middle. The icon's center is
+   51px above the safe area; collapsed it lands on the round button's center. */
+.rr-tabbar-tab {
+  position: absolute;
+  left: calc(var(--slot) * 20%);
+  bottom: calc(18px + var(--safe));
+  width: 20%;
+  height: 48px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 4px;
+  pointer-events: auto;
+  transition: transform 300ms var(--ease), opacity 200ms ease-out, scale 120ms ease-out;
+}
+.rr-tabbar-tab:active { opacity: 0.6; }
+.rr-tabbar-label { line-height: 16px; transition: opacity 140ms ease-out; }
+.rr-tabbar[data-collapsed="true"] .rr-tabbar-tab {
+  transform: translate(
+    calc(42px - (var(--slot) + 0.5) * var(--col) / 5),
+    calc(25px + var(--safe) - var(--dot-b))
+  );
+  pointer-events: none;
+}
+.rr-tabbar[data-collapsed="true"] .rr-tabbar-tab[data-active="false"] {
+  opacity: 0;
+  transition-duration: 300ms, 130ms, 120ms;
+}
+.rr-tabbar[data-collapsed="true"] .rr-tabbar-label { opacity: 0; }
+
+/* Start: a 56px circle with its label under it. The circle's center is 64px
+   above the safe area; collapsed it shrinks to match the round button. */
+.rr-tabbar-start {
+  position: absolute;
+  left: calc(50% - 28px);
+  bottom: calc(18px + var(--safe));
+  width: 56px;
+  height: 74px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  pointer-events: auto;
+  transform-origin: 50% 28px;
+  transition: transform 300ms var(--ease), opacity 200ms ease-out, scale 120ms ease-out;
+}
+.rr-tabbar-start:active { opacity: 0.8; }
+.rr-tabbar[data-collapsed="true"] .rr-tabbar-start {
+  transform: translate(calc(var(--col) / 2 - 42px), calc(38px + var(--safe) - var(--dot-b))) scale(0.93);
+}
+
+/* Start menu open: only the Start button (now an X) stays. */
+.rr-tabbar[data-start-open="true"] .rr-tabbar-shell,
+.rr-tabbar[data-start-open="true"] .rr-tabbar-tab { opacity: 0; pointer-events: none; }
+.rr-tabbar[data-start-open="true"] .rr-tabbar-label { opacity: 0; }
+
+@media (prefers-reduced-motion: reduce) {
+  .rr-tabbar-shell, .rr-tabbar-other, .rr-tabbar-tab, .rr-tabbar-label, .rr-tabbar-start,
+  .rr-tabbar[data-collapsed="true"] .rr-tabbar-tab[data-active="false"] { transition: none; }
+}
+
 /* Pro pop-up: slides up as a bottom sheet on phones, eases in as a centered
    card on wider screens. */
 .rr-pro-panel {

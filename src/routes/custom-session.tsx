@@ -1,7 +1,7 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
-import { ChevronDown, ChevronLeft, ChevronUp, Copy, Minus, Pencil, Plus, Search, Shuffle, Target, Trash2, X } from "lucide-react";
+import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Copy, GripVertical, Minus, Pencil, Plus, Search, Shuffle, Target, Trash2, X } from "lucide-react";
 import {
   FREE_CUSTOM_LIMIT, isAtCustomFreeLimit, loadFavoritesAsync, renameFavoriteAsync, replaceCustomSessionAsync, saveCustomSessionAsync,
   type Favorite,
@@ -23,6 +23,7 @@ import { Switch } from "@/components/ui/switch";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
 import { DispersionPicker, FairwayPicker } from "@/components/DispersionCircle";
 import { flyBall } from "@/lib/flyBall";
+import { CARD_SURFACE } from "@/components/NavCard";
 import { StartButtons } from "@/components/SessionStart";
 import { SimSwitch } from "@/components/SimSwitch";
 import { saveSimMode, startSimMode } from "@/lib/simMode";
@@ -85,6 +86,9 @@ const DialInContext = createContext<() => void>(() => {});
 
 // Range (simple) or Sim mode (launch monitor numbers on scored full swing blocks).
 const SimContext = createContext(false);
+
+// The edit sheet's rows already name each field, so the labels inside hide.
+const HideLabelsContext = createContext(false);
 
 function canonicalFor(id: string | undefined, name: string) {
   return CANONICAL_CLUBS.find((c) => c.id === id) ?? CANONICAL_CLUBS.find((c) => c.name === name);
@@ -412,7 +416,9 @@ function CustomSessionBuilderPage() {
   });
   const [draft, setDraft] = useState<BlockValue>(blankDraft);
   const [sheetOpen, setSheetOpen] = useState(false);
+  // The block open in the edit sheet, and the one just made with Add again.
   const [openKey, setOpenKey] = useState<string | null>(null);
+  const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [newestKey, setNewestKey] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const { isPro } = useAuth();
@@ -520,8 +526,9 @@ function CustomSessionBuilderPage() {
     launch(from, () => setPulse((n) => n + 1));
   };
 
-  // Add again: a copy right below, opened so the club is one tap to change.
-  const duplicate = (key: string, from: DOMRect | null) => {
+  // Add again: a copy right below. The edit sheet moves on to the copy, with
+  // its first detail open, so the club is one tap to change.
+  const duplicate = (key: string) => {
     if (blocks.length >= MAX_BLOCKS) {
       toast(`${MAX_BLOCKS} blocks is the most for one ${isTest ? "test" : "session"}. Keep it focused.`);
       return;
@@ -536,8 +543,8 @@ function CustomSessionBuilderPage() {
       return next;
     });
     setNewestKey(copyKey);
+    setCopiedKey(copyKey);
     setOpenKey(copyKey);
-    launch(from);
   };
 
   const update = (key: string, patch: Partial<BlockValue>) =>
@@ -558,12 +565,11 @@ function CustomSessionBuilderPage() {
     });
   };
 
-  const move = (index: number, dir: -1 | 1) =>
+  const move = (from: number, to: number) =>
     setBlocks((prev) => {
-      const to = index + dir;
-      if (to < 0 || to >= prev.length) return prev;
+      if (from === to || !prev[from] || to < 0 || to >= prev.length) return prev;
       const next = [...prev];
-      [next[index], next[to]] = [next[to], next[index]];
+      next.splice(to, 0, ...next.splice(from, 1));
       return next;
     });
 
@@ -662,6 +668,7 @@ function CustomSessionBuilderPage() {
   // there are blocks on screen.
   const openDialIn = () => {
     if (blocks.length === 0) { navigate({ to: "/dial-in" }); return; }
+    setOpenKey(null);
     toast("Your blocks here aren't saved yet.", {
       action: { label: "Go to Dial in", onClick: () => navigate({ to: "/dial-in" }) },
     });
@@ -720,27 +727,19 @@ function CustomSessionBuilderPage() {
             </p>
           </div>
         ) : (
-          <div className="mt-5 space-y-2">
-            {blocks.map((b, i) => (
-              <BlockCard
-                key={b.key}
-                index={i}
-                count={blocks.length}
-                block={b}
-                isNew={b.key === newestKey}
-                open={openKey === b.key}
-                onToggle={() => setOpenKey((k) => (k === b.key ? null : b.key))}
-                onChange={(patch) => update(b.key, patch)}
-                onRemove={() => remove(b.key)}
-                onDuplicate={(rect) => duplicate(b.key, rect)}
-                onMove={(dir) => move(i, dir)}
-                clubs={clubs}
-                aids={aids}
-                onAddAid={addAid}
-                forceScored={isTest}
-              />
-            ))}
-            <p className="pt-1 text-center text-[13px] text-muted-foreground">Tap a block to change it. Swipe left to remove.</p>
+          <div className="mt-5">
+            <BlockList
+              blocks={blocks}
+              newestKey={newestKey}
+              onOpen={(key) => { setCopiedKey(null); setOpenKey(key); }}
+              onChange={update}
+              onRemove={remove}
+              onMove={move}
+              forceScored={isTest}
+            />
+            <p className="pt-3 text-center text-[13px] text-muted-foreground">
+              Tap a block to change it. Swipe left to remove.{blocks.length > 1 && " Drag the handle to reorder."}
+            </p>
           </div>
         )}
       </div>
@@ -807,6 +806,20 @@ function CustomSessionBuilderPage() {
         onAddAid={addAid}
         forceScored={isTest}
         isTest={isTest}
+      />
+
+      <EditBlockSheet
+        block={blocks.find((b) => b.key === openKey) ?? null}
+        index={blocks.findIndex((b) => b.key === openKey)}
+        copied={!!openKey && openKey === copiedKey}
+        onClose={() => setOpenKey(null)}
+        onChange={update}
+        onRemove={remove}
+        onDuplicate={duplicate}
+        clubs={clubs}
+        aids={aids}
+        onAddAid={addAid}
+        forceScored={isTest}
       />
 
       <NameStepSheet
@@ -1041,43 +1054,443 @@ function AddBlockSheet({
   );
 }
 
-// ─── Block card (slim row, expands in place) ─────────────────────────────────
+// ─── Edit block sheet ─────────────────────────────────────────────────────────
 
-const SWIPE_DELETE = 96; // px
-
-function BlockCard({
-  index,
-  count,
+// Tap an added block: every detail on its own row, like a settings list. Tap a
+// row to change just that. Changes save as you go.
+function EditBlockSheet({
   block,
-  isNew,
-  open,
-  onToggle,
+  index,
+  copied,
+  onClose,
   onChange,
   onRemove,
   onDuplicate,
-  onMove,
   clubs,
   aids,
   onAddAid,
   forceScored,
 }: {
+  block: BuilderBlock | null;
   index: number;
-  count: number;
-  block: BuilderBlock;
-  isNew: boolean;
-  open: boolean;
-  onToggle: () => void;
-  onChange: (patch: Partial<BlockValue>) => void;
-  onRemove: () => void;
-  onDuplicate: (from: DOMRect | null) => void;
-  onMove: (dir: -1 | 1) => void;
+  copied: boolean; // just made with Add again
+  onClose: () => void;
+  onChange: (key: string, patch: Partial<BlockValue>) => void;
+  onRemove: (key: string) => void;
+  onDuplicate: (key: string) => void;
   clubs: ClubOption[];
   aids: string[];
   onAddAid: (name: string) => Promise<string | null>;
   forceScored: boolean;
 }) {
+  // Keeps the last block on screen while the sheet slides away.
+  const [last, setLast] = useState<{ block: BuilderBlock; index: number } | null>(null);
+  useEffect(() => { if (block) setLast({ block, index }); }, [block, index]);
+  const shown = block ? { block, index } : last;
+
+  return (
+    <Sheet open={!!block} onOpenChange={(o) => { if (!o) onClose(); }}>
+      <SheetContent
+        side="bottom"
+        overlayClassName="bg-black/40 backdrop-blur-[6px]"
+        onOpenAutoFocus={(e) => e.preventDefault()}
+        className="mx-auto flex max-h-[92dvh] max-w-[430px] flex-col gap-0 rounded-t-[28px] border-0 p-0 shadow-[0_-18px_50px_-20px_rgba(0,0,0,0.45)]"
+      >
+        {shown && (
+          <>
+            <div className="px-5 pt-5 pb-3">
+              <SheetTitle className="type-card">Block {shown.index + 1}</SheetTitle>
+              <SheetDescription className="mt-1 text-[13px] text-muted-foreground">
+                {copied ? "Copy added. Change what's different." : "Tap a detail to change it."}
+              </SheetDescription>
+            </div>
+            <div className="flex-1 overflow-y-auto px-5 pb-5">
+              <BlockRows
+                key={shown.block.key}
+                value={shown.block}
+                onChange={(patch) => onChange(shown.block.key, patch)}
+                startOpen={copied}
+                clubs={clubs}
+                aids={aids}
+                onAddAid={onAddAid}
+                forceScored={forceScored}
+              />
+              <button
+                type="button"
+                onClick={() => onDuplicate(shown.block.key)}
+                className="type-button mt-4 flex h-12 w-full items-center justify-center gap-2 rounded-[14px] border border-border bg-background text-primary active:bg-muted"
+              >
+                <Copy className="h-4 w-4" /> Add again
+              </button>
+              <button
+                type="button"
+                onClick={() => onRemove(shown.block.key)}
+                className="type-button mt-2 flex h-12 w-full items-center justify-center gap-2 rounded-[14px] text-destructive active:bg-muted"
+              >
+                <Trash2 className="h-4 w-4" /> Delete block
+              </button>
+            </div>
+            <div className="border-t border-border px-5 pt-3 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
+              <button
+                type="button"
+                onClick={onClose}
+                className="type-button h-14 w-full rounded-[14px] bg-primary text-primary-foreground active:opacity-90"
+              >
+                Done
+              </button>
+            </div>
+          </>
+        )}
+      </SheetContent>
+    </Sheet>
+  );
+}
+
+type RowKey = "club" | "yardage" | "distance" | "break" | "mode" | "range" | "balls" | "scoring" | "aim" | "more";
+
+function BlockRows({
+  value,
+  onChange,
+  startOpen,
+  clubs,
+  aids,
+  onAddAid,
+  forceScored,
+}: {
+  value: BlockValue;
+  onChange: (patch: Partial<BlockValue>) => void;
+  startOpen: boolean;
+  clubs: ClubOption[];
+  aids: string[];
+  onAddAid: (name: string) => Promise<string | null>;
+  forceScored: boolean;
+}) {
+  const [, roundYds] = useYardRounding();
+  const [openRow, setOpenRow] = useState<RowKey | null>(
+    !startOpen ? null : value.kind === "putt" ? "distance" : isRandom(value) ? "range" : "club",
+  );
+  const scored = value.scored || forceScored;
+  const oneShot = scored && value.oneShot && !isRandom(value);
+  const fairway = value.kind === "full" && value.aim === "fairway";
+  const target = hasTarget(value, clubs);
+  const options = value.kind === "chip" ? chipOptions(value, clubs) : optionsFor(value, clubs);
+
+  const rows: { key: RowKey; label: string; now: string; body: React.ReactNode }[] = [];
+  if (value.kind === "chip" || (value.kind === "full" && !value.random)) {
+    rows.push({
+      key: "club",
+      label: "Club",
+      now: value.club || ANY_CLUB,
+      body: (
+        <ClubGrid
+          options={options}
+          club={value.club}
+          onPick={(club) => { onChange(clubPatch(value.kind, club, clubs)); setOpenRow(null); }}
+        />
+      ),
+    });
+  }
+  if (target) {
+    rows.push({
+      key: "yardage",
+      label: "Yardage",
+      now: value.yards ? `${roundYds(value.yards)} yds` : "Not set",
+      body: <TargetFor value={value} onChange={onChange} clubs={clubs} />,
+    });
+  }
+  if (value.kind !== "full") {
+    rows.push({
+      key: "distance",
+      label: "Distance",
+      now: `${value.dist} ${distUnit(value.kind)}`,
+      body: <ShortDistance kind={value.kind} dist={value.dist} onChange={onChange} />,
+    });
+  }
+  if (value.kind === "putt") {
+    rows.push({
+      key: "break",
+      label: "Break",
+      now: BREAKS.find((b) => b.value === value.brk)?.label ?? "",
+      body: <BreakField value={value} onChange={(patch) => { onChange(patch); setOpenRow(null); }} />,
+    });
+  }
+  if (isRandom(value)) {
+    const random = {
+      value,
+      onMode: (rmode: "yardage" | "mix") => onChange({ rmode }),
+      onRange: (rmin: number, rmax: number) => onChange({ rmin, rmax }),
+      clubs,
+    };
+    rows.push(
+      { key: "mode", label: "Random", now: value.rmode === "mix" ? "Club and yardage" : "Yardage only", body: <RandomFields {...random} part="mode" /> },
+      {
+        key: "range",
+        label: "Range",
+        now: `${Math.min(value.rmin, value.rmax)} to ${Math.max(value.rmin, value.rmax)} yds`,
+        body: <RandomFields {...random} part="range" />,
+      },
+    );
+  }
+  if (!oneShot) {
+    rows.push({ key: "balls", label: "Balls", now: String(value.balls), body: <BallsField value={value} onChange={onChange} /> });
+  }
+  rows.push({
+    key: "scoring",
+    label: "Scoring",
+    now: !scored ? "Off" : oneShot ? "One shot" : `Pass ${needFor(value)} of ${value.balls}`,
+    body: (
+      // On a test there's no switch above, so the first field drops its line.
+      <div className={cn(forceScored && "[&>div>:first-child]:mt-0 [&>div>:first-child]:border-t-0 [&>div>:first-child]:pt-0")}>
+        <ScoreSwitch value={value} onChange={onChange} forceScored={forceScored} />
+        {scored && <ScoreFields value={value} onChange={onChange} />}
+      </div>
+    ),
+  });
+  if (scored) {
+    rows.push({
+      key: "aim",
+      label: value.kind !== "full" ? "Counts as a hit" : fairway ? "Fairway" : "Target circle",
+      now: value.kind === "putt"
+        ? value.lag ? `Inside ${LAG_CIRCLE_FT} ft` : "Holed"
+        : value.kind === "chip"
+          ? value.updown ? "Up and down" : `Inside ${value.chipCircle} ft`
+          : fairway
+            ? `${value.fw ?? DEFAULT_FAIRWAY} yds wide`
+            : value.radius ? `${value.radius} yds` : "None",
+      body: value.kind === "full"
+        ? <AimFields value={value} onChange={onChange} yards={target ? value.yards : undefined} />
+        : <ShortScoreFields value={value} onChange={onChange} />,
+    });
+  }
+  rows.push({
+    key: "more",
+    label: "Cue and tip",
+    now: value.focus || (value.tip || value.aid || value.target ? "Added" : "None"),
+    body: <MoreFields value={value} onChange={onChange} aids={aids} onAddAid={onAddAid} scored={scored} alwaysOpen />,
+  });
+
+  return (
+    <HideLabelsContext.Provider value={true}>
+      <div className={cn(CARD_SURFACE, "overflow-hidden")}>
+        {rows.map((r, i) => (
+          <EditRow
+            key={r.key}
+            label={r.label}
+            now={r.now}
+            first={i === 0}
+            open={openRow === r.key}
+            onToggle={() => setOpenRow((k) => (k === r.key ? null : r.key))}
+          >
+            {r.body}
+          </EditRow>
+        ))}
+      </div>
+    </HideLabelsContext.Provider>
+  );
+}
+
+function EditRow({ label, now, first, open, onToggle, children }: {
+  label: string; now: string; first: boolean; open: boolean; onToggle: () => void; children: React.ReactNode;
+}) {
   const ref = useRef<HTMLDivElement>(null);
-  const copyRef = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (open) ref.current?.scrollIntoView({ block: "nearest" });
+  }, [open]);
+  return (
+    <div ref={ref} className={cn(!first && "border-t border-border")}>
+      <button
+        type="button"
+        onClick={onToggle}
+        aria-expanded={open}
+        className="flex min-h-[54px] w-full items-center gap-3 px-4 py-3 text-left transition-colors active:bg-muted"
+      >
+        <span className="shrink-0 type-item">{label}</span>
+        <span className={cn("min-w-0 flex-1 truncate text-right text-[15px] tabular-nums", open ? "font-semibold text-primary" : "text-muted-foreground")}>{now}</span>
+        <ChevronRight className={cn("h-4 w-4 shrink-0 text-muted-foreground transition-transform duration-200 motion-reduce:transition-none", open && "rotate-90")} />
+      </button>
+      {open && <div className="px-4 pt-1 pb-4 animate-in fade-in duration-200">{children}</div>}
+    </div>
+  );
+}
+
+// ─── Block list (drag the handle to reorder) ─────────────────────────────────
+
+const LIST_GAP = 8; // px between cards
+
+interface Drag { key: string; from: number; to: number; dy: number; settling: boolean }
+
+function BlockList({
+  blocks,
+  newestKey,
+  onOpen,
+  onChange,
+  onRemove,
+  onMove,
+  forceScored,
+}: {
+  blocks: BuilderBlock[];
+  newestKey: string | null;
+  onOpen: (key: string) => void;
+  onChange: (key: string, patch: Partial<BlockValue>) => void;
+  onRemove: (key: string) => void;
+  onMove: (from: number, to: number) => void;
+  forceScored: boolean;
+}) {
+  const listRef = useRef<HTMLDivElement>(null);
+  const [drag, setDrag] = useState<Drag | null>(null);
+  // Where the drag began: finger and card centers in page coordinates, so the
+  // page can scroll under a long drag.
+  const start = useRef<{ key: string; from: number; pageY: number; clientY: number; centers: number[]; raf: number } | null>(null);
+  const settle = useRef(0);
+
+  useEffect(() => () => {
+    if (start.current) cancelAnimationFrame(start.current.raf);
+    window.clearTimeout(settle.current);
+  }, []);
+
+  const place = (): number => {
+    const s = start.current;
+    if (!s) return 0;
+    const dy = s.clientY + window.scrollY - s.pageY;
+    const center = s.centers[s.from] + dy;
+    let to = 0;
+    s.centers.forEach((c, i) => { if (Math.abs(c - center) < Math.abs(s.centers[to] - center)) to = i; });
+    setDrag({ key: s.key, from: s.from, to, dy, settling: false });
+    return to;
+  };
+
+  // Near the top bar or the footer the page scrolls along with the drag.
+  const autoScroll = () => {
+    const s = start.current;
+    if (!s) return;
+    const top = 130, bottom = window.innerHeight - 190;
+    const list = listRef.current?.getBoundingClientRect();
+    if (list && s.clientY < top && list.top < top) {
+      window.scrollBy(0, -8);
+      place();
+    } else if (list && s.clientY > bottom && list.bottom > bottom) {
+      window.scrollBy(0, 8);
+      place();
+    }
+    s.raf = requestAnimationFrame(autoScroll);
+  };
+
+  const onGripDown = (e: React.PointerEvent<HTMLButtonElement>, key: string, from: number) => {
+    if (drag || start.current || (e.pointerType === "mouse" && e.button !== 0)) return;
+    const rects = Array.from(listRef.current?.children ?? []).map((el) => el.getBoundingClientRect());
+    if (!rects[from]) return;
+    e.currentTarget.setPointerCapture(e.pointerId);
+    start.current = {
+      key, from,
+      pageY: e.clientY + window.scrollY,
+      clientY: e.clientY,
+      centers: rects.map((r) => r.top + r.height / 2 + window.scrollY),
+      raf: requestAnimationFrame(autoScroll),
+    };
+    place();
+  };
+
+  const onGripMove = (e: React.PointerEvent) => {
+    if (!start.current) return;
+    start.current.clientY = e.clientY;
+    place();
+  };
+
+  // Letting go slides the card into its slot, then the new order is kept.
+  const onGripUp = (cancelled: boolean) => {
+    const s = start.current;
+    if (!s) return;
+    cancelAnimationFrame(s.raf);
+    const to = cancelled ? s.from : place();
+    start.current = null;
+    setDrag({ key: s.key, from: s.from, to, dy: s.centers[to] - s.centers[s.from], settling: true });
+    settle.current = window.setTimeout(() => {
+      setDrag(null);
+      onMove(s.from, to);
+    }, 160);
+  };
+
+  const slot = (i: number): React.CSSProperties | undefined => {
+    if (!drag) return undefined;
+    if (i === drag.from) {
+      return {
+        transform: `translateY(${drag.dy}px)`,
+        transition: drag.settling ? "transform 150ms ease-out" : "none",
+        position: "relative",
+        zIndex: 5,
+      };
+    }
+    const h = (listRef.current?.children[drag.from] as HTMLElement | undefined)?.offsetHeight ?? 0;
+    const shift = i > drag.from && i <= drag.to ? -(h + LIST_GAP) : i < drag.from && i >= drag.to ? h + LIST_GAP : 0;
+    return { transform: `translateY(${shift}px)`, transition: "transform 180ms ease-out" };
+  };
+
+  return (
+    <div ref={listRef} className="flex flex-col" style={{ gap: LIST_GAP }}>
+      {blocks.map((b, i) => (
+        // The slide lives on this wrapper: the drop in animation owns the card's own transform.
+        <div key={b.key} style={slot(i)} className={cn("rounded-[14px]", drag?.key === b.key && "shadow-[0_14px_30px_-12px_rgba(0,0,0,0.35)]")}>
+          <BlockCard
+            index={i}
+            block={b}
+            isNew={b.key === newestKey}
+            onOpen={() => onOpen(b.key)}
+            onChange={(patch) => onChange(b.key, patch)}
+            onRemove={() => onRemove(b.key)}
+            forceScored={forceScored}
+            grip={blocks.length > 1 && (
+              <button
+                type="button"
+                aria-label={`Reorder block ${i + 1}. Drag, or use the up and down arrow keys.`}
+                // Dragging must never start the card's swipe to remove.
+                onTouchStart={(e) => e.stopPropagation()}
+                onPointerDown={(e) => onGripDown(e, b.key, i)}
+                onPointerMove={onGripMove}
+                onPointerUp={() => onGripUp(false)}
+                onPointerCancel={() => onGripUp(true)}
+                onContextMenu={(e) => e.preventDefault()}
+                onKeyDown={(e) => {
+                  if (e.key !== "ArrowUp" && e.key !== "ArrowDown") return;
+                  e.preventDefault();
+                  onMove(i, i + (e.key === "ArrowUp" ? -1 : 1));
+                }}
+                style={{ touchAction: "none", WebkitTouchCallout: "none" }}
+                className="-mr-1.5 flex h-10 w-9 shrink-0 cursor-grab select-none items-center justify-center text-muted-foreground active:cursor-grabbing"
+              >
+                <GripVertical className="h-5 w-5" />
+              </button>
+            )}
+          />
+        </div>
+      ))}
+    </div>
+  );
+}
+
+// ─── Block card (slim row, tap to edit) ──────────────────────────────────────
+
+const SWIPE_DELETE = 96; // px
+
+function BlockCard({
+  index,
+  block,
+  isNew,
+  onOpen,
+  onChange,
+  onRemove,
+  forceScored,
+  grip,
+}: {
+  index: number;
+  block: BuilderBlock;
+  isNew: boolean;
+  onOpen: () => void;
+  onChange: (patch: Partial<BlockValue>) => void;
+  onRemove: () => void;
+  forceScored: boolean;
+  grip: React.ReactNode;
+}) {
+  const ref = useRef<HTMLDivElement>(null);
   const [dx, setDx] = useState(0);
   const [settling, setSettling] = useState(false);
   const touch = useRef<{ x: number; y: number; horizontal: boolean | null } | null>(null);
@@ -1123,9 +1536,9 @@ function BlockCard({
     }
   };
 
-  const toggle = () => {
+  const tap = () => {
     if (moved.current) { moved.current = false; return; }
-    onToggle();
+    onOpen();
   };
 
   return (
@@ -1139,10 +1552,10 @@ function BlockCard({
         onTouchMove={onTouchMove}
         onTouchEnd={onTouchEnd}
         style={{ transform: `translateX(${dx}px)`, transition: settling ? "transform 180ms ease-out" : undefined, touchAction: "pan-y" }}
-        className={cn("relative rounded-[14px] border bg-card", open ? "border-primary/50" : "border-border")}
+        className="relative rounded-[14px] border border-border bg-card"
       >
         <div className="flex items-center gap-2 px-3 py-2.5">
-          <button type="button" onClick={toggle} aria-expanded={open} className="flex min-w-0 flex-1 items-center gap-2.5 py-1 text-left">
+          <button type="button" onClick={tap} aria-haspopup="dialog" className="flex min-w-0 flex-1 items-center gap-2.5 py-1 text-left">
             <span className="w-5 shrink-0 text-center font-stats text-[17px] text-muted-foreground">{index + 1}</span>
             {block.kind !== "full" ? (
               <>
@@ -1175,35 +1588,8 @@ function BlockCard({
           ) : (
             <MiniStepper value={block.balls} onChange={(n) => onChange(ballsPatch(block, n))} />
           )}
-          <button type="button" onClick={toggle} aria-label={open ? "Close block" : "Open block"} className="p-1 text-muted-foreground">
-            {open ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
-          </button>
+          {grip}
         </div>
-
-        {open && (
-          <div className="border-t border-border px-3.5 pb-3.5 animate-in fade-in slide-in-from-top-1 duration-200">
-            <BlockEditor value={block} onChange={onChange} clubs={clubs} aids={aids} onAddAid={onAddAid} forceScored={forceScored} compact />
-            <div className="mt-4 flex items-center gap-1">
-              <button
-                ref={copyRef}
-                type="button"
-                onClick={() => onDuplicate(copyRef.current?.getBoundingClientRect() ?? null)}
-                className="type-button inline-flex h-10 flex-1 items-center justify-center gap-1.5 rounded-[12px] border border-border bg-background text-primary active:bg-muted"
-              >
-                <Copy className="h-4 w-4" /> Add again
-              </button>
-              <button type="button" aria-label="Move block up" disabled={index === 0} onClick={() => onMove(-1)} className="h-10 w-10 flex items-center justify-center text-muted-foreground disabled:opacity-25">
-                <ChevronUp className="h-5 w-5" />
-              </button>
-              <button type="button" aria-label="Move block down" disabled={index === count - 1} onClick={() => onMove(1)} className="h-10 w-10 flex items-center justify-center text-muted-foreground disabled:opacity-25">
-                <ChevronDown className="h-5 w-5" />
-              </button>
-              <button type="button" aria-label="Remove block" onClick={onRemove} className="h-10 w-10 flex items-center justify-center text-muted-foreground active:text-destructive">
-                <Trash2 className="h-4 w-4" />
-              </button>
-            </div>
-          </div>
-        )}
       </div>
     </div>
   );
@@ -1282,10 +1668,109 @@ function Chip({ active, onClick, children, label, className }: { active: boolean
 }
 
 function Label({ children }: { children: React.ReactNode }) {
+  if (useContext(HideLabelsContext)) return null;
   return <p className="mt-4 mb-2 text-muted-foreground type-label">{children}</p>;
 }
 
-// ─── Block editor (Add block sheet and an open block card) ───────────────────
+// ─── Fields shared by the Add block sheet and the edit sheet ─────────────────
+
+// The bag's clubs, plus the block's own club if it has left the bag.
+function optionsFor(value: BlockValue, clubs: ClubOption[]): ClubOption[] {
+  return clubs.some((c) => c.name === value.club) || !value.club || value.club === ANY_CLUB
+    ? clubs
+    : [{ name: value.club, short: value.club }, ...clubs];
+}
+
+// Chipping: any club but driver, woods and putter.
+function chipOptions(value: BlockValue, clubs: ClubOption[]): ClubOption[] {
+  return optionsFor(value, clubs).filter((c) => !c.noTarget && c.group !== "driver" && c.group !== "woods");
+}
+
+// Picking a club for a full swing fills the target with its saved carry
+// (nothing saved: empty, ask for one).
+function clubPatch(kind: BlockKind, club: string, clubs: ClubOption[]): Partial<BlockValue> {
+  const opt = clubs.find((c) => c.name === club);
+  return kind === "full" ? { club, group: opt?.group, yards: opt?.carry } : { club, group: opt?.group };
+}
+
+function hasTarget(value: BlockValue, clubs: ClubOption[]): boolean {
+  return value.kind === "full" && !value.random && !!value.club && value.club !== ANY_CLUB
+    && !clubs.find((c) => c.name === value.club)?.noTarget;
+}
+
+function ClubGrid({ options, club, onPick }: { options: ClubOption[]; club: string; onPick: (club: string) => void }) {
+  return (
+    <div className="grid grid-cols-4 gap-1.5">
+      {[...options, { name: ANY_CLUB, short: "Any" }].map((c) => (
+        <button
+          key={c.name}
+          type="button"
+          onClick={() => onPick(c.name)}
+          aria-pressed={club === c.name}
+          aria-label={c.name}
+          className={cn(
+            "h-12 truncate rounded-[12px] border px-1 text-[15px] font-bold transition-colors",
+            club === c.name ? "border-primary bg-primary text-primary-foreground" : "border-border bg-background active:bg-muted",
+          )}
+        >
+          {c.short}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+function TargetFor({ value, onChange, clubs }: { value: BlockValue; onChange: (patch: Partial<BlockValue>) => void; clubs: ClubOption[] }) {
+  const opt = clubs.find((c) => c.name === value.club);
+  return (
+    <TargetField
+      yards={value.yards}
+      carry={opt?.carry}
+      typical={opt?.typical}
+      club={value.club}
+      onChange={(yards) => onChange({ yards })}
+    />
+  );
+}
+
+function BallsField({ value, onChange }: { value: BlockValue; onChange: (patch: Partial<BlockValue>) => void }) {
+  return (
+    <>
+      <Label>{isRandom(value) ? "Balls (one target each)" : "Balls"}</Label>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <BigStepper value={value.balls} onChange={(n) => onChange(ballsPatch(value, n))} label="balls" />
+        <div className="flex gap-1.5">
+          {BALL_CHIPS.map((n) => (
+            <Chip key={n} active={value.balls === n} onClick={() => onChange(ballsPatch(value, n))}>{n}</Chip>
+          ))}
+        </div>
+      </div>
+    </>
+  );
+}
+
+function ScoreSwitch({ value, onChange, forceScored }: { value: BlockValue; onChange: (patch: Partial<BlockValue>) => void; forceScored: boolean }) {
+  if (forceScored) return null; // tests: scoring is always on
+  return (
+    <label className="flex items-center justify-between gap-3">
+      <span>
+        <span className="block type-item">Score this block</span>
+        <span className="block text-[13px] text-muted-foreground">
+          {value.kind === "putt" ? "Tap Made or Miss on each putt." : "Tap Hit or Miss on each ball."}
+        </span>
+      </span>
+      <Switch
+        checked={value.scored}
+        onCheckedChange={(on) =>
+          onChange(on ? { scored: true, need: defaultNeed(value.balls), radius: value.radius ?? DEFAULT_RADIUS } : { scored: false })
+        }
+        aria-label="Score this block"
+      />
+    </label>
+  );
+}
+
+// ─── Block editor (Add block sheet) ──────────────────────────────────────────
 
 function BlockEditor({
   value,
@@ -1294,7 +1779,6 @@ function BlockEditor({
   aids,
   onAddAid,
   forceScored = false,
-  compact = false,
 }: {
   value: BlockValue;
   onChange: (patch: Partial<BlockValue>) => void;
@@ -1302,23 +1786,12 @@ function BlockEditor({
   aids: string[];
   onAddAid: (name: string) => Promise<string | null>;
   forceScored?: boolean; // tests: scoring is always on, so the switch is hidden
-  compact?: boolean;     // inside a block card: clubs scroll in one row
 }) {
   const scored = value.scored || forceScored;
-  // Picking a club fills the target with its saved carry (nothing saved: empty, ask for one).
-  const setClub = (club: string) => {
-    const opt = clubs.find((c) => c.name === club);
-    onChange({ club, group: opt?.group, yards: opt?.carry });
-  };
-  const clubOpt = clubs.find((c) => c.name === value.club);
-  const showTarget = !value.random && !!value.club && value.club !== ANY_CLUB && !clubOpt?.noTarget;
-  const options = clubs.some((c) => c.name === value.club) || !value.club || value.club === ANY_CLUB
-    ? clubs
-    : [{ name: value.club, short: value.club }, ...clubs];
+  const showTarget = hasTarget(value, clubs);
+  const chipClubs = chipOptions(value, clubs);
   const setRandom = (on: boolean) => onChange(on ? { random: true, oneShot: false } : { random: false });
 
-  // Chipping: any club but driver, woods and putter.
-  const chipClubs = options.filter((c) => !("noTarget" in c && c.noTarget) && c.group !== "driver" && c.group !== "woods");
   const setKind = (kind: BlockKind) => {
     if (kind === value.kind) return;
     if (kind === "putt") onChange({ kind, dist: DEFAULT_PUTT_FT, random: false });
@@ -1356,7 +1829,7 @@ function BlockEditor({
       {value.kind === "putt" ? (
         <PuttFields value={value} onChange={onChange} />
       ) : value.kind === "chip" ? (
-        <ChipFields value={value} onChange={onChange} clubs={chipClubs} compact={compact} />
+        <ChipFields value={value} onChange={onChange} clubs={chipClubs} />
       ) : (
       <>
       {/* Block type */}
@@ -1389,85 +1862,32 @@ function BlockEditor({
       <>
       {/* Club */}
       <Label>Club</Label>
-      {compact ? (
-        <div className="-mx-3.5 flex gap-1.5 overflow-x-auto px-3.5 pb-1">
-          {options.map((c) => (
-            <Chip key={c.name} active={value.club === c.name} onClick={() => setClub(c.name)} label={c.name}>{c.short}</Chip>
-          ))}
-          <Chip active={value.club === ANY_CLUB} onClick={() => setClub(ANY_CLUB)} label={ANY_CLUB}>Any</Chip>
-        </div>
-      ) : (
-        <div className="grid grid-cols-4 gap-1.5">
-          {[...options, { name: ANY_CLUB, short: "Any" }].map((c) => (
-            <button
-              key={c.name}
-              type="button"
-              onClick={() => setClub(c.name)}
-              aria-pressed={value.club === c.name}
-              aria-label={c.name}
-              className={cn(
-                "h-12 truncate rounded-[12px] border px-1 text-[15px] font-bold transition-colors",
-                value.club === c.name ? "border-primary bg-primary text-primary-foreground" : "border-border bg-background active:bg-muted",
-              )}
-            >
-              {c.short}
-            </button>
-          ))}
-        </div>
-      )}
+      <ClubGrid options={optionsFor(value, clubs)} club={value.club} onPick={(club) => onChange(clubPatch("full", club, clubs))} />
 
       {/* Target yardage */}
-      {showTarget && (
-        <TargetField
-          yards={value.yards}
-          carry={clubOpt?.carry}
-          typical={clubOpt?.typical}
-          club={value.club}
-          onChange={(yards) => onChange({ yards })}
-        />
-      )}
+      {showTarget && <TargetFor value={value} onChange={onChange} clubs={clubs} />}
       </>
       )}
       </>
       )}
 
       {/* Balls */}
-      {!(scored && value.oneShot && !isRandom(value)) && (
-        <>
-          <Label>{isRandom(value) ? "Balls (one target each)" : "Balls"}</Label>
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <BigStepper value={value.balls} onChange={(n) => onChange(ballsPatch(value, n))} label="balls" />
-            <div className="flex gap-1.5">
-              {BALL_CHIPS.map((n) => (
-                <Chip key={n} active={value.balls === n} onClick={() => onChange(ballsPatch(value, n))}>{n}</Chip>
-              ))}
-            </div>
-          </div>
-        </>
-      )}
+      {!(scored && value.oneShot && !isRandom(value)) && <BallsField value={value} onChange={onChange} />}
 
       {/* Score this block */}
       <div className="mt-4 rounded-[14px] border border-border bg-background px-3.5 py-3">
-        {forceScored ? (
-          <p className="type-item">Scoring</p>
-        ) : (
-          <label className="flex items-center justify-between gap-3">
-            <span>
-              <span className="block type-item">Score this block</span>
-              <span className="block text-[13px] text-muted-foreground">
-                {value.kind === "putt" ? "Tap Made or Miss on each putt." : "Tap Hit or Miss on each ball."}
-              </span>
-            </span>
-            <Switch
-              checked={value.scored}
-              onCheckedChange={(on) =>
-                onChange(on ? { scored: true, need: defaultNeed(value.balls), radius: value.radius ?? DEFAULT_RADIUS } : { scored: false })
-              }
-              aria-label="Score this block"
-            />
-          </label>
+        {forceScored && <p className="type-item">Scoring</p>}
+        <ScoreSwitch value={value} onChange={onChange} forceScored={forceScored} />
+        {scored && (
+          <>
+            <ScoreFields value={value} onChange={onChange} />
+            <div className="mt-3 border-t border-border pt-3">
+              {value.kind === "full"
+                ? <AimFields value={value} onChange={onChange} yards={showTarget ? value.yards : undefined} />
+                : <ShortScoreFields value={value} onChange={onChange} />}
+            </div>
+          </>
         )}
-        {scored && <ScoreFields value={value} onChange={onChange} yards={value.kind === "full" && showTarget ? value.yards : undefined} />}
       </div>
 
       <MoreFields value={value} onChange={onChange} aids={aids} onAddAid={onAddAid} scored={scored} />
@@ -1498,74 +1918,55 @@ function DistanceField({ value, onChange, unit, chips, label }: {
   );
 }
 
-function PuttFields({ value, onChange }: { value: BlockValue; onChange: (patch: Partial<BlockValue>) => void }) {
+function ShortDistance({ kind, dist, onChange }: { kind: "putt" | "chip"; dist: number; onChange: (patch: Partial<BlockValue>) => void }) {
   return (
-    <div className="animate-in fade-in duration-200">
-      <DistanceField
-        label="Distance"
-        unit={distUnit("putt")}
-        value={value.dist}
-        chips={PUTT_CHIPS_FT}
-        onChange={(n) => onChange({ dist: clampShort("putt", n) })}
-      />
-      <Label>Break</Label>
-      <div className="grid grid-cols-3 gap-1.5">
-        {BREAKS.map((b) => (
-          <Chip key={b.value} active={value.brk === b.value} onClick={() => onChange({ brk: b.value })} className="w-full px-1">
-            {b.label}
-          </Chip>
-        ))}
-      </div>
+    <DistanceField
+      label="Distance"
+      unit={distUnit(kind)}
+      value={dist}
+      chips={kind === "putt" ? PUTT_CHIPS_FT : CHIP_CHIPS_YDS}
+      onChange={(n) => onChange({ dist: clampShort(kind, n) })}
+    />
+  );
+}
+
+function BreakField({ value, onChange }: { value: BlockValue; onChange: (patch: Partial<BlockValue>) => void }) {
+  return (
+    <div className="grid grid-cols-3 gap-1.5">
+      {BREAKS.map((b) => (
+        <Chip key={b.value} active={value.brk === b.value} onClick={() => onChange({ brk: b.value })} className="w-full px-1">
+          {b.label}
+        </Chip>
+      ))}
     </div>
   );
 }
 
-function ChipFields({ value, onChange, clubs, compact }: {
-  value: BlockValue; onChange: (patch: Partial<BlockValue>) => void; clubs: ClubOption[]; compact: boolean;
+function PuttFields({ value, onChange }: { value: BlockValue; onChange: (patch: Partial<BlockValue>) => void }) {
+  return (
+    <div className="animate-in fade-in duration-200">
+      <ShortDistance kind="putt" dist={value.dist} onChange={onChange} />
+      <Label>Break</Label>
+      <BreakField value={value} onChange={onChange} />
+    </div>
+  );
+}
+
+function ChipFields({ value, onChange, clubs }: {
+  value: BlockValue; onChange: (patch: Partial<BlockValue>) => void; clubs: ClubOption[];
 }) {
-  const pick = (c: ClubOption | { name: string; group?: ClubGroup }) => onChange({ club: c.name, group: c.group });
-  const all = [...clubs, { name: ANY_CLUB, short: "Any" } as ClubOption];
   return (
     <div className="animate-in fade-in duration-200">
       <Label>Club</Label>
-      {compact ? (
-        <div className="-mx-3.5 flex gap-1.5 overflow-x-auto px-3.5 pb-1">
-          {all.map((c) => (
-            <Chip key={c.name} active={value.club === c.name} onClick={() => pick(c)} label={c.name}>{c.short}</Chip>
-          ))}
-        </div>
-      ) : (
-        <div className="grid grid-cols-4 gap-1.5">
-          {all.map((c) => (
-            <button
-              key={c.name}
-              type="button"
-              onClick={() => pick(c)}
-              aria-pressed={value.club === c.name}
-              aria-label={c.name}
-              className={cn(
-                "h-12 truncate rounded-[12px] border px-1 text-[15px] font-bold transition-colors",
-                value.club === c.name ? "border-primary bg-primary text-primary-foreground" : "border-border bg-background active:bg-muted",
-              )}
-            >
-              {c.short}
-            </button>
-          ))}
-        </div>
-      )}
-      <DistanceField
-        label="Distance"
-        unit={distUnit("chip")}
-        value={value.dist}
-        chips={CHIP_CHIPS_YDS}
-        onChange={(n) => onChange({ dist: clampShort("chip", n) })}
-      />
+      <ClubGrid options={clubs} club={value.club} onPick={(club) => onChange(clubPatch("chip", club, clubs))} />
+      <ShortDistance kind="chip" dist={value.dist} onChange={onChange} />
     </div>
   );
 }
 
 // Putting: holed or inside 3 ft. Chipping: a circle in feet, or up and down.
 function ShortScoreFields({ value, onChange }: { value: BlockValue; onChange: (patch: Partial<BlockValue>) => void }) {
+  const hideTitle = useContext(HideLabelsContext);
   const opts = value.kind === "putt"
     ? [
         { key: "make", label: "Holed", active: !value.lag, patch: { lag: false } },
@@ -1581,8 +1982,8 @@ function ShortScoreFields({ value, onChange }: { value: BlockValue; onChange: (p
     ? value.lag ? `Hit = finishes inside ${LAG_CIRCLE_FT} ft. Good for lag putts.` : "Hit = the putt drops."
     : value.updown ? "Hit = chip and one putt. Play each ball out." : `Hit = finishes inside ${value.chipCircle} ft.`;
   return (
-    <div className="mt-3 border-t border-border pt-3">
-      <p className="mb-2 type-item">Counts as a hit</p>
+    <div className="animate-in fade-in duration-200">
+      {!hideTitle && <p className="mb-2 type-item">Counts as a hit</p>}
       <div className={cn("grid gap-1.5", value.kind === "putt" ? "grid-cols-2" : "grid-cols-4")}>
         {opts.map((o) => (
           <Chip key={o.key} active={o.active} onClick={() => onChange(o.patch)} className="w-full px-1">{o.label}</Chip>
@@ -1600,11 +2001,13 @@ function RandomFields({
   onMode,
   onRange,
   clubs,
+  part,
 }: {
   value: BlockValue;
   onMode: (m: "yardage" | "mix") => void;
   onRange: (min: number, max: number) => void;
   clubs: ClubOption[];
+  part?: "mode" | "range"; // the edit sheet shows one half per row
 }) {
   const min = Math.min(value.rmin, value.rmax);
   const max = Math.max(value.rmin, value.rmax);
@@ -1618,6 +2021,7 @@ function RandomFields({
   const shortOf = (name: string) => clubs.find((c) => c.name === name)?.short ?? name;
   return (
     <div className="animate-in fade-in duration-200">
+      {part !== "range" && <>
       <Label>Mode</Label>
       <div className="grid grid-cols-2 gap-1.5">
         {([
@@ -1645,6 +2049,8 @@ function RandomFields({
         </button>
       )}
 
+      </>}
+      {part !== "mode" && <>
       <Label>Range</Label>
       <div className="grid grid-cols-3 gap-1.5">
         {RANDOM_PRESETS.map((p) => (
@@ -1676,6 +2082,7 @@ function RandomFields({
           Clubs: {mixList.map((c) => shortOf(c.name)).join(", ")}
         </p>
       )}
+      </>}
     </div>
   );
 }
@@ -1776,9 +2183,9 @@ function TargetField({
   );
 }
 
-// ─── Scoring: pass mark, one shot, dispersion circle ─────────────────────────
+// ─── Scoring: pass mark and one shot, then the target ────────────────────────
 
-function ScoreFields({ value, onChange, yards }: { value: BlockValue; onChange: (patch: Partial<BlockValue>) => void; yards?: number }) {
+function ScoreFields({ value, onChange }: { value: BlockValue; onChange: (patch: Partial<BlockValue>) => void }) {
   const oneShot = value.oneShot && !isRandom(value);
   const simMode = useContext(SimContext);
   const fairway = value.kind === "full" && value.aim === "fairway";
@@ -1815,61 +2222,63 @@ function ScoreFields({ value, onChange, yards }: { value: BlockValue; onChange: 
           </div>
         </div>
       )}
+    </div>
+  );
+}
 
-      {value.kind === "full" ? (
-        <div className="mt-3 border-t border-border pt-3">
-          <div className="mb-3 grid grid-cols-2 gap-1.5" role="radiogroup" aria-label="Target">
-            {(["green", "fairway"] as const).map((a) => {
-              const on = (value.aim ?? "green") === a;
-              return (
-                <button
-                  key={a}
-                  type="button"
-                  role="radio"
-                  aria-checked={on}
-                  onClick={() => onChange(a === "fairway" ? { aim: "fairway", fw: value.fw ?? DEFAULT_FAIRWAY } : { aim: "green", radius: value.radius ?? DEFAULT_RADIUS })}
-                  className={cn(
-                    "h-10 rounded-[12px] border type-chip transition-colors",
-                    on ? "border-primary bg-primary text-primary-foreground" : "border-border bg-background text-foreground active:bg-muted",
-                  )}
-                >
-                  {a === "green" ? "Green" : "Fairway"}
-                </button>
-              );
-            })}
-          </div>
-          {fairway ? (
-            <>
-              <FairwayPicker
-                width={value.fw ?? DEFAULT_FAIRWAY}
-                carry={value.carryOn ? carryWindow(value) : undefined}
-                onChange={(fw) => onChange({ fw })}
-              />
-              <label className="mt-3 flex items-center justify-between gap-3 border-t border-border pt-3">
-                <span>
-                  <span className="block type-item">Carry range</span>
-                  <span className="block text-[13px] text-muted-foreground">Optional. The carry has to land in the range too.</span>
-                </span>
-                <Switch
-                  checked={!!value.carryOn}
-                  onCheckedChange={(on) => onChange(on ? { carryOn: true, cmin: carryWindow(value).min, cmax: carryWindow(value).max } : { carryOn: false })}
-                  aria-label="Carry range"
-                />
-              </label>
-              {value.carryOn && (
-                <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
-                  <BigStepper value={carryWindow(value).min} onChange={(n) => onChange({ cmin: n })} label="shortest carry" max={400} step={5} />
-                  <span className="text-[15px] font-normal text-muted-foreground">to</span>
-                  <BigStepper value={carryWindow(value).max} onChange={(n) => onChange({ cmax: n })} label="longest carry" max={400} step={5} />
-                </div>
+// What counts as a hit on a full swing: a circle on the green, or a fairway.
+function AimFields({ value, onChange, yards }: { value: BlockValue; onChange: (patch: Partial<BlockValue>) => void; yards?: number }) {
+  const fairway = value.aim === "fairway";
+  return (
+    <div className="animate-in fade-in duration-200">
+      <div className="mb-3 grid grid-cols-2 gap-1.5" role="radiogroup" aria-label="Target">
+        {(["green", "fairway"] as const).map((a) => {
+          const on = (value.aim ?? "green") === a;
+          return (
+            <button
+              key={a}
+              type="button"
+              role="radio"
+              aria-checked={on}
+              onClick={() => onChange(a === "fairway" ? { aim: "fairway", fw: value.fw ?? DEFAULT_FAIRWAY } : { aim: "green", radius: value.radius ?? DEFAULT_RADIUS })}
+              className={cn(
+                "h-10 rounded-[12px] border type-chip transition-colors",
+                on ? "border-primary bg-primary text-primary-foreground" : "border-border bg-background text-foreground active:bg-muted",
               )}
-            </>
-          ) : (
-            <DispersionPicker radius={value.radius} yards={yards} onChange={(radius) => onChange({ radius })} />
+            >
+              {a === "green" ? "Green" : "Fairway"}
+            </button>
+          );
+        })}
+      </div>
+      {fairway ? (
+        <>
+          <FairwayPicker
+            width={value.fw ?? DEFAULT_FAIRWAY}
+            carry={value.carryOn ? carryWindow(value) : undefined}
+            onChange={(fw) => onChange({ fw })}
+          />
+          <label className="mt-3 flex items-center justify-between gap-3 border-t border-border pt-3">
+            <span>
+              <span className="block type-item">Carry range</span>
+              <span className="block text-[13px] text-muted-foreground">Optional. The carry has to land in the range too.</span>
+            </span>
+            <Switch
+              checked={!!value.carryOn}
+              onCheckedChange={(on) => onChange(on ? { carryOn: true, cmin: carryWindow(value).min, cmax: carryWindow(value).max } : { carryOn: false })}
+              aria-label="Carry range"
+            />
+          </label>
+          {value.carryOn && (
+            <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+              <BigStepper value={carryWindow(value).min} onChange={(n) => onChange({ cmin: n })} label="shortest carry" max={400} step={5} />
+              <span className="text-[15px] font-normal text-muted-foreground">to</span>
+              <BigStepper value={carryWindow(value).max} onChange={(n) => onChange({ cmax: n })} label="longest carry" max={400} step={5} />
+            </div>
           )}
-        </div>
+        </>
       ) : (
-        <ShortScoreFields value={value} onChange={onChange} />
+        <DispersionPicker radius={value.radius} yards={yards} onChange={(radius) => onChange({ radius })} />
       )}
     </div>
   );
@@ -1883,15 +2292,17 @@ function MoreFields({
   aids,
   onAddAid,
   scored,
+  alwaysOpen = false,
 }: {
   value: BlockValue;
   onChange: (patch: Partial<BlockValue>) => void;
   aids: string[];
   onAddAid: (name: string) => Promise<string | null>;
   scored: boolean;
+  alwaysOpen?: boolean; // the edit sheet's row already opens and closes it
 }) {
   const hasExtras = !!(value.focus || value.tip || value.aid || value.target);
-  const [open, setOpen] = useState(hasExtras);
+  const [open, setOpen] = useState(alwaysOpen || hasExtras);
   const [panel, setPanel] = useState<"none" | "drills" | "aids">("none");
   const [newAid, setNewAid] = useState("");
 
@@ -1911,8 +2322,8 @@ function MoreFields({
   const input = "w-full rounded-[10px] border border-border bg-background px-3 text-[15px] outline-none focus:border-primary placeholder:text-muted-foreground/50";
 
   return (
-    <div className="mt-3">
-      <button
+    <div className={alwaysOpen ? undefined : "mt-3"}>
+      {!alwaysOpen && <button
         type="button"
         onClick={() => setOpen((o) => !o)}
         aria-expanded={open}
@@ -1920,7 +2331,7 @@ function MoreFields({
       >
         <span>More{!open && <span className="font-semibold text-muted-foreground">: cue, tip, drill, aid</span>}</span>
         {open ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
-      </button>
+      </button>}
 
       {open && (
         <div className="space-y-2 animate-in fade-in duration-200">
