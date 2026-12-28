@@ -1,4 +1,4 @@
-import { CANONICAL_CLUBS, CIRCLE_SIZES, FINAL_TEST, FINAL_TEST_ID, MAX_FAIRWAY, MIN_FAIRWAY, type BlockScore, type CanonicalClub, type RandomSpec, type SessionDrill, type ShortSpec } from "./drills";
+import { CANONICAL_CLUBS, CIRCLE_SIZES, FINAL_TEST, FINAL_TEST_ID, MAX_FAIRWAY, MIN_FAIRWAY, type BlockScore, type CanonicalClub, type RandomSpec, type SessionDrill, type ShortSpec, type WedgeOption } from "./drills";
 import { cleanRandom, withoutSeed } from "./randomTargets";
 import { CHIP_CIRCLES_FT, cleanShort } from "./shortGame";
 import { phaseOf } from "./phases";
@@ -47,13 +47,7 @@ export interface PracticeBlock {
   wedgeGroup?: string;
 }
 
-export interface WedgeOption {
-  club: string;
-  label: string; // PW, GW, SW, LW
-  cue: string;
-  detail: string;
-  yards?: number;
-}
+export type { WedgeOption };
 
 export interface PlanOptions {
   length: PlanLength;
@@ -434,7 +428,7 @@ function scoringTarget(t: Template, club: ResolvedClub, yardages: Record<string,
 
 // The final test on Standard sessions. The club only depends on the bag, so
 // it stays the same from session to session.
-function finalTestBlock(level: PlanLevel, bag: BagClubLike[], yardages: Record<string, SwingYards>): PracticeBlock | null {
+export function finalTestBlock(level: PlanLevel, bag: BagClubLike[], yardages: Record<string, SwingYards>): PracticeBlock | null {
   const others = clubLadder(bag).clubs.filter((c) => canonicalFor({ id: c.id ?? "", name: c.name })?.id !== "driver");
   const club = resolveSlot("short-iron", level, bag, new Set()) ?? others[Math.floor(others.length / 2)];
   if (!club) return null;
@@ -625,6 +619,10 @@ function scoringLaps(blocks: PracticeBlock[], counts: number[]): PracticeBlock[]
 const WEDGE_LABEL: Record<string, string> = { pw: "PW", gw: "GW", sw: "SW", lw: "LW" };
 const WEDGE_ORDER = ["pw", "gw", "sw", "lw"];
 
+export function wedgeLabel(canonicalId: string): string | undefined {
+  return WEDGE_LABEL[canonicalId];
+}
+
 // The golfer's own pitching, gap, sand and lob wedges, in that order.
 function wedgesInBag(bag: BagClubLike[]): ResolvedClub[] {
   const out: ResolvedClub[] = [];
@@ -650,6 +648,10 @@ export function pickWedge(blocks: PracticeBlock[], index: number, club: string):
 }
 
 // Wedge targets come from the golfer's saved yardages for that club.
+export function wedgeYards(club: BagClubLike, yardages: Record<string, SwingYards>) {
+  return yardsFor(club, yardages);
+}
+
 function yardsFor(club: ResolvedClub, yardages: Record<string, SwingYards>) {
   const y = club.id ? yardages[club.id] : undefined;
   return {
@@ -923,6 +925,29 @@ export function cleanYards(raw: unknown): { yards: number } | null {
   return y >= 1 && y <= MAX_TARGET_YARDS ? { yards: y } : null;
 }
 
+// A stored Wedge pick: the golfer's wedges with a cue and target for each.
+// Kept only when the block's own club is one of them, so the runner can't
+// open on a club that isn't in the list.
+export function cleanWedges(raw: unknown, group: unknown, club: string): { wedges: WedgeOption[]; wedgeGroup?: string } | null {
+  if (!Array.isArray(raw)) return null;
+  const str = (v: unknown, max: number) => (typeof v === "string" ? v.trim().slice(0, max) : "");
+  const wedges = raw.slice(0, 8).flatMap((x): WedgeOption[] => {
+    if (!x || typeof x !== "object") return [];
+    const r = x as Record<string, unknown>;
+    const name = str(r.club, 40), cue = str(r.cue, 200);
+    if (!name || !cue) return [];
+    return [{ club: name, label: str(r.label, 40) || name, cue, detail: str(r.detail, 600), ...(cleanYards(r.yards) ?? {}) }];
+  });
+  if (wedges.length < 2 || !wedges.some((w) => w.club === club)) return null;
+  const g = str(group, 40);
+  return { wedges, ...(g ? { wedgeGroup: g } : {}) };
+}
+
+// What a block is called in a list: "Wedge" when the golfer picks which one.
+export function clubTitle(b: { club: string; wedges?: unknown[] }): string {
+  return b.wedges?.length ? "Wedge" : b.club;
+}
+
 // Blocks are stored in favorites as SessionDrill rows so the existing tables
 // keep working: cue goes in drillName, the tip in description.
 export function blocksToDrills(blocks: PracticeBlock[]): SessionDrill[] {
@@ -941,6 +966,7 @@ export function blocksToDrills(blocks: PracticeBlock[]): SessionDrill[] {
     ...(b.random ? { random: withoutSeed(b.random) } : {}),
     ...(b.short ? { short: b.short } : {}),
     ...(b.sim ? { sim: true } : {}),
+    ...(b.wedges?.length ? { wedges: b.wedges, ...(b.wedgeGroup ? { wedgeGroup: b.wedgeGroup } : {}) } : {}),
   }));
 }
 
@@ -971,6 +997,7 @@ export function drillsToBlocks(drills: SessionDrill[]): PracticeBlock[] {
       ...(cleanRandom(d.random) ?? {}),
       ...(cleanShort(d.short) ?? {}),
       ...(d.sim === true ? { sim: true } : {}),
+      ...(cleanWedges(d.wedges, d.wedgeGroup, club) ?? {}),
     };
   });
 }

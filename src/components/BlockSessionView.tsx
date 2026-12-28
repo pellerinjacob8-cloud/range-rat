@@ -13,7 +13,8 @@ import {
 } from "@/components/ui/alert-dialog";
 import { cn } from "@/lib/utils";
 import { FINAL_TEST_ID } from "@/lib/drills";
-import type { PracticeBlock } from "@/lib/practicePlan";
+import { MIN_ACTIVITY_BALLS } from "@/lib/activity";
+import { clubTitle, type PracticeBlock } from "@/lib/practicePlan";
 import { hitSoFar, tallyOf, tapsForScore, type BlockTaps } from "@/lib/blockScores";
 import { BallSlots } from "@/components/BallSlots";
 import { loadRunMode, saveRunMode, type RunMode } from "@/lib/runMode";
@@ -610,6 +611,11 @@ export function BlockSessionView({ blocks, index, onIndexChange, taps, onTapsCha
               </span>
             </div>
           )}
+          {ballsHit < MIN_ACTIVITY_BALLS && (
+            <p className="text-[13px] text-muted-foreground">
+              A session needs {MIN_ACTIVITY_BALLS} balls to count on your calendar and streak.{asksBalls ? " Add the ones you hit above." : ""}
+            </p>
+          )}
           <AlertDialogFooter className="grid grid-cols-2 gap-2 sm:grid sm:space-x-0">
             {ballsHit > 0 && (
               <button
@@ -743,7 +749,7 @@ function ChecklistView({
                   <span className="min-w-0 flex-1">
                     <span className="flex items-baseline gap-2">
                       <span className={cn("truncate type-item", isDone && "text-muted-foreground line-through decoration-2")}>
-                        {b.short ? shortTag(b.short) : b.random ? (b.random.mode === "mix" ? "Club and yardage" : b.random.mode === "club" ? `${b.club}, random` : "Random") : b.altClub ? `${b.club} or ${b.altClub}` : b.club}
+                        {b.short ? shortTag(b.short) : b.random ? (b.random.mode === "mix" ? "Club and yardage" : b.random.mode === "club" ? `${b.club}, random` : "Random") : b.altClub ? `${b.club} or ${b.altClub}` : clubTitle(b)}
                       </span>
                       <span className="shrink-0 text-[13px] font-semibold tabular-nums text-muted-foreground">
                         {b.balls} {b.unit === "balls" ? (b.balls === 1 ? "ball" : "balls") : b.unit}

@@ -2,6 +2,9 @@ import { useEffect, useRef, useState } from "react";
 import { Check, ChevronDown, Flag, MapPin, X } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { Button } from "@/components/ui/button";
+import {
+  AlertDialog, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { cn } from "@/lib/utils";
 import {
   buildLadder,
@@ -164,6 +167,50 @@ export function PuttingSessionView({
     }, 750);
   };
 
+  // Back asks first. Every set scored so far counts, a half done station included.
+  const [endOpen, setEndOpen] = useState(false);
+  const scoredSoFar: StationResult[] = [
+    ...results,
+    ...(station && currentSets.length > 0
+      ? [{ minFt: station.minFt, maxFt: station.maxFt, category: station.category, sets: currentSets }]
+      : []),
+  ];
+  const puttsSoFar = summarizeSession(scoredSoFar).attempts;
+  const askEnd = () => { clearPending(); setPending(null); setEndOpen(true); };
+  const endDialog = (
+    <AlertDialog open={endOpen} onOpenChange={setEndOpen}>
+      <AlertDialogContent className="max-w-[400px] rounded-[28px]">
+        <AlertDialogHeader>
+          <AlertDialogTitle>End session?</AlertDialogTitle>
+          <AlertDialogDescription>
+            {puttsSoFar > 0
+              ? `You've scored ${puttsSoFar} putts. Save what you've done, or throw it out.`
+              : "No sets are scored yet, so there's nothing to save."}
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter className="grid grid-cols-2 gap-2 sm:grid sm:space-x-0">
+          {puttsSoFar > 0 && (
+            <button
+              type="button"
+              onClick={() => { setEndOpen(false); onFinish(scoredSoFar); }}
+              className="type-button col-span-2 h-11 w-full whitespace-nowrap rounded-[14px] bg-primary px-4 text-primary-foreground active:opacity-90"
+            >
+              Save and finish
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => { setEndOpen(false); onQuit(); }}
+            className="type-button h-11 w-full whitespace-nowrap rounded-[14px] border border-border px-4 text-muted-foreground active:bg-muted"
+          >
+            Discard
+          </button>
+          <AlertDialogCancel className="mt-0 h-11 w-full whitespace-nowrap rounded-[14px] sm:mt-0">Keep going</AlertDialogCancel>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+  );
+
   const extendLadder = () => {
     onProgress([...stations, ...buildLadder(config.mode)], results, currentSets);
   };
@@ -172,7 +219,8 @@ export function PuttingSessionView({
   if (showStationSummary && lastStation) {
     const summary = summarizeStation(lastStation.sets);
     return (
-      <AppShell showBack onBack={onQuit}>
+      <AppShell showBack onBack={askEnd}>
+      {endDialog}
         <div className="flex flex-col items-center pt-10 text-center">
           <p className="text-primary type-label">
             {categoryLabel(lastStation.category)}
@@ -213,7 +261,8 @@ export function PuttingSessionView({
   if (!station && isUnlimited) {
     const summary = summarizeSession(results);
     return (
-      <AppShell showBack onBack={onQuit}>
+      <AppShell showBack onBack={askEnd}>
+      {endDialog}
         <div className="flex flex-col items-center pt-10 text-center">
           <p className="text-muted-foreground type-label">Ladder Complete</p>
           <h1 className="mt-2 type-title">Keep going,<br />or call it?</h1>
@@ -245,7 +294,8 @@ export function PuttingSessionView({
   // ── Station intro: "go find this putt" before any scoring starts
   if (!stationStarted) {
     return (
-      <AppShell showBack onBack={onQuit}>
+      <AppShell showBack onBack={askEnd}>
+      {endDialog}
         <div className="flex flex-col min-h-[calc(100vh-10rem)] pt-6">
           <p className="text-muted-foreground type-label">
             Station {stationIdx + 1} of {stations.length}
@@ -302,7 +352,8 @@ export function PuttingSessionView({
   // ── Active set: distance + instruction + tap-a-number score entry
   const isLong = station.category === "long";
   return (
-    <AppShell showBack onBack={onQuit}>
+    <AppShell showBack onBack={askEnd}>
+      {endDialog}
       <div className="flex flex-col min-h-[calc(100vh-10rem)] pt-6">
         <div className="flex items-center justify-between">
           <p className="text-muted-foreground type-label">

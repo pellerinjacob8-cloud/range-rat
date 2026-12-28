@@ -43,6 +43,14 @@ export const TOUR_STOPS: TourStop[] = [
     whileActive: { route: "/", target: "tab-practice" },
   },
   {
+    feature: "range-quiz",
+    title: "Range sessions built for you",
+    body: "Tap Driving Range, then Build. Pick your time, clubs and focus, and your session is ready.",
+    route: "/practice",
+    target: "range-quiz",
+    whileActive: { route: "/", target: "tab-practice" },
+  },
+  {
     feature: "score",
     title: "Score it",
     body: "Mark each ball a hit or a miss. On a sim? Switch to Sim, type your numbers and see where you miss.",
