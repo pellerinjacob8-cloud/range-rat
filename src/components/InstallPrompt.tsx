@@ -15,6 +15,7 @@ import {
   shouldShowInstallPrompt,
 } from "@/lib/pwa";
 import { useAuth } from "@/context/AuthContext";
+import { isTourOpen } from "@/lib/tour";
 
 function StepNum({ n }: { n: number }) {
   return (
@@ -40,7 +41,7 @@ export function InstallPrompt() {
   // Short delay so the results screen lands first.
   const showSoon = () => {
     const t = setTimeout(() => {
-      if (shouldShowInstallPrompt()) setOpen(true);
+      if (shouldShowInstallPrompt() && !isTourOpen()) setOpen(true);
     }, 1200);
     return () => clearTimeout(t);
   };

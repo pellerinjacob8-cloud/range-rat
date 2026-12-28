@@ -51,6 +51,14 @@ Pro is checked with `isPro` from `src/context/AuthContext.tsx` (reads `profiles.
 - Add block sheet keeps sliding up from the bottom, with the Start menu's softer dim and blur (`overlayClassName` on `SheetContent`).
 - Idea, not built: copy a stock test into Your tests to make it your own.
 
+## Show me around (2026-12-28)
+
+- A 30 second look at the loop: Start button, Practice, Score it, Test, Stats, then a closing card (Add your yardages or Later; golfers with yardages see See your yardages). Stops live in `TOUR_STOPS` (`src/lib/tour.ts`); the Home offer card (`TourOffer`) and the overlay (`TourHost`, mounted in `__root.tsx`) are in `src/components/Tour.tsx`. The first three light up the real screen through `data-tour` names (Start button, the three area cards, the builder's Range / Sim switch); Test and Stats are plain cards over their screens. A target that isn't found within 2.5s falls back to a plain card.
+- Offered once on Home with Skip. Replay: question mark in Home's header, Show me around row in Profile settings. Seen features are kept on the phone (localStorage `range-rat:tour-seen`), no SQL.
+- New feature: add one stop with a new `feature` tag. New golfers get it in the full run; golfers who already took or skipped it get a one-stop "What's new" card on Home. Never rename a tag.
+- Screens opened by it don't log `tab_viewed`, and the Add to Home Screen pop-up waits. Events: `tour_started`, `tour_completed`, `tour_skipped`.
+- Share card on the range done screen (`src/components/ShareCard.tsx`, rule in `src/lib/shareMoment.ts`): a quiet row most days; the navy card under the results on a new best (same saved session), every scored block passed, or the first session ever. No reward text until referrals are real.
+
 ## Consistency tests (2026-11-28)
 
 - `/tests` is the Test tab in the bottom bar (Home, Practice, Test, Games, Profile). It holds the Combine card (Benchmark), the consistency tests, and Your progress (Combine trend plus test trends, Pro). Each test card has Run again with the last setup. Tests: Stock Club Test (30 balls, one club, pass 21), Distance Ladder (5 wedge rungs x 4 balls, pass 12), Fairway Finder (20 tee shots, pass 12). Engine and storage in `src/lib/tests.ts`, screen in `src/routes/tests.tsx`.

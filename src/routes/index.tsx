@@ -4,6 +4,7 @@ import { ChevronRight, Flag, Ruler, RotateCcw, Star, Target, X, Zap, AlertCircle
 import { cn } from "@/lib/utils";
 import { CARD_SUB, CARD_SURFACE, IconTile, SOFT_TILE } from "@/components/NavCard";
 import { AppShell } from "@/components/AppShell";
+import { TourOffer } from "@/components/Tour";
 import { loadProfileName } from "@/lib/profile";
 import { loadActiveMarker, clearActiveSession } from "@/lib/active-session";
 import { useAuth } from "@/context/AuthContext";
@@ -170,6 +171,9 @@ function Home() {
           </button>
         </div>
       )}
+
+      {/* Show me around: offered once, then only for new features */}
+      <TourOffer className="mt-4" />
 
       {/* Two big choices, same as the Start button */}
       <div className="mt-4 grid grid-cols-2 gap-2.5">

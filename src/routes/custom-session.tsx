@@ -864,7 +864,7 @@ function CustomSessionBuilderPage() {
 // saved with the session: it's the last mode used, and can flip on any run.
 function ModeSwitch({ sim, onChange }: { sim: boolean; onChange: (on: boolean) => void }) {
   return (
-    <div className="mt-3">
+    <div className="mt-3" data-tour="sim-switch">
       <SimSwitch full sim={sim} onChange={onChange} />
       <p className="mt-1.5 px-1 text-[13px] text-muted-foreground">
         {sim
