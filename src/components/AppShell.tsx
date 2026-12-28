@@ -1,9 +1,10 @@
 import { useState } from "react";
 import { Link, useRouter, useLocation } from "@tanstack/react-router";
-import { BarChart3, ChevronLeft, Crosshair, Home, Menu, Plus, Target, User } from "lucide-react";
+import { BarChart3, ChevronLeft, CircleHelp, Crosshair, Home, Menu, Plus, Target, User } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { loadProfileName } from "@/lib/profile";
 import { StartSheet } from "@/components/StartSheet";
+import { startTour } from "@/lib/tour";
 import { useCollapseOnScroll } from "@/hooks/useCollapseOnScroll";
 
 function RRLogo({ className }: { className?: string }) {
@@ -73,17 +74,29 @@ export function AppShell({ children, showBack = false, onBack, hideTabBar = fals
             )}
           </div>
 
-          {/* Right, Profile */}
-          <Link
-            to="/profile"
-            aria-label="Profile"
-            className={cn(
-              "inline-flex h-9 w-9 items-center justify-center rounded-full font-display text-[17px] leading-none transition-opacity active:opacity-70",
-              onProfile ? "bg-primary text-primary-foreground ring-2 ring-primary/30 ring-offset-2 ring-offset-background" : "bg-primary/10 text-primary",
+          {/* Right, Show me around (Home only) and Profile */}
+          <div className="flex items-center gap-1">
+            {location.pathname === "/" && (
+              <button
+                type="button"
+                onClick={() => startTour("home")}
+                aria-label="Show me around"
+                className="inline-flex h-9 w-9 items-center justify-center rounded-full text-muted-foreground active:bg-muted"
+              >
+                <CircleHelp className="h-5 w-5" />
+              </button>
             )}
-          >
-            {initial || <span className="text-[13px] font-bold">Me</span>}
-          </Link>
+            <Link
+              to="/profile"
+              aria-label="Profile"
+              className={cn(
+                "inline-flex h-9 w-9 items-center justify-center rounded-full font-display text-[17px] leading-none transition-opacity active:opacity-70",
+                onProfile ? "bg-primary text-primary-foreground ring-2 ring-primary/30 ring-offset-2 ring-offset-background" : "bg-primary/10 text-primary",
+              )}
+            >
+              {initial || <span className="text-[13px] font-bold">Me</span>}
+            </Link>
+          </div>
         </div>
       </header>
 
@@ -131,6 +144,7 @@ export function AppShell({ children, showBack = false, onBack, hideTabBar = fals
                   key={href}
                   to={href}
                   data-active={active}
+                  data-tour={`tab-${label.toLowerCase()}`}
                   tabIndex={collapsed || startOpen ? -1 : undefined}
                   aria-hidden={collapsed || startOpen}
                   style={{ "--slot": slot } as React.CSSProperties}
@@ -159,7 +173,7 @@ export function AppShell({ children, showBack = false, onBack, hideTabBar = fals
               aria-expanded={startOpen}
               className="rr-tabbar-start"
             >
-              <span className={cn("flex h-[63px] w-[63px] shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-[0_10px_24px_-8px_rgba(13,45,90,0.6)] ring-4 transition-[box-shadow] duration-200", startOpen || collapsed ? "ring-transparent" : "ring-background")}>
+              <span data-tour="start" className={cn("flex h-[63px] w-[63px] shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-[0_10px_24px_-8px_rgba(13,45,90,0.6)] ring-4 transition-[box-shadow] duration-200", startOpen || collapsed ? "ring-transparent" : "ring-background")}>
                 <Plus
                   className={cn("h-7 w-7 transition-transform duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)]", startOpen && "rotate-[135deg]")}
                   strokeWidth={2.4}

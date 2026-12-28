@@ -45,9 +45,11 @@ interface NavCardProps {
   search?: Record<string, unknown>;
   className?: string;
   style?: React.CSSProperties;
+  // Name for Show me around to light up (src/lib/tour.ts)
+  tour?: string;
 }
 
-export function NavCard({ Icon, title, sub, layout = "row", trailing = "right", compact = false, onClick, to, search, className, style }: NavCardProps) {
+export function NavCard({ Icon, title, sub, layout = "row", trailing = "right", compact = false, onClick, to, search, className, style, tour }: NavCardProps) {
   const body = layout === "stack" ? (
     <>
       <IconTile Icon={Icon} size="md" />
@@ -78,13 +80,13 @@ export function NavCard({ Icon, title, sub, layout = "row", trailing = "right", 
   if (to) {
     return (
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      <Link to={to as any} search={search as any} className={cls} style={style}>
+      <Link to={to as any} search={search as any} className={cls} style={style} data-tour={tour}>
         {body}
       </Link>
     );
   }
   return (
-    <button type="button" onClick={onClick} className={cls} style={style}>
+    <button type="button" onClick={onClick} className={cls} style={style} data-tour={tour}>
       {body}
     </button>
   );

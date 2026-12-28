@@ -86,6 +86,8 @@ import { loadUsual, saveUsual, type Usual } from "@/lib/usual";
 import { takeUnsavedRun } from "@/lib/unsavedRun";
 import { PRACTICE_AREAS, YOUR_SESSIONS } from "@/components/PracticeAreas";
 import { NavCard, SOFT_TILE } from "@/components/NavCard";
+import { ShareCard } from "@/components/ShareCard";
+import { shareMoment, type ShareMoment } from "@/lib/shareMoment";
 import { LibraryLink, useLibrarySave } from "@/components/library/LibraryButtons";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { useIsAdmin } from "@/lib/library";
@@ -805,6 +807,13 @@ function PracticePage() {
     return (
       <RangeCompletionView
         done={done}
+        moment={shareMoment({
+          blocks: done.blocks,
+          scores: done.scores,
+          history: scoreHistory,
+          // The count already includes this session
+          first: done.balls > 0 && priorSessions.current === 1,
+        })}
         onNewSession={() => { setDone(null); setAreaView("range"); setPracticeTab("build"); }}
         onFavoriteSaved={reloadFavorites}
       />
@@ -1379,10 +1388,12 @@ function PracticePage() {
 
 function RangeCompletionView({
   done,
+  moment,
   onNewSession,
   onFavoriteSaved,
 }: {
   done: DoneState;
+  moment: ShareMoment | null; // something to show off: the Share card moves up
   onNewSession: () => void;
   onFavoriteSaved: () => void;
 }) {
@@ -1496,6 +1507,8 @@ function RangeCompletionView({
           </p>
         )}
 
+        {moment && <ShareCard moment={moment} onShare={() => shareBlocks(done.label, done.blocks, "done")} className="mt-6" />}
+
         <VerifyEmailCard className="mt-8" />
 
         <div className="mt-8 w-full space-y-3">
@@ -1535,14 +1548,7 @@ function RangeCompletionView({
             </p>
           )}
 
-          <button
-            type="button"
-            onClick={() => shareBlocks(done.label, done.blocks, "done")}
-            className="flex w-full items-center justify-center gap-2 rounded-[14px] border border-border bg-card px-4 py-4 text-muted-foreground transition type-button"
-          >
-            <Share className="h-4 w-4" />
-            Share Session
-          </button>
+          {!moment && <ShareCard moment={null} onShare={() => shareBlocks(done.label, done.blocks, "done")} />}
 
           <button
             type="button"
@@ -1655,6 +1661,7 @@ function AreaPickerView({ onPick, sessionCount, onSessions }: {
             <NavCard
               key={key}
               compact
+              tour="practice-area"
               Icon={Icon}
               title={label}
               sub={sub}

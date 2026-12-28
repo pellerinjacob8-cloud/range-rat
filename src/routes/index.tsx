@@ -13,6 +13,7 @@ import { buildEvents, fetchTestsAndCombine, weeklyStreak, type ActivityEvent, ty
 import { WeekStrip } from "@/components/GolfCalendar";
 import { StartSheet, type StartStep } from "@/components/StartSheet";
 import { SetupChecklist, useSetupStatus } from "@/components/SetupChecklist";
+import { TourOffer } from "@/components/Tour";
 import { useUsual, type Usual } from "@/lib/usual";
 import { loadFavoritesAsync, type Favorite } from "@/lib/favorites";
 import { loadTestAttempts, syncTestAttempts, type TestAttempt } from "@/lib/tests";
@@ -197,6 +198,9 @@ function Home() {
           </button>
         </div>
       )}
+
+      {/* Show me around: offered once, then only for new features */}
+      <TourOffer className="mt-4" />
 
       {/* Two big choices, same as the Start button */}
       <div className="mt-4 grid grid-cols-2 gap-2.5">

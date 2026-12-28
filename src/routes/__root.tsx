@@ -8,6 +8,8 @@ import { track } from "@/lib/trackEvent";
 import { rememberEmailLanding, takeLandingPath } from "@/lib/combineShare";
 import { isSignupBusy } from "@/lib/signup";
 import { InstallPrompt } from "@/components/InstallPrompt";
+import { TourHost } from "@/components/Tour";
+import { isTourOpen } from "@/lib/tour";
 import { isFirstOpenToday, LogoSwing } from "@/components/LogoSwing";
 
 function NotFoundComponent() {
@@ -56,6 +58,7 @@ function AuthGate() {
   useEffect(() => {
     if (loading || lastTrackedPath.current === pathname) return;
     lastTrackedPath.current = pathname;
+    if (isTourOpen()) return; // Show me around opens screens by itself
     track("tab_viewed", { tab: pathname });
   }, [pathname, loading]);
 
@@ -174,6 +177,7 @@ function AuthGate() {
     <>
       <Outlet />
       {session && <InstallPrompt />}
+      {session && <TourHost />}
     </>
   );
 }
