@@ -7,12 +7,17 @@ export interface ActiveSessionMarker {
 
 const KEY = "range-rat:active-session";
 
+// An unfinished range or Putting Green session is stored whole under this key.
+// Only the Practice screen may replace or clear it, so starting or leaving a
+// game, a test or a warm up never throws away balls already hit.
+export function holdsPractice(m: (ActiveSessionMarker & Record<string, unknown>) | null): boolean {
+  return !!m && ("run" in m || "puttingRunner" in m || "session" in m);
+}
+
 export function saveActiveMarker(marker: ActiveSessionMarker): void {
   try {
-    const existing = loadActiveMarker();
-    // Preserve practice's full session data if it exists alongside the marker fields
-    const merged = existing && "session" in existing ? { ...existing, ...marker } : marker;
-    localStorage.setItem(KEY, JSON.stringify(merged));
+    if (holdsPractice(loadActiveMarker())) return;
+    localStorage.setItem(KEY, JSON.stringify(marker));
   } catch {}
 }
 
@@ -24,5 +29,6 @@ export function loadActiveMarker(): (ActiveSessionMarker & Record<string, unknow
 }
 
 export function clearActiveSession(): void {
+  if (holdsPractice(loadActiveMarker())) return;
   try { localStorage.removeItem(KEY); } catch {}
 }

@@ -205,9 +205,9 @@ function Quiz({ onClose, bag, yardages, handicap, cueLevel, askHandicap, onHandi
 
         {step === "clubs" && (
           <>
-            <p className={cn("mt-1", CARD_SUB)}>Pick as many as you want.</p>
+            <p className={cn("mt-1", CARD_SUB)}>{full ? "Uses clubs from across your bag." : "Pick as many as you want."}</p>
             <div className="mt-3 grid grid-cols-2 gap-2">
-              {QUIZ_CLUBS.map((g) => {
+              {!full && QUIZ_CLUBS.map((g) => {
                 const have = inBag.includes(g.value);
                 return (
                   <ClubTile key={g.value} label={g.label} sub={have ? undefined : "Not in your bag"} on={clubs.includes(g.value)} disabled={!have} onClick={() => toggleClub(g.value)} />
@@ -215,6 +215,11 @@ function Quiz({ onClose, bag, yardages, handicap, cueLevel, askHandicap, onHandi
               })}
               <ClubTile className="col-span-2" label="Full bag" on={full} onClick={() => setClubs(full ? [] : inBag)} />
             </div>
+            {full && (
+              <button type="button" onClick={() => setClubs([])} className="mt-1 h-11 text-[15px] font-bold text-primary active:opacity-70">
+                Pick specific clubs
+              </button>
+            )}
           </>
         )}
 

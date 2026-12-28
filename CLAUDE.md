@@ -100,12 +100,14 @@ Pro is checked with `isPro` from `src/context/AuthContext.tsx` (reads `profiles.
 - Driving Range, Build tab: a navy Build my session card (tapping the Build tab opens it too) opens `QuizSheet` (`src/components/QuizSheet.tsx`): time, clubs, focus, then a result card with Focus, 2 to 5 grouped lines, Start and Edit. Nothing is ever pre-selected. The Standard, Scoring day and other plan chips are gone. Free for everyone.
 - Engine: `src/lib/quizPlan.ts`. About 50 seconds a ball (`ballsForMinutes`, 15 to 150 minutes). Focus changes the blocks: Mix it up (full bag and 30+ balls is the Standard session), Feel and contact (slow swings), Distance control (target yardages), Accuracy (pin or fairway scoring), Pressure (scored blocks plus the 6 ball final test), Warm up for a round (capped at 40 balls).
 - Handicap sets target sizes and pass marks (`quizSkill`: 20+ new, 10 to 19.9 some, under 10 strong, none = some). The final test stays 4 of 6 for everyone. No handicap on the account adds one card; I don't know is kept on the phone (`range-rat:quiz-no-handicap`) and never asked again.
+- Full bag hides the club groups and shows Pick specific clubs, which clears the pick and brings them back (tapping Full bag again does the same). It still means every group in the bag.
 - Edit opens the same blocks in the builder, unsaved (`putBuilderDraft`, `/custom-session?draft=1`).
 - Run my last session again (first card): `src/lib/lastSession.ts` keeps the last finished range run whole, per account (localStorage `range-rat:last-session:<uid>`). Hidden when it was a Pro plan or Built for you session that is locked now.
 - Built for you and the Pro plans sit under the quiz card with the same locks and weekly free taste. They open the older plan screen (Balls row, Adjust, preview; `planOpen` in `practice.tsx`).
 - Quiz runs log goal `quiz-<focus>` and minutes as the bucket. Run it again ignores them for now.
 - Wedge blocks keep their pick of wedges when saved, shared or edited (`wedges` and `wedgeGroup` on `SessionDrill`), and say "Wedge" everywhere.
 - Ending early: the range End pop up says when under 5 balls won't count on the calendar. The Putting Green back arrow asks first, and Save and finish keeps every scored set.
+- Unfinished range and Putting Green sessions live whole in `range-rat:active-session`. Only `practice.tsx` may replace or clear them (`holdsPractice` in `src/lib/active-session.ts`), so games, tests and warm ups can't wipe one. While one is held, those get no Resume card. The X on Home's Resume card opens it on the End pop up (`/practice?end=1`).
 - Next (PR 2): merge Saved and My Sessions into Your sessions, 1 saved in total for free, Run it again for quiz sessions.
 
 ## Range practice (redesigned 2026-11-08)
