@@ -30,7 +30,7 @@ import { saveSimMode, startSimMode } from "@/lib/simMode";
 import { addTrainingAid, cleanAidName, fetchTrainingAids, loadCachedAids, MAX_AID_LENGTH } from "@/lib/trainingAids";
 import { FREE_TEST_LIMIT, atFreeTestLimit, newTestId, saveCustomTest, syncCustomTests } from "@/lib/customTests";
 import { track } from "@/lib/trackEvent";
-import { practiceInProgress, putUnsavedRun } from "@/lib/unsavedRun";
+import { builderDraft, practiceInProgress, putUnsavedRun } from "@/lib/unsavedRun";
 
 export const Route = createFileRoute("/custom-session")({
   // ?mode=test builds a test for the Test tab: every block is scored.
@@ -38,6 +38,8 @@ export const Route = createFileRoute("/custom-session")({
     mode: search.mode === "test" ? ("test" as const) : undefined,
     // ?edit=<id> opens a saved custom session with all its blocks loaded.
     edit: typeof search.edit === "string" && /^custom-[\w-]{1,40}$/.test(search.edit) ? search.edit : undefined,
+    // ?draft=1 opens the session the Driving Range quiz just built, not saved yet.
+    draft: search.draft === "1" || search.draft === 1 || search.draft === true ? true : undefined,
   }),
   component: CustomSessionBuilderPage,
 });
@@ -258,6 +260,16 @@ function valueKey(b: BlockValue): string {
   return JSON.stringify(v);
 }
 
+// A "Wedge" block keeps its pick of wedges while its club, cue, tip and target
+// are as loaded. Changing one of those makes it a normal one club block.
+function wedgePickOf(b: BuilderBlock): Pick<SessionDrill, "wedges" | "wedgeGroup"> | null {
+  if (!b.orig?.drill.wedges?.length || b.kind !== "full" || b.random) return null;
+  const was = JSON.parse(b.orig.value) as BlockValue;
+  if (b.club !== was.club || b.focus !== was.focus || b.tip !== was.tip || b.yards !== was.yards) return null;
+  const { wedges, wedgeGroup } = b.orig.drill;
+  return { wedges, ...(wedgeGroup ? { wedgeGroup } : {}) };
+}
+
 function toDrills(blocks: BuilderBlock[], clubs: ClubOption[]): SessionDrill[] {
   return blocks.map((b): SessionDrill => {
     if (b.orig && valueKey(b) === b.orig.value) {
@@ -294,6 +306,7 @@ function toDrills(blocks: BuilderBlock[], clubs: ClubOption[]): SessionDrill[] {
       ...(b.scored
         ? { score: { need: needFor(b), ...target, ...scoreAim(b) } }
         : {}),
+      ...(wedgePickOf(b) ?? {}),
     };
   });
 }
@@ -409,9 +422,10 @@ function CustomSessionBuilderPage() {
   const [editLoading, setEditLoading] = useState(!!editId);
   // Name your session: the last step of every save, never skipped.
   const [nameStep, setNameStep] = useState<{ andRun: boolean; changed: boolean; canSaveNew: boolean } | null>(null);
-  const [customName, setCustomName] = useState("");
+  const [fromQuiz] = useState(() => (search.draft && !isTest && !editId ? builderDraft() : null));
+  const [customName, setCustomName] = useState(fromQuiz?.name ?? "");
   const [sim, setSim] = useState(() => startSimMode());
-  const [blocks, setBlocks] = useState<BuilderBlock[]>([]);
+  const [blocks, setBlocks] = useState<BuilderBlock[]>(() => fromQuiz?.drills.map(fromDrill) ?? []);
   const [bag, setBag] = useState<Club[]>([]);
   const [yardages, setYardages] = useState<YardageMap>({});
   const [rounding, roundYds] = useYardRounding();
@@ -1585,7 +1599,7 @@ function BlockCard({
                 </span>
               </>
             ) : (
-              <span className="truncate type-item">{block.club || ANY_CLUB}</span>
+              <span className="truncate type-item">{wedgePickOf(block) ? "Wedge" : block.club || ANY_CLUB}</span>
             )}
             {block.kind === "full" && !block.random && block.yards && block.club !== ANY_CLUB && (
               <span className="shrink-0 text-[13px] font-semibold tabular-nums text-muted-foreground">{roundYds(block.yards)} yds</span>

@@ -2,6 +2,7 @@ import { useState } from "react";
 import { ChevronDown, ListChecks, Play, Target } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { SessionDrill } from "@/lib/drills";
+import { clubTitle } from "@/lib/practicePlan";
 import { loadRunMode, saveRunMode, type RunMode } from "@/lib/runMode";
 import { useYardRounding } from "@/lib/yardRounding";
 import { ruleTag, shortTag } from "@/lib/shortGame";
@@ -82,7 +83,7 @@ export function BlockList({ drills }: { drills: SessionDrill[] }) {
                 <div className="min-w-0 flex-1">
                   <div className="flex items-baseline justify-between gap-2">
                     <p className="truncate type-item">
-                      {d.short ? (d.short.kind === "putt" ? "Putt" : d.club) : d.club}
+                      {d.short ? (d.short.kind === "putt" ? "Putt" : d.club) : clubTitle(d)}
                       {d.short
                         ? <span className="font-semibold text-muted-foreground"> · {shortTag(d.short)}</span>
                         : d.random

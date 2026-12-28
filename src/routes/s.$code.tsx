@@ -4,7 +4,7 @@ import { useAuth } from "@/context/AuthContext";
 import { useForceLightMode } from "@/hooks/useForceLightMode";
 import { rememberSessionShareVisit, rememberTestShareVisit } from "@/lib/combineShare";
 import { loadSharedSession, type SharedSession } from "@/lib/sessionShare";
-import { totalBalls } from "@/lib/practicePlan";
+import { clubTitle, totalBalls } from "@/lib/practicePlan";
 import { parseChallengeScore } from "@/lib/customTests";
 import { useYardRounding } from "@/lib/yardRounding";
 import { ruleTag, shortTag } from "@/lib/shortGame";
@@ -114,7 +114,7 @@ function SharedSessionPage() {
                   <div className="min-w-0 flex-1">
                     <div className="flex items-baseline justify-between gap-3">
                       <p className="type-item truncate">
-                        {b.short ? (b.short.kind === "putt" ? "Putt" : b.club) : b.club}
+                        {b.short ? (b.short.kind === "putt" ? "Putt" : b.club) : clubTitle(b)}
                         {b.short
                           ? <span className="ml-1.5 font-semibold text-muted-foreground tabular-nums">{shortTag(b.short)}</span>
                           : b.random

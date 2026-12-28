@@ -65,6 +65,17 @@ export interface SessionDrill {
   random?: RandomSpec; // random block: a new target yardage every ball
   short?: ShortSpec;   // putting or chipping block (custom sessions)
   sim?: boolean;       // sessions built in Sim mode before 2026-12-27, see startSimMode
+  wedges?: WedgeOption[]; // "Wedge" block: the golfer picks which one in the runner
+  wedgeGroup?: string;    // blocks that share the pick
+}
+
+// One wedge a "Wedge" block can be hit with, with its own cue and target.
+export interface WedgeOption {
+  club: string;
+  label: string; // PW, GW, SW, LW
+  cue: string;
+  detail: string;
+  yards?: number;
 }
 
 // A putting or chipping block. `dist` is feet for a putt and yards for a

@@ -1,6 +1,6 @@
 import { fetchSharedSession, insertSharedSession } from "./db";
 import { cleanFirstName, copyLink, type ShareResult } from "./combineShare";
-import { cleanScore, cleanYards, type PracticeBlock } from "./practicePlan";
+import { cleanScore, cleanWedges, cleanYards, type PracticeBlock } from "./practicePlan";
 import { cleanRandom, withoutSeed } from "./randomTargets";
 import { cleanShort } from "./shortGame";
 
@@ -54,6 +54,7 @@ function cleanBlock(raw: unknown, i: number): PracticeBlock | null {
     ...(cleanShort(b.short) ?? {}),
     // Only on links sent before 2026-12-27. The opener picks Range or Sim now.
     ...(b.sim === true ? { sim: true } : {}),
+    ...(cleanWedges(b.wedges, b.wedgeGroup, club) ?? {}),
   };
 }
 
@@ -96,11 +97,12 @@ export async function shareSession(
   const code = newShareCode();
   const sender = cleanFirstName(senderFirstName);
   const title = name.trim().slice(0, 80) || "Range session";
-  const payload = blocks.slice(0, MAX_BLOCKS).map(({ section, club, balls, unit, cue, detail, aid, score, yards, random, short }) => ({
+  const payload = blocks.slice(0, MAX_BLOCKS).map(({ section, club, balls, unit, cue, detail, aid, score, yards, random, short, wedges, wedgeGroup }) => ({
     section, club, balls, unit, cue, ...(detail ? { detail } : {}), ...(aid ? { aid } : {}), ...(score ? { score } : {}),
     ...(yards ? { yards } : {}),
     ...(random ? { random: withoutSeed(random) } : {}),
     ...(short ? { short } : {}),
+    ...(wedges?.length ? { wedges, ...(wedgeGroup ? { wedgeGroup } : {}) } : {}),
   }));
   const saved = insertSharedSession(code, sender, title, payload).then(() => true, () => false);
   const url = sessionShareUrl(window.location.origin, code) + (opts?.query ? `?${opts.query}` : "");

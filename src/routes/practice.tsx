@@ -58,7 +58,10 @@ import {
   type RoundStats,
   type SwingYards,
 } from "@/lib/practicePlan";
-import { fetchProfile, fetchHandicapHistory, fetchPlayableBag, fetchSessions, fetchYardages } from "@/lib/db";
+import { fetchProfile, fetchHandicapHistory, fetchPlayableBag, fetchSessions, fetchYardages, saveHandicapSnapshot, saveProfile } from "@/lib/db";
+import { QuizSheet } from "@/components/QuizSheet";
+import { focusInfo, rememberNoHandicap, skippedHandicap, type QuizAnswers, type QuizSession } from "@/lib/quizPlan";
+import { freshBlocks, loadLastSession, saveLastSession, type LastSession } from "@/lib/lastSession";
 import { quickStartStep, quickStartBlocks } from "@/lib/quickStart";
 import { track } from "@/lib/trackEvent";
 import type { Club } from "@/lib/db";
@@ -83,7 +86,7 @@ import { VerifyEmailCard } from "@/components/VerifyEmail";
 import { loadSharedSession, shareSession, SHARE_CODE_RE } from "@/lib/sessionShare";
 import { FOR_YOU_BUCKET, freePlanThisWeek, usedForYouThisWeek } from "@/lib/freeTaste";
 import { loadUsual, useUsual, type Usual } from "@/lib/usual";
-import { takeUnsavedRun } from "@/lib/unsavedRun";
+import { putBuilderDraft, takeUnsavedRun } from "@/lib/unsavedRun";
 import { BUILD_SESSION, PRACTICE_AREAS, RUN_AGAIN_LABEL, TEST_YOUR_GAME, YOUR_SESSIONS, loadSessionCount, rememberSessionCount } from "@/components/PracticeAreas";
 import { NavCard, SOFT_TILE } from "@/components/NavCard";
 import { ShareCard } from "@/components/ShareCard";
@@ -144,6 +147,7 @@ interface RunState {
   shareCode?: string; // link code when started from a shared session
   sourceId?: string;  // saved session (favorite) id, so scored results can show on its card
   taps?: BlockTaps;   // scored blocks: Hit / Miss taps per block id
+  quiz?: QuizAnswers; // what the golfer picked, when the quiz built it
   sim?: boolean;      // Range (off) or Sim for the next balls, flipped any time
   shots?: BlockShots; // Sim mode: carry and offline per ball, per block id
   checked?: string[]; // Checklist mode: blocks checked off
@@ -341,7 +345,7 @@ const FOCUS_LABEL: Record<PlanFocus, string> = {
 
 function PracticePage() {
   const { start, shared, run: runId, once, open, plan: planFromLink, usual } = Route.useSearch();
-  const { isPro } = useAuth();
+  const { isPro, user } = useAuth();
   const navigate = useNavigate();
   const [proOpen, setProOpen] = useState(false);
   const [proText, setProText] = useState("");
@@ -388,6 +392,15 @@ function PracticePage() {
   });
   const level: PlanLevel = levelOverride ?? levelFrom(handicap, selfLevel);
 
+  // Build tab: the quiz, and the plan screen (Pro plans and Built for you)
+  const [quizOpen, setQuizOpen] = useState(false);
+  const [planOpen, setPlanOpen] = useState(false);
+  // The account loaded and has no handicap: the quiz asks for it once.
+  const [noHandicap, setNoHandicap] = useState(false);
+  // Name of the newest range session, for phones with no last session kept yet
+  const [lastRangeName, setLastRangeName] = useState<string | null>(null);
+  const [lastPreview, setLastPreview] = useState<LastSession | null>(null);
+
   const [latestStats, setLatestStats] = useState<RoundStats | undefined>(undefined);
   const [userBag, setUserBag] = useState<Club[]>([]);
   const [bagLoaded, setBagLoaded] = useState(false);
@@ -409,6 +422,7 @@ function PracticePage() {
     fetchProfile().then((p) => {
       if (!p) return;
       setHandicap(p.handicap);
+      setNoHandicap(p.handicap === undefined);
       try {
         if (p.handicap !== undefined) localStorage.setItem("rangeRat_handicap", String(p.handicap));
         else localStorage.removeItem("rangeRat_handicap");
@@ -425,7 +439,9 @@ function PracticePage() {
     fetchSessions()
       .then((all) => {
         priorSessions.current = all.length;
-        setHistory(all.filter((x) => (x.area ?? "range") === "range"));
+        const range = all.filter((x) => (x.area ?? "range") === "range");
+        setHistory(range);
+        setLastRangeName([...range].sort((a, b) => b.completedAt.localeCompare(a.completedAt))[0]?.filters?.goal ?? null);
         setScoreHistory(all.flatMap((x) => (x.blockScores?.blocks.length ? [{ completedAt: x.completedAt, scores: x.blockScores }] : [])));
         setPuttHistory(all.flatMap((x): PuttRun[] => {
           const goal = x.filters?.goal ?? "";
@@ -501,6 +517,7 @@ function PracticePage() {
     setPuttingFinalResults(null);
     setPuttingCompletedRecord(null);
     setAreaView("picker");
+    setPlanOpen(false);
   };
 
   const [favoritesLoaded, setFavoritesLoaded] = useState(false);
@@ -531,7 +548,10 @@ function PracticePage() {
     if ((!runId && !open) || builderHandled.current) return;
     if ((runId || open === "sessions") && !favoritesLoaded) return;
     builderHandled.current = true;
-    if (planFromLink) setPlanKind(planFromLink);
+    if (planFromLink) {
+      setPlanKind(planFromLink);
+      setPlanOpen(isPro || planFromLink === freePlan);
+    }
     if (open === "putting") setAreaView(run ? "range" : "putting");
     else {
       setAreaView("range");
@@ -599,6 +619,65 @@ function PracticePage() {
     track("session_started", { area: "range", goal: plan_, bucket: length, balls: totalBalls(plan), set_total: setTotal });
     if (setTotal) setLastBalls(targetBalls);
     setBallsPick("plan");
+  };
+
+  // The quiz: Start runs what it built, Edit opens the same blocks in the builder.
+  const startQuiz = (session: QuizSession, answers: QuizAnswers) => {
+    if (session.blocks.length === 0) return;
+    setQuizOpen(false);
+    setDone(null);
+    const goal = `quiz-${answers.focus}`;
+    const bucket = String(answers.minutes);
+    setRun({ blocks: session.blocks, index: 0, label: session.label, source: "plan", goal, bucket, quiz: answers });
+    track("session_started", { area: "range", goal, bucket, balls: session.balls });
+  };
+
+  const editQuiz = (session: QuizSession) => {
+    putBuilderDraft({ name: session.label, drills: blocksToDrills(session.blocks) });
+    setQuizOpen(false);
+    navigate({ to: "/custom-session", search: { draft: true } });
+  };
+
+  // The quiz's handicap card. "I don't know" is kept on the phone and never asked again.
+  const answerHandicap = (value: number | null) => {
+    setNoHandicap(false);
+    if (value === null) { rememberNoHandicap(); return; }
+    setHandicap(value);
+    (async () => {
+      const p = await fetchProfile();
+      if (!p) throw new Error("No profile");
+      await saveProfile({ ...p, handicap: value });
+      try { localStorage.setItem("rangeRat_handicap", String(value)); } catch {}
+      await saveHandicapSnapshot(value);
+    })().catch(() => toast.error("Your handicap didn't save. You can add it in Stats."));
+  };
+
+  // The last range session, when this golfer can still run it: not a Pro plan
+  // or Built for you session that's locked right now. Phones with nothing kept
+  // yet fall back to the newest finished session, if its blocks can be found.
+  const lastSession = (): LastSession | null => {
+    const kept = loadLastSession(user?.id);
+    if (kept) {
+      const proPlan = PLANS.some((p) => p.pro && p.value === kept.goal);
+      if (proPlan && !isPro && kept.goal !== freePlan) return null;
+      if (kept.blocks.some((b) => b.forYou) && !canForYou) return null;
+      return kept;
+    }
+    if (lastRangeName === "Quick session" || lastRangeName === "Full session") {
+      const len: PlanLength = lastRangeName === "Quick session" ? "quick" : "full";
+      const blocks = buildPlan({ length: len, addOns: [], level }, userBag, yardages);
+      return blocks.length ? { label: lastRangeName, blocks, goal: "standard", bucket: len, source: "plan" } : null;
+    }
+    const fav = favorites.find((f) => f.name === lastRangeName);
+    if (!fav) return null;
+    const source = fav.sessionInput === null ? "custom" as const : "saved" as const;
+    return { label: fav.name, blocks: drillsToBlocks(fav.session), goal: source, source, sourceId: fav.id };
+  };
+
+  const startLast = (l: LastSession) => {
+    setDone(null);
+    setRun({ blocks: freshBlocks(l.blocks), index: 0, label: l.label, source: l.source, goal: l.goal, bucket: l.bucket, sourceId: l.sourceId, quiz: l.quiz });
+    track("session_started", { area: "range", goal: l.goal, bucket: l.bucket ?? null, run_last: true });
   };
 
   // Quick start (?start=quick): once the bag and level are known, start a
@@ -722,6 +801,9 @@ function PracticePage() {
       const record = saveRangeSession(hit, finished.length, run.label, forYouRun ? FOR_YOU_BUCKET : "plan", blockScores);
       if (blockScores && scores.length) setScoreHistory((h) => [{ completedAt: record.completedAt, scores: blockScores }, ...h]);
       if (forYouRun) setForYouUsed(true);
+      saveLastSession(user?.id, {
+        label: run.label, blocks: run.blocks, goal: run.goal ?? run.source, bucket: run.bucket, source: run.source, sourceId: run.sourceId, quiz: run.quiz,
+      });
       setHistory((h) => [{ completedAt: record.completedAt, practiceAreas: record.practiceAreas }, ...h]);
       trackSessionCompleted({
         area: "range",
@@ -817,7 +899,7 @@ function PracticePage() {
           // The count already includes this session
           first: done.balls > 0 && priorSessions.current === 1,
         })}
-        onNewSession={() => { setDone(null); setAreaView("range"); setPracticeTab("build"); }}
+        onNewSession={() => { setDone(null); setAreaView("range"); setPracticeTab("build"); setPlanOpen(false); }}
         onFavoriteSaved={reloadFavorites}
       />
     );
@@ -922,6 +1004,31 @@ function PracticePage() {
       onStart: startPlan,
     };
   };
+  const lastPreviewData = (): PreviewData | null => {
+    if (!lastPreview) return null;
+    const drills = blocksToDrills(lastPreview.blocks);
+    const scored = lastPreview.blocks.filter((b) => b.score).length;
+    return {
+      eyebrow: "Last session",
+      title: lastPreview.label,
+      sub: lastPreview.quiz ? `Focus: ${focusInfo(lastPreview.quiz.focus).label}` : undefined,
+      facts: [
+        { label: "Blocks", value: String(lastPreview.blocks.length) },
+        { label: "Balls", value: String(totalBalls(lastPreview.blocks)) },
+        { label: "Scored", value: scored ? `${scored} block${scored !== 1 ? "s" : ""}` : "None" },
+        { label: "Time", value: minutesLabel(roughMinutes(drills)) },
+      ],
+      blocks: drills,
+      onStart: () => startLast(lastPreview),
+    };
+  };
+  const last = practiceTab === "build" && !planOpen ? lastSession() : null;
+  const openPlan = (kind: PlanKind) => {
+    setPlanKind(kind);
+    if (kind === "standard") setForYouOn(true);
+    setBallsPick("plan");
+    setPlanOpen(true);
+  };
   const toggleAddOn = (a: AddOn) =>
     setAddOns((prev) => (prev.includes(a) ? prev.filter((x) => x !== a) : [...prev, a]));
 
@@ -938,9 +1045,105 @@ function PracticePage() {
     { value: "tee-shots", label: "Tee shots", sub: level === "learning" ? "Hybrid and driver" : "Driving iron and driver" },
   ];
 
+  // Built for you (Pro, or once a week free), or the one Pro prompt for free users
+  const forYouCard = (canForYou ? (
+      focusPick || neglected ? (
+        <div
+          className={cn(
+            "rounded-[22px] border p-4 transition-colors",
+            !planOpen || forYouOn || focusPick?.focus === "putting" ? "border-gold-border bg-gold-bg" : "border-border bg-card",
+          )}
+        >
+          <div className="flex items-start gap-3">
+            <div className="min-w-0 flex-1">
+              <p className="flex items-center gap-1.5 text-gold type-label">
+                <Sparkles className="h-3.5 w-3.5" /> Built for you
+              </p>
+              {freeForYou && (
+                <p className="mt-1 text-[13px] text-muted-foreground">Your free one this week. Pro builds every session this way.</p>
+              )}
+              {focusPick && (
+                <p className="mt-1.5 text-[15px] leading-snug text-foreground">{focusPick.reason}</p>
+              )}
+              {neglected && (
+                <p className="mt-1.5 text-[15px] leading-snug text-foreground">
+                  {neglected.line}
+                  {length === "full" || addOns.includes(neglected.addOn)
+                    ? ", and it's in today's session."
+                    : forYouOn || !planOpen ? ". Added today." : "."}
+                </p>
+              )}
+            </div>
+            {hasForYou && planOpen && (
+              <button
+                type="button"
+                onClick={() => setForYouOn((v) => !v)}
+                aria-pressed={forYouOn}
+                aria-label={forYouOn ? "Turn off Built for you" : "Turn on Built for you"}
+                className={cn(
+                  "mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full border-2 transition-colors",
+                  forYouOn ? "border-gold bg-gold text-white" : "border-muted-foreground/40",
+                )}
+              >
+                {forYouOn && <Check className="h-4 w-4" />}
+              </button>
+            )}
+          </div>
+          {hasForYou && !planOpen && (
+            <button
+              type="button"
+              onClick={() => openPlan("standard")}
+              className="mt-3 mr-2 inline-flex h-10 items-center gap-1 rounded-full bg-primary px-4 type-chip text-primary-foreground active:opacity-90"
+            >
+              See the session <ChevronRight className="h-4 w-4" />
+            </button>
+          )}
+          {focusPick?.focus === "putting" && (
+            <button
+              type="button"
+              onClick={() => setAreaView("putting")}
+              className="mt-3 inline-flex h-10 items-center gap-1 rounded-full bg-primary px-4 text-[13px] font-bold text-primary-foreground active:opacity-90"
+            >
+              Go to Putting Green <ChevronRight className="h-4 w-4" />
+            </button>
+          )}
+        </div>
+      ) : (
+        <button
+          type="button"
+          onClick={() => navigate({ to: "/stats", search: { log: true } })}
+          className="flex w-full items-center gap-2.5 rounded-[22px] border border-border bg-card p-4 text-left active:bg-muted"
+        >
+          <Sparkles className="h-4 w-4 shrink-0 text-gold" />
+          <span className="flex-1 text-[13px] leading-snug text-muted-foreground">
+            Log a round in Stats and today's session gets built around it.
+          </span>
+          <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
+        </button>
+      )
+    ) : (
+      <button
+        type="button"
+        onClick={() => openPro("Pro reads your last round and builds today's practice around it, plus Pro plans, trends, and more.")}
+        className="flex w-full items-center gap-2.5 rounded-[22px] border border-gold-border bg-gold-bg p-4 text-left active:opacity-90"
+      >
+        <Sparkles className="h-4 w-4 shrink-0 text-gold" />
+        <span className="flex-1 text-[13px] leading-snug text-foreground">
+          {!isPro && forYouUsed
+            ? <>You used this week's free Built for you session. It's back Monday, or <span className="font-bold">Pro</span> builds every session from your last round.</>
+            : focusPick
+            ? <>{focusPick.stat}. <span className="font-bold">Pro</span> turns that into today's practice plan.</>
+            : neglected
+            ? <>{neglected.line}. <span className="font-bold">Pro</span> plans your sessions around what you've been skipping.</>
+            : <><span className="font-bold">Pro</span> builds today's session around your last round.</>}
+        </span>
+        <ChevronRight className="h-4 w-4 shrink-0 text-gold" />
+      </button>
+    ));
+
   // ── Builder screen (driving range)
   return (
-    <AppShell showBack onBack={() => setAreaView("picker")}>
+    <AppShell showBack onBack={() => (practiceTab === "build" && planOpen ? setPlanOpen(false) : setAreaView("picker"))}>
       <div className="pb-14 space-y-6">
         {/* Build / Saved / My Sessions tab switcher */}
         <div className="pt-2 grid grid-cols-3 gap-2">
@@ -951,7 +1154,11 @@ function PracticePage() {
               <button
                 key={tab}
                 type="button"
-                onClick={() => setPracticeTab(tab)}
+                onClick={() => {
+                  setPracticeTab(tab);
+                  setPlanOpen(false);
+                  if (tab === "build") setQuizOpen(true);
+                }}
                 className={cn(
                   "flex items-center justify-center gap-1.5 rounded-[14px] border py-3 text-[13px] font-semibold transition-colors",
                   active
@@ -995,155 +1202,81 @@ function PracticePage() {
           />
         )}
 
-        {practiceTab === "build" && (
+        {practiceTab === "build" && !planOpen && (
+          <div className="space-y-6">
+            <div>
+              <p className="text-muted-foreground type-label">Driving Range</p>
+              <h1 className="mt-1.5 type-title">Today's session</h1>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setQuizOpen(true)}
+              className="flex min-h-[76px] w-full items-center gap-3.5 rounded-[22px] bg-primary p-4 text-left shadow-[0_12px_30px_-14px_rgba(13,45,90,0.5)]"
+            >
+              <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-[14px] bg-white/10">
+                <Plus className="h-5 w-5 text-white" />
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block type-card text-white">Build my session</span>
+                <span className="mt-1 block text-[13px] leading-snug text-white/70">Pick your time, clubs and focus</span>
+              </span>
+              <ChevronRight className="h-5 w-5 shrink-0 text-white/70" />
+            </button>
+
+            {forYouCard}
+
+            {/* Pro plans: fixed sessions, one free each week */}
+            <div className="space-y-2">
+              <p className="text-muted-foreground type-label">Pro plans</p>
+              <div className="divide-y divide-border rounded-[22px] border border-border bg-card">
+                {PLANS.filter((p) => p.pro).map((p) => {
+                  const freeThisWeek = !isPro && p.value === freePlan;
+                  const locked = !isPro && !freeThisWeek;
+                  return (
+                    <button
+                      key={p.value}
+                      type="button"
+                      onClick={() => {
+                        if (locked) openPro(`${p.label} is a Pro plan. Pro adds Scoring day, Ball striking, Pre-round, and Play holes, plus sessions built from your rounds.`);
+                        else openPlan(p.value);
+                      }}
+                      className="flex min-h-[60px] w-full items-center gap-3 px-4 py-3 text-left"
+                    >
+                      <span className="min-w-0 flex-1">
+                        <span className="block type-item">{p.label}</span>
+                        <span className="block text-[13px] leading-snug text-muted-foreground">{p.blurb}</span>
+                      </span>
+                      {freeThisWeek && <span className="shrink-0 rounded-full bg-gold-bg px-1.5 py-0.5 text-gold type-tag">Free this week</span>}
+                      {locked
+                        ? <Lock className="h-4 w-4 shrink-0 text-gold" />
+                        : <ChevronRight className="h-5 w-5 shrink-0 text-muted-foreground" />}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+        )}
+
+        {practiceTab === "build" && planOpen && (
           <div className="space-y-6">
             {/* Heading */}
             <div>
               <p className="text-muted-foreground type-label">Driving Range</p>
-              <h1 className="mt-1.5 type-title">Today's session</h1>
+              <h1 className="mt-1.5 type-title">{isStandard ? "Today's session" : PLANS.find((p) => p.value === plan_)?.label}</h1>
               <p className="mt-2 text-[15px] text-muted-foreground tabular-nums">
                 {plan.length} blocks · {planBalls} balls · about {planMinutes} min
               </p>
-            </div>
-
-            {/* Plan picker: Standard is free, the rest are Pro */}
-            <div className="space-y-2">
-              <div className="-mx-4 overflow-x-auto px-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-                <div className="flex w-max gap-2">
-                  {PLANS.map((p) => {
-                    const freeThisWeek = p.pro && !isPro && p.value === freePlan;
-                    const locked = p.pro && !isPro && !freeThisWeek;
-                    const active = plan_ === p.value;
-                    return (
-                      <button
-                        key={p.value}
-                        type="button"
-                        onClick={() => {
-                          if (locked) {
-                            openPro(`${p.label} is a Pro plan. Pro adds Scoring day, Ball striking, Pre-round, and Play holes, plus sessions built from your rounds.`);
-                          } else {
-                            setPlanKind(p.value);
-                          }
-                        }}
-                        aria-pressed={active}
-                        className={cn(
-                          "inline-flex h-10 items-center gap-1.5 rounded-full border px-4 type-chip transition-colors",
-                          active
-                            ? "border-primary bg-primary text-primary-foreground"
-                            : locked
-                            ? "border-border bg-card text-muted-foreground active:bg-muted"
-                            : "border-border bg-card text-foreground active:bg-muted",
-                        )}
-                      >
-                        {locked && <Lock className="h-3 w-3 text-gold" />}
-                        {p.label}
-                        {freeThisWeek && (
-                          <span className={cn(
-                            "rounded-full px-1.5 py-0.5 type-tag",
-                            active ? "bg-white/20 text-white" : "bg-gold-bg text-gold",
-                          )}>
-                            Free this week
-                          </span>
-                        )}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
               {!isStandard && (
-                <p className="text-[13px] text-muted-foreground">
+                <p className="mt-1 text-[13px] text-muted-foreground">
                   {PLANS.find((p) => p.value === plan_)?.blurb}
                   {!isPro && " Free this week. A different Pro plan opens up each Monday."}
                 </p>
               )}
             </div>
 
-            {/* Built for you (Pro, or once a week free), or the one Pro prompt for free users */}
-            {isStandard && (canForYou ? (
-              focusPick || neglected ? (
-                <div
-                  className={cn(
-                    "rounded-[22px] border p-4 transition-colors",
-                    forYouOn || focusPick?.focus === "putting" ? "border-gold-border bg-gold-bg" : "border-border bg-card",
-                  )}
-                >
-                  <div className="flex items-start gap-3">
-                    <div className="min-w-0 flex-1">
-                      <p className="flex items-center gap-1.5 text-gold type-label">
-                        <Sparkles className="h-3.5 w-3.5" /> Built for you
-                      </p>
-                      {freeForYou && (
-                        <p className="mt-1 text-[13px] text-muted-foreground">Your free one this week. Pro builds every session this way.</p>
-                      )}
-                      {focusPick && (
-                        <p className="mt-1.5 text-[15px] leading-snug text-foreground">{focusPick.reason}</p>
-                      )}
-                      {neglected && (
-                        <p className="mt-1.5 text-[15px] leading-snug text-foreground">
-                          {neglected.line}
-                          {length === "full" || addOns.includes(neglected.addOn)
-                            ? ", and it's in today's session."
-                            : forYouOn ? ". Added today." : "."}
-                        </p>
-                      )}
-                    </div>
-                    {hasForYou && (
-                      <button
-                        type="button"
-                        onClick={() => setForYouOn((v) => !v)}
-                        aria-pressed={forYouOn}
-                        aria-label={forYouOn ? "Turn off Built for you" : "Turn on Built for you"}
-                        className={cn(
-                          "mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full border-2 transition-colors",
-                          forYouOn ? "border-gold bg-gold text-white" : "border-muted-foreground/40",
-                        )}
-                      >
-                        {forYouOn && <Check className="h-4 w-4" />}
-                      </button>
-                    )}
-                  </div>
-                  {focusPick?.focus === "putting" && (
-                    <button
-                      type="button"
-                      onClick={() => setAreaView("putting")}
-                      className="mt-3 inline-flex h-10 items-center gap-1 rounded-full bg-primary px-4 text-[13px] font-bold text-primary-foreground active:opacity-90"
-                    >
-                      Go to Putting Green <ChevronRight className="h-4 w-4" />
-                    </button>
-                  )}
-                </div>
-              ) : (
-                <button
-                  type="button"
-                  onClick={() => navigate({ to: "/stats", search: { log: true } })}
-                  className="flex w-full items-center gap-2.5 rounded-[22px] border border-border bg-card p-4 text-left active:bg-muted"
-                >
-                  <Sparkles className="h-4 w-4 shrink-0 text-gold" />
-                  <span className="flex-1 text-[13px] leading-snug text-muted-foreground">
-                    Log a round in Stats and today's session gets built around it.
-                  </span>
-                  <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
-                </button>
-              )
-            ) : (
-              <button
-                type="button"
-                onClick={() => openPro("Pro reads your last round and builds today's practice around it, plus Pro plans, trends, and more.")}
-                className="flex w-full items-center gap-2.5 rounded-[22px] border border-gold-border bg-gold-bg p-4 text-left active:opacity-90"
-              >
-                <Sparkles className="h-4 w-4 shrink-0 text-gold" />
-                <span className="flex-1 text-[13px] leading-snug text-foreground">
-                  {!isPro && forYouUsed
-                    ? <>You used this week's free Built for you session. It's back Monday, or <span className="font-bold">Pro</span> builds every session from your last round.</>
-                    : focusPick
-                    ? <>{focusPick.stat}. <span className="font-bold">Pro</span> turns that into today's practice plan.</>
-                    : neglected
-                    ? <>{neglected.line}. <span className="font-bold">Pro</span> plans your sessions around what you've been skipping.</>
-                    : <><span className="font-bold">Pro</span> builds today's session around your last round.</>}
-                </span>
-                <ChevronRight className="h-4 w-4 shrink-0 text-gold" />
-              </button>
-            ))}
+            {isStandard && forYouCard}
 
             {/* Total balls: scales the blocks to match the golfer's bucket.
                 Play holes is one ball per shot, so it has no total. */}
@@ -1367,7 +1500,7 @@ function PracticePage() {
         )}
       </div>
 
-      {practiceTab === "build" && (
+      {practiceTab === "build" && planOpen && (
         <StartBar>
           <Button
             size="lg"
@@ -1386,6 +1519,21 @@ function PracticePage() {
         reason={proText || undefined}
       />
       <PreviewSheet data={usualPreviewData()} onClose={() => setUsualPreview(null)} />
+      <PreviewSheet data={lastPreviewData()} onClose={() => setLastPreview(null)} />
+      <QuizSheet
+        open={quizOpen && bagLoaded && profileLoaded}
+        onClose={() => setQuizOpen(false)}
+        bag={userBag}
+        yardages={yardages}
+        handicap={handicap}
+        cueLevel={levelFrom(handicap, selfLevel)}
+        askHandicap={noHandicap && !skippedHandicap()}
+        onHandicap={answerHandicap}
+        lastLabel={last?.label ?? null}
+        onRunLast={() => { setQuizOpen(false); setLastPreview(last); }}
+        onEdit={editQuiz}
+        onStart={startQuiz}
+      />
     </AppShell>
   );
 }
@@ -1694,7 +1842,7 @@ function AreaPickerView({ onPick, sessionCount, countLoaded, onSessions }: {
             <NavCard
               key={key}
               compact
-              tour="practice-area"
+              tour={key === "range" ? "practice-area range-quiz" : "practice-area"}
               Icon={Icon}
               title={label}
               sub={sub}

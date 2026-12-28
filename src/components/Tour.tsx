@@ -56,7 +56,7 @@ const WAIT_MS = 2500; // slow screen or nothing to light up: plain card instead
 // One box around every element with this data-tour name, or null.
 function measure(target: string): Box | null {
   let top = Infinity, left = Infinity, right = -Infinity, bottom = -Infinity;
-  document.querySelectorAll(`[data-tour="${target}"]`).forEach((el) => {
+  document.querySelectorAll(`[data-tour~="${target}"]`).forEach((el) => {
     const r = el.getBoundingClientRect();
     if (r.width === 0 || r.height === 0) return;
     top = Math.min(top, r.top);

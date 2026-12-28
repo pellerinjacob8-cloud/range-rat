@@ -29,3 +29,15 @@ export function practiceInProgress(): boolean {
     return !!parsed?.run?.blocks?.length || !!parsed?.puttingRunner || (Array.isArray(parsed?.session) && parsed.session.length > 0);
   } catch { return false; }
 }
+
+// A session from the Driving Range quiz opened in the builder (Edit on its
+// result card, /custom-session?draft=1). Also only in memory.
+let draft: UnsavedRun | null = null;
+
+export function putBuilderDraft(run: UnsavedRun): void {
+  draft = run;
+}
+
+export function builderDraft(): UnsavedRun | null {
+  return draft;
+}
