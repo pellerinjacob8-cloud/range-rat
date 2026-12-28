@@ -4,6 +4,7 @@ import { ChevronRight, Flag, Ruler, RotateCcw, Star, Target, X, Zap, AlertCircle
 import { cn } from "@/lib/utils";
 import { CARD_SUB, CARD_SURFACE, IconTile, SOFT_TILE } from "@/components/NavCard";
 import { AppShell } from "@/components/AppShell";
+import { TourOffer } from "@/components/Tour";
 import { loadProfileName } from "@/lib/profile";
 import { loadActiveMarker, clearActiveSession } from "@/lib/active-session";
 import { useAuth } from "@/context/AuthContext";
@@ -13,7 +14,6 @@ import { buildEvents, fetchTestsAndCombine, weeklyStreak, type ActivityEvent, ty
 import { WeekStrip } from "@/components/GolfCalendar";
 import { StartSheet, type StartStep } from "@/components/StartSheet";
 import { SetupChecklist, useSetupStatus } from "@/components/SetupChecklist";
-import { TourOffer } from "@/components/Tour";
 import { useUsual, type Usual } from "@/lib/usual";
 import { loadFavoritesAsync, type Favorite } from "@/lib/favorites";
 import { loadTestAttempts, syncTestAttempts, type TestAttempt } from "@/lib/tests";
