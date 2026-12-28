@@ -14,7 +14,6 @@ import { buildEvents, fetchTestsAndCombine, weeklyStreak, type ActivityEvent, ty
 import { WeekStrip } from "@/components/GolfCalendar";
 import { StartSheet, type StartStep } from "@/components/StartSheet";
 import { SetupChecklist, useSetupStatus } from "@/components/SetupChecklist";
-import { useUsual, type Usual } from "@/lib/usual";
 import { loadFavoritesAsync, type Favorite } from "@/lib/favorites";
 import { loadTestAttempts, syncTestAttempts, type TestAttempt } from "@/lib/tests";
 import { queueInstallPrompt } from "@/lib/pwa";
@@ -39,10 +38,6 @@ export const Route = createFileRoute("/")({
   }),
   component: Home,
 });
-
-// One-time note for golfers who used the app before the Stats tab and the
-// Start button (2026-12-10).
-const MOVED_KEY = "range-rat:nav-moved-seen";
 
 function StatNum({ value, size }: { value: number; size: number }) {
   return (
@@ -69,7 +64,6 @@ function Home() {
   const [activeSession, setActiveSession] = useState(() => loadActiveMarker());
   const { isPro } = useAuth();
   const [startStep, setStartStep] = useState<StartStep | null>(null);
-  const usual = useUsual();
   // Custom sessions (My Sessions) for the Your sessions card
   const [customSessions, setCustomSessions] = useState<Favorite[]>([]);
   useEffect(() => {
@@ -77,13 +71,6 @@ function Home() {
       .then((all) => setCustomSessions(all.filter((f) => f.sessionInput === null)))
       .catch(() => {});
   }, []);
-  const [movedSeen, setMovedSeen] = useState(() => {
-    try { return localStorage.getItem(MOVED_KEY) === "1"; } catch { return true; }
-  });
-  const dismissMoved = () => {
-    setMovedSeen(true);
-    try { localStorage.setItem(MOVED_KEY, "1"); } catch {}
-  };
   const [proOpen, setProOpen] = useState(false);
   // Last finished test: this device's copy first, then the database copy
   const latest = (all: TestAttempt[]) => all[all.length - 1] ?? null;
@@ -152,20 +139,6 @@ function Home() {
           What are we doing today?
         </h1>
       </section>
-
-      {/* We moved things around: once, for golfers who were here before */}
-      {statsStatus === "ready" && hasActivity && !movedSeen && (
-        <div className="mt-4 relative rounded-[22px] border border-gold-border bg-gold-bg p-4 pr-10">
-          <button type="button" onClick={dismissMoved} aria-label="Got it" className="absolute right-3 top-3 text-muted-foreground">
-            <X className="h-4 w-4" />
-          </button>
-          <p className="type-card-sm">We moved things around</p>
-          <p className="mt-1 text-[13px] leading-snug text-muted-foreground">
-            Your handicap, rounds, streak and calendar now live in the new Stats tab. Profile is the circle at the top right. The Start button in the middle gets you practicing or logging a round.
-          </p>
-          <button type="button" onClick={dismissMoved} className="mt-2 text-[13px] font-bold text-primary">Got it</button>
-        </div>
-      )}
 
       {/* Resume card, only shown when there's a saved in-progress session */}
       {activeSession && (
@@ -250,10 +223,8 @@ function Home() {
         </div>
       )}
 
-      {/* Your sessions: Last session on top, then the newest custom session (2 rows) */}
-      {statsStatus === "ready" && (
-        <YourSessionsCard usual={activeSession || !hasHistory ? null : usual} sessions={customSessions} />
-      )}
+      {/* Your sessions: the two newest custom sessions */}
+      {statsStatus === "ready" && <YourSessionsCard sessions={customSessions} />}
 
       {/* First session card: hidden while a Resume card is showing */}
       {statsStatus === "ready" && !hasHistory && !activeSession && (
@@ -355,47 +326,29 @@ function Home() {
 
 // ─── Your sessions ───────────────────────────────────────────────────────────
 
-// Small Home card, two rows at most: the last session started (one tap to run
-// it again), then the newest custom session (the next newest when the last
-// session is that one), and See all. With no Last session row (a session is in
-// progress), the two newest custom sessions. Shows only when there is something to start.
-function YourSessionsCard({ usual, sessions }: { usual: Usual | null; sessions: Favorite[] }) {
+// Small Home card: the two newest custom sessions and See all. Shows only when
+// there is something to start.
+function YourSessionsCard({ sessions }: { sessions: Favorite[] }) {
   const navigate = useNavigate();
   const recent = sessions
-    .filter((f) => /^custom-[\w-]{1,40}$/.test(f.id) && !(usual?.kind === "favorite" && usual.id === f.id))
+    .filter((f) => /^custom-[\w-]{1,40}$/.test(f.id))
     .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
-    .slice(0, usual ? 1 : 2);
-  if (!usual && recent.length === 0) return null;
+    .slice(0, 2);
+  if (recent.length === 0) return null;
   const startBtn = "shrink-0 rounded-[10px] bg-primary px-3.5 py-[7px] text-primary-foreground active:opacity-80 type-chip";
 
   return (
     <div className="mt-4 rounded-[22px] border border-border bg-card overflow-hidden">
       <div className="flex items-baseline justify-between px-4 pt-3.5 pb-2">
         <p className="type-card-sm">Your sessions</p>
-        {sessions.length > 0 && (
-          <Link
-            to="/practice"
-            search={{ open: "sessions" }}
-            className="text-[13px] font-semibold text-primary active:opacity-70"
-          >
-            See all
-          </Link>
-        )}
+        <Link
+          to="/practice"
+          search={{ open: "sessions" }}
+          className="text-[13px] font-semibold text-primary active:opacity-70"
+        >
+          See all
+        </Link>
       </div>
-      {usual && (
-        <div className="flex items-center gap-3 px-4 py-2.5 border-t border-border">
-          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px] bg-primary/10">
-            <RotateCcw className="h-4 w-4 text-primary" />
-          </span>
-          <div className="min-w-0 flex-1">
-            <p className="text-muted-foreground type-label">Last session</p>
-            <p className="text-[15px] font-semibold leading-snug truncate">{usual.label}</p>
-          </div>
-          <button type="button" onClick={() => navigate({ to: "/practice", search: { usual: true } })} className={startBtn}>
-            Start
-          </button>
-        </div>
-      )}
       {recent.map((fav) => {
         const balls = fav.session.reduce((n, d) => n + d.balls, 0);
         return (

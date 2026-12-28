@@ -99,7 +99,7 @@ function ballsVsLastWeek(s: WeekStats): string | null {
 export function recapTip(s: WeekStats): string {
   if (s.tests === 0) return "Take a consistency test on the Test tab to see if your practice is sticking.";
   if (s.putting + s.chipping === 0) return "Add a putting or chipping session. It's one of the quickest ways to save strokes.";
-  if (s.rounds + s.simRounds === 0) return "Played a round? Log it on your Profile so your practice can follow your game.";
+  if (s.rounds + s.simRounds === 0) return "Played a round? Log it on the Stats tab so your practice can follow your game.";
   return "You covered a lot this week. Keep it going with another range session.";
 }
 
@@ -165,16 +165,16 @@ export function recapEmail(r: Recipient, s: WeekStats, pitch: PitchInfo | null):
 
 export function nudgeEmail(r: Recipient, everPracticed: boolean, pitch: PitchInfo | null): OutgoingEmail {
   const { html, text } = renderEmail({
-    preheader: "A Quick session is ready whenever you are.",
+    preheader: "A few putts at home still count as practice.",
     intro: [
       hey(r),
       everPracticed
         ? "It's been a couple weeks since your last session, so I wanted to check in."
         : "I noticed you haven't had a chance to try a session yet, so I wanted to check in.",
-      "If the range is closed where you are (it is here in Maine), a putting session works on any carpet.",
-      "When you're ready, this button opens a Quick session ready to go.",
+      "If the range is closed right now, a putting session works on any carpet. The button opens the Putting Green.",
     ],
-    button: { label: "Start a Quick session", url: quickLink() },
+    button: { label: "Start a putting session", url: `${appUrl()}/practice?open=putting` },
+    link: { label: "At the range? Start a Quick session", url: quickLink() },
     outro: ["Is anything getting in the way? Hit reply and tell me. I read every reply."],
     pitch: pitchFor(r, pitch),
     unsubscribe: r.unsubscribe,

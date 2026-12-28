@@ -1,4 +1,4 @@
-import { CIRCLE_SIZES } from "./drills";
+import { CIRCLE_SIZES, FINAL_TEST_ID } from "./drills";
 import type { PracticeBlock } from "./practicePlan";
 import { circleMiss, classifyMonitorShot, insideCircle, summarize, type MissPart, type ShotResult, type TestShot } from "./tests";
 
@@ -20,12 +20,13 @@ export type BlockShots = Record<string, BallShots>;
 // Older scored blocks have no circle. Sim mode uses the builder's default.
 export const SIM_DEFAULT_RADIUS = 5;
 
-type AimBlock = Pick<PracticeBlock, "score" | "short" | "yards" | "random">;
+type AimBlock = Pick<PracticeBlock, "score" | "short" | "yards" | "random"> & { id?: string };
 
 // Blocks that can use the carry and offline entry: scored full swing blocks.
-// Streak (pressure) blocks are putting only.
+// Streak (pressure) blocks are putting only, and the final test on Standard
+// sessions is always Hit or Miss.
 export function isSimBlock(b: AimBlock | undefined): boolean {
-  return !!b && !!b.score && !b.short && !b.score.streak;
+  return !!b && !!b.score && !b.short && !b.score.streak && b.id !== FINAL_TEST_ID;
 }
 
 // Sim also needs something to measure against: a target yardage, a random

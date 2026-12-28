@@ -10,7 +10,7 @@ import { loadRunMode, type RunMode } from "@/lib/runMode";
 import { SimReport } from "@/components/SimEntry";
 import { allSimShots, simReady, type BlockShots } from "@/lib/simShots";
 import { saveSimMode, startSimMode } from "@/lib/simMode";
-import { Bookmark, BookmarkCheck, Check, ChevronDown, ChevronRight, Flame, Gamepad2, Lock, Library, MoreHorizontal, Pencil, Plus, RotateCcw, Ruler, Share, Shuffle, Sparkles, Star, Trash2, Trophy } from "lucide-react";
+import { Bookmark, BookmarkCheck, Check, ChevronDown, ChevronRight, Crosshair, Flame, Gamepad2, Lock, Library, MoreHorizontal, Pencil, Plus, RotateCcw, Ruler, Share, Shuffle, Sparkles, Star, Trash2, Trophy } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { StartBar } from "@/components/StartBar";
 import { Button } from "@/components/ui/button";
@@ -32,7 +32,7 @@ import {
   FREE_CUSTOM_LIMIT,
   type Favorite,
 } from "@/lib/favorites";
-import { TIMES, type GenerateInput, type TimeAvailable } from "@/lib/drills";
+import { FINAL_TEST_ID, TIMES, type GenerateInput, type TimeAvailable } from "@/lib/drills";
 import {
   BALL_TOTALS,
   MAX_TARGET_BALLS,
@@ -82,16 +82,16 @@ import { cn } from "@/lib/utils";
 import { VerifyEmailCard } from "@/components/VerifyEmail";
 import { loadSharedSession, shareSession, SHARE_CODE_RE } from "@/lib/sessionShare";
 import { FOR_YOU_BUCKET, freePlanThisWeek, usedForYouThisWeek } from "@/lib/freeTaste";
-import { loadUsual, saveUsual, type Usual } from "@/lib/usual";
+import { loadUsual, useUsual, type Usual } from "@/lib/usual";
 import { takeUnsavedRun } from "@/lib/unsavedRun";
-import { PRACTICE_AREAS, YOUR_SESSIONS } from "@/components/PracticeAreas";
+import { BUILD_SESSION, PRACTICE_AREAS, RUN_AGAIN_LABEL, TEST_YOUR_GAME, YOUR_SESSIONS, loadSessionCount, rememberSessionCount } from "@/components/PracticeAreas";
 import { NavCard, SOFT_TILE } from "@/components/NavCard";
 import { ShareCard } from "@/components/ShareCard";
 import { shareMoment, type ShareMoment } from "@/lib/shareMoment";
 import { LibraryLink, useLibrarySave } from "@/components/library/LibraryButtons";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { useIsAdmin } from "@/lib/library";
-import { ballsScored, holedLine, passed, passLine, scoredShotsLine, scoredResults, shortBallsOf, type BlockTaps, type SavedBlockScore, type SavedBlockScores } from "@/lib/blockScores";
+import { ballsPlayed, ballsScored, endedEarly, holedLine, passed, finalTestHistory, passLine, scoredShotsLine, scoredResults, shortBallsOf, type BlockTaps, type SavedBlockScore, type SavedBlockScores } from "@/lib/blockScores";
 
 export const Route = createFileRoute("/practice")({
   validateSearch: (search: Record<string, unknown>) => ({
@@ -108,7 +108,7 @@ export const Route = createFileRoute("/practice")({
       : undefined,
     // With open=range: the plan to pick (from the Pro welcome screen)
     plan: PLANS.find((p) => p.value === search.plan)?.value,
-    // From the Start button or Home: run "Your usual" (the last session started)
+    // From the Start button or the Practice picker: Run it again (src/lib/usual.ts)
     usual: search.usual === "1" || search.usual === 1 || search.usual === true ? true : undefined,
   }),
   head: () => ({
@@ -157,6 +157,9 @@ interface DoneState {
   source: RunSource;
   focus?: PlanFocus | null;
   scores: SavedBlockScore[]; // scored blocks the golfer tapped
+  usedForYou: boolean;       // finished a Built for you block
+  skippedTest: boolean;      // the final test wasn't played: the rest can still be complete
+  finalBefore: { last: number; best: number } | null; // final test scores before this one
 }
 
 interface PlanPrefs {
@@ -258,14 +261,16 @@ interface SavedSession {
 
 // Records balls hit and blocks done so Home's weekly count keeps working.
 // Only scored blocks from custom sessions save results (block_scores).
-function saveRangeSession(blocksDone: PracticeBlock[], label: string, bucket = "plan", blockScores?: SavedBlockScores): SavedSession {
+// `hit` can include blocks ended early, cut down to the balls hit in them;
+// `blocksDone` counts only the finished ones.
+function saveRangeSession(hit: PracticeBlock[], blocksDone: number, label: string, bucket = "plan", blockScores?: SavedBlockScores): SavedSession {
   const record: SavedSession = {
     id: `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
     completedAt: new Date().toISOString(),
-    filters: { goal: label, bucket, time: estimateMinutes(blocksDone) },
-    totalBalls: totalBalls(blocksDone),
-    drillCount: blocksDone.length,
-    practiceAreas: areasOf(blocksDone),
+    filters: { goal: label, bucket, time: estimateMinutes(hit) },
+    totalBalls: totalBalls(hit),
+    drillCount: blocksDone,
+    practiceAreas: areasOf(hit),
     ...(blockScores?.blocks.length || blockScores?.shortBalls ? { blockScores } : {}),
   };
   import("@/lib/db")
@@ -333,8 +338,6 @@ const FOCUS_LABEL: Record<PlanFocus, string> = {
 };
 
 // ─── Page ────────────────────────────────────────────────────────────────────
-
-const SESSION_COUNT_KEY = "range-rat:session-count";
 
 function PracticePage() {
   const { start, shared, run: runId, once, open, plan: planFromLink, usual } = Route.useSearch();
@@ -511,12 +514,10 @@ function PracticePage() {
 
   // The last known count puts Your sessions in its spot right away, so the
   // cards don't jump under a thumb when the sessions finish loading.
-  const [rememberedCount] = useState(() => {
-    try { return Number(localStorage.getItem(SESSION_COUNT_KEY)) || 0; } catch { return 0; }
-  });
+  const [rememberedCount] = useState(loadSessionCount);
   useEffect(() => {
     if (!favoritesLoaded) return;
-    try { localStorage.setItem(SESSION_COUNT_KEY, String(favorites.length)); } catch {}
+    rememberSessionCount(favorites.length);
   }, [favoritesLoaded, favorites.length]);
 
   const autoFavorites = favorites.filter((f) => f.sessionInput !== null);
@@ -596,12 +597,6 @@ function PracticePage() {
     });
     const setTotal = targetBalls != null && plan_ !== "play-holes";
     track("session_started", { area: "range", goal: plan_, bucket: length, balls: totalBalls(plan), set_total: setTotal });
-    saveUsual({
-      kind: "plan",
-      label: isStandard ? (length === "quick" ? "Quick session" : "Full session") : PLANS.find((p) => p.value === plan_)?.label ?? "Practice",
-      plan: plan_,
-      length,
-    });
     if (setTotal) setLastBalls(targetBalls);
     setBallsPick("plan");
   };
@@ -665,15 +660,14 @@ function PracticePage() {
     setDone(null);
     setRun({ blocks: drillsToBlocks(fav.session), index: 0, label: fav.name, source, goal: source, sourceId: fav.id, sim: startSimMode(fav.session) });
     track("session_started", { area: "range", goal: source, bucket: null });
-    saveUsual({ kind: "favorite", id: fav.id, label: fav.name });
   };
 
-  // ?usual=1 (Start button, Home): run the last session started once the data
-  // it needs has loaded. A session in progress resumes instead. The param is
+  // ?usual=1 (Start button, Practice picker): Run it again, once the data it
+  // needs has loaded. A session in progress resumes instead. The param is
   // cleared either way so a refresh doesn't start it again.
   const usualHandled = useRef(false);
   const [usualPreview, setUsualPreview] = useState<Usual | null>(null);
-  // Once the param is cleared, the next ?usual=1 (the picker's Your usual card) can run again
+  // Once the param is cleared, the next ?usual=1 (the picker's Run it again card) can run again
   useEffect(() => { if (!usual) usualHandled.current = false; }, [usual]);
   useEffect(() => {
     if (!usual || usualHandled.current) return;
@@ -708,21 +702,24 @@ function PracticePage() {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [usual, favoritesLoaded, bagLoaded, profileLoaded, run, puttingConfig, puttingStations, planKind, length]);
 
-  const finishRun = (blocksDone: number, doneIds?: string[]) => {
+  const finishRun = (blocksDone: number, doneIds?: string[], partial: Record<string, number> = {}) => {
     if (!run) return;
     clearActiveSession();
-    // Checklist mode passes the blocks checked off, in any order.
+    // Checklist mode and ending early pass which blocks were finished.
     const finished = doneIds ? run.blocks.filter((b) => doneIds.includes(b.id)) : run.blocks.slice(0, blocksDone);
-    const balls = totalBalls(finished);
-    const scores = scoredResults(finished, run.taps, run.shots);
+    // Balls hit in blocks ended early count too, along with their scores.
+    const played = run.blocks.filter((b) => finished.includes(b) || partial[b.id] > 0);
+    const hit = played.map((b) => (finished.includes(b) ? b : { ...b, balls: partial[b.id] }));
+    const balls = totalBalls(hit);
+    const scores = scoredResults(played, run.taps, run.shots);
     const simRun = scores.some((b) => b.sim);
-    if (finished.length > 0) {
-      const forYouRun = finished.some((b) => b.forYou);
-      const shortBalls = shortBallsOf(finished);
+    const forYouRun = finished.some((b) => b.forYou);
+    if (hit.length > 0) {
+      const shortBalls = shortBallsOf(hit);
       const blockScores: SavedBlockScores | undefined = scores.length || shortBalls
         ? { ...(run.sourceId ? { source: run.sourceId } : {}), ...(simRun ? { mode: "sim" as const } : {}), blocks: scores, ...(shortBalls ? { shortBalls } : {}) }
         : undefined;
-      const record = saveRangeSession(finished, run.label, forYouRun ? FOR_YOU_BUCKET : "plan", blockScores);
+      const record = saveRangeSession(hit, finished.length, run.label, forYouRun ? FOR_YOU_BUCKET : "plan", blockScores);
       if (blockScores && scores.length) setScoreHistory((h) => [{ completedAt: record.completedAt, scores: blockScores }, ...h]);
       if (forYouRun) setForYouUsed(true);
       setHistory((h) => [{ completedAt: record.completedAt, practiceAreas: record.practiceAreas }, ...h]);
@@ -737,7 +734,13 @@ function PracticePage() {
       });
       if (run.source === "shared") track("shared_session_completed", { blocks_done: finished.length, ...(run.shareCode ? { code: run.shareCode } : {}) });
     }
-    setDone({ blocks: run.blocks, blocksDone: finished.length, balls, label: run.label, source: run.source, focus: run.focus, scores });
+    const finalTest = run.blocks.find((b) => b.id === FINAL_TEST_ID);
+    setDone({
+      usedForYou: forYouRun,
+      skippedTest: !!finalTest && !played.includes(finalTest),
+      finalBefore: finalTest ? finalTestHistory(scoreHistory, finalTest.club) : null,
+      blocks: run.blocks, blocksDone: finished.length, balls, label: run.label, source: run.source, focus: run.focus, scores,
+    });
     setRun(null);
   };
 
@@ -822,6 +825,7 @@ function PracticePage() {
 
   // ── Active range session
   if (run) {
+    const runTest = run.blocks.find((b) => b.id === FINAL_TEST_ID);
     return (
       <BlockSessionView
         blocks={run.blocks}
@@ -836,6 +840,7 @@ function PracticePage() {
         checked={run.checked}
         onCheckedChange={(ids) => setRun((r) => (r ? { ...r, checked: ids } : r))}
         onPickWedge={(i, club) => setRun((r) => (r ? { ...r, blocks: pickWedge(r.blocks, i, club) } : r))}
+        finalHistory={runTest ? finalTestHistory(scoreHistory, runTest.club) : null}
         onFinish={finishRun}
         onDiscard={discardRun}
       />
@@ -857,6 +862,7 @@ function PracticePage() {
       <AreaPickerView
         onPick={(area) => setAreaView(area)}
         sessionCount={favoritesLoaded ? favorites.length : rememberedCount}
+        countLoaded={favoritesLoaded}
         onSessions={() => {
           // Open My Sessions if there are custom sessions, else Saved if there are saves
           setAreaView("range");
@@ -888,7 +894,7 @@ function PracticePage() {
   const planBalls = totalBalls(plan);
   const planMinutes = estimateMinutes(plan);
 
-  // Your usual (Home, Start menu): the same preview as saved sessions and
+  // Run it again (Start menu, Practice picker): the same preview as saved sessions and
   // tests, built from what Start will actually run.
   const usualPreviewData = (): PreviewData | null => {
     const u = usualPreview;
@@ -897,19 +903,19 @@ function PracticePage() {
       const fav = favorites.find((f) => f.id === u.id);
       if (!fav) return null;
       const source: RunSource = fav.sessionInput === null ? "custom" : "saved";
-      return sessionPreview(fav, "Your usual", loadRunMode(), scoreHistory, () => startFavorite(fav, source));
+      return sessionPreview(fav, RUN_AGAIN_LABEL, loadRunMode(), scoreHistory, () => startFavorite(fav, source));
     }
     if (plan.length === 0) return null;
     const drills = blocksToDrills(plan);
     const info = PLANS.find((p) => p.value === plan_);
     return {
-      eyebrow: "Your usual",
+      eyebrow: RUN_AGAIN_LABEL,
       title: isStandard ? (length === "quick" ? "Quick session" : "Full session") : info?.label ?? "Practice",
       sub: info?.blurb,
       facts: [
         { label: "Blocks", value: String(plan.length) },
         { label: "Balls", value: String(planBalls) },
-        { label: "Scored", value: "None" },
+        { label: "Scored", value: isStandard ? "Final test" : "None" },
         { label: "Time", value: minutesLabel(roughMinutes(drills)) },
       ],
       blocks: drills,
@@ -1400,8 +1406,10 @@ function RangeCompletionView({
   const navigate = useNavigate();
   const { isPro } = useAuth();
   const name = loadProfileName();
-  const finishedAll = done.blocksDone === done.blocks.length;
-  const usedForYou = done.blocks.slice(0, done.blocksDone).some((b) => b.forYou);
+  const blocksTotal = done.blocks.length - (done.skippedTest ? 1 : 0);
+  const finishedAll = done.blocksDone === blocksTotal;
+  const finalTest = done.scores.find((b) => b.final && b.hits + b.misses >= b.balls);
+  const usedForYou = done.usedForYou;
 
   const [saveOpen, setSaveOpen] = useState(false);
   const [proReason, setProReason] = useState<string | null>(null);
@@ -1465,13 +1473,22 @@ function RangeCompletionView({
         <p className="mt-8 font-stats text-[88px] leading-none tabular-nums text-primary">{done.balls}</p>
         <p className="mt-1 text-muted-foreground type-label">balls hit</p>
         <p className="mt-3 text-[15px] text-muted-foreground tabular-nums">
-          {done.blocksDone} of {done.blocks.length} blocks
+          {done.blocksDone} of {blocksTotal} blocks
         </p>
 
         {done.scores.length > 0 && (
           <div className="mt-6 w-full rounded-2xl border border-border bg-card px-4 py-4 text-left">
             <p className="type-card">{passLine(done.scores)}</p>
             <p className="mt-1 type-item tabular-nums text-primary">{scoredShotsLine(done.scores)}</p>
+            {finalTest && (
+              <p className="mt-0.5 text-[13px] font-semibold tabular-nums text-muted-foreground">
+                {!done.finalBefore
+                  ? "First final test. This is the one to beat."
+                  : finalTest.hits > done.finalBefore.best
+                    ? `New best on the final test. Your old best was ${done.finalBefore.best} of ${finalTest.balls}.`
+                    : `Final test: last time ${done.finalBefore.last} of ${finalTest.balls}, best ${done.finalBefore.best} of ${finalTest.balls}`}
+              </p>
+            )}
             {holedLine(done.scores) && (
               <p className="mt-0.5 type-item tabular-nums text-primary">{holedLine(done.scores)}</p>
             )}
@@ -1482,14 +1499,16 @@ function RangeCompletionView({
                     <p className="truncate type-item">{b.club}</p>
                     <p className="truncate text-[13px] text-muted-foreground">{b.target || b.cue}</p>
                   </div>
-                  <p className="shrink-0 type-item tabular-nums">{b.hits} of {b.balls}</p>
+                  <p className="shrink-0 type-item tabular-nums">{b.hits} of {ballsPlayed(b)}</p>
                   <span
                     className={cn(
                       "w-[64px] shrink-0 rounded-full py-1 text-center type-chip",
-                      passed(b) ? "bg-primary text-primary-foreground" : "bg-destructive/10 text-destructive",
+                      passed(b) ? "bg-primary text-primary-foreground"
+                        : endedEarly(b) ? "bg-muted text-muted-foreground"
+                        : "bg-destructive/10 text-destructive",
                     )}
                   >
-                    {passed(b) ? "Pass" : "Miss"}
+                    {passed(b) ? "Pass" : endedEarly(b) ? "Ended" : "Miss"}
                   </span>
                 </li>
               ))}
@@ -1616,9 +1635,10 @@ function RangeCompletionView({
 
 // ─── Practice area picker ────────────────────────────────────────────────────
 
-function AreaPickerView({ onPick, sessionCount, onSessions }: {
+function AreaPickerView({ onPick, sessionCount, countLoaded, onSessions }: {
   onPick: (area: "range" | "putting") => void;
   sessionCount: number;
+  countLoaded: boolean; // false while sessionCount is only the last known number
   onSessions: () => void;
 }) {
   const navigate = useNavigate();
@@ -1626,21 +1646,24 @@ function AreaPickerView({ onPick, sessionCount, onSessions }: {
   const { isPro } = useAuth();
   const [randomLocked, setRandomLocked] = useState(false);
 
+  const runAgain = useUsual();
+
   // Saved and My Sessions live inside the range builder; this row makes them findable.
   // The one navy card on the screen, like the Combine card on the Test tab.
-  // First card once there is a session to open, otherwise below the areas.
-  const sessionsCard = (
+  // First card once there is a session to open. Until then a Build a session
+  // card in the same style sits below the areas.
+  const navyCard = (Icon: typeof Star, label: string, sub: string, onClick: () => void) => (
     <button
       type="button"
-      onClick={onSessions}
+      onClick={onClick}
       className="flex min-h-[68px] w-full items-center gap-3 rounded-[22px] bg-primary px-4 py-3 text-left shadow-[0_12px_30px_-14px_rgba(13,45,90,0.5)] transition"
     >
       <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[11px] bg-white/10">
-        <Star className="h-4 w-4 text-white" />
+        <Icon className="h-4 w-4 text-white" />
       </span>
       <span className="min-w-0 flex-1">
-        <span className="block type-card-sm text-white">{YOUR_SESSIONS.label}</span>
-        <span className="mt-0.5 block truncate text-[13px] leading-snug text-white/70">{YOUR_SESSIONS.sub(sessionCount)}</span>
+        <span className="block type-card-sm text-white">{label}</span>
+        <span className="mt-0.5 block truncate text-[13px] leading-snug text-white/70">{sub}</span>
       </span>
       <ChevronRight className="h-5 w-5 shrink-0 text-white/70" />
     </button>
@@ -1655,7 +1678,17 @@ function AreaPickerView({ onPick, sessionCount, onSessions }: {
         </div>
 
         <div className="mt-5 space-y-2.5">
-          {sessionCount > 0 && sessionsCard}
+          {sessionCount > 0 && navyCard(Star, YOUR_SESSIONS.label, YOUR_SESSIONS.sub(sessionCount), onSessions)}
+
+          {runAgain && (
+            <NavCard
+              compact
+              Icon={RotateCcw}
+              title={RUN_AGAIN_LABEL}
+              sub={runAgain.label}
+              onClick={() => navigate({ to: "/practice", search: { usual: true } })}
+            />
+          )}
 
           {PRACTICE_AREAS.map(({ key, Icon, label, sub }) => (
             <NavCard
@@ -1669,10 +1702,18 @@ function AreaPickerView({ onPick, sessionCount, onSessions }: {
             />
           ))}
 
-          {sessionCount === 0 && sessionsCard}
+          {countLoaded && sessionCount === 0 && navyCard(Plus, BUILD_SESSION.label, BUILD_SESSION.sub, () => navigate({ to: "/custom-session" }))}
+
+          <NavCard
+            compact
+            Icon={Crosshair}
+            title={TEST_YOUR_GAME.label}
+            sub={TEST_YOUR_GAME.sub}
+            onClick={() => navigate({ to: "/tests" })}
+          />
 
           {/* Random Practice was only on the Games list. Same compact card as the
-              areas above; free accounts get the Pro modal on tap. */}
+              ones above; free accounts get the Pro modal on tap. */}
           <NavCard
             compact
             Icon={Shuffle}

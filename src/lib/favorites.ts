@@ -1,7 +1,6 @@
 import { toast } from "sonner";
 import type { GenerateInput, SessionDrill } from "./drills";
 import { fetchFavorites, insertFavorite, insertCustomSession, removeFavorite, replaceFavorite, updateFavoriteName } from "./db";
-import { loadUsual, saveUsual } from "./usual";
 import { supabase } from "./supabase";
 
 export const FAVORITES_KEY = "range-rat:favorites";
@@ -63,19 +62,11 @@ function newCustomId() {
   return `custom-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
 }
 
-// Keep "Your usual" on this phone pointing at the right session after a
-// rename or a replace.
-function followUsual(oldId: string, id: string, name: string) {
-  const u = loadUsual();
-  if (u?.kind === "favorite" && u.id === oldId) saveUsual({ kind: "favorite", id, label: name });
-}
-
 // Rename only. Stats, Last and Best don't change. Throws if the save fails.
 export async function renameFavoriteAsync(id: string, name: string): Promise<void> {
   const clean = name.trim();
   if (!clean) throw new Error("Name is blank");
   await updateFavoriteName(id, clean);
-  followUsual(id, id, clean);
 }
 
 // Replace an edited custom session in place. It gets a new id, so past runs
@@ -84,7 +75,6 @@ export async function renameFavoriteAsync(id: string, name: string): Promise<voi
 export async function replaceCustomSessionAsync(old: Favorite, name: string, drills: SessionDrill[]): Promise<Favorite> {
   const fav: Favorite = { ...old, id: newCustomId(), name: name.trim(), session: drills };
   await replaceFavorite(old.id, fav.id, fav.name, drills);
-  followUsual(old.id, fav.id, fav.name);
   return fav;
 }
 

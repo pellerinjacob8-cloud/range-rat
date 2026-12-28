@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { ArrowLeftRight, Check, ChevronDown, ChevronLeft, Lightbulb, ListChecks, Shuffle, Sparkles, Target, Undo2, X } from "lucide-react";
+import { ArrowLeftRight, Check, ChevronDown, ChevronLeft, Lightbulb, ListChecks, Minus, Plus, Shuffle, Sparkles, Target, Undo2, X } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import {
@@ -12,8 +12,9 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { cn } from "@/lib/utils";
+import { FINAL_TEST_ID } from "@/lib/drills";
 import type { PracticeBlock } from "@/lib/practicePlan";
-import { tallyOf, tapsForScore, type BlockTaps } from "@/lib/blockScores";
+import { hitSoFar, tallyOf, tapsForScore, type BlockTaps } from "@/lib/blockScores";
 import { BallSlots } from "@/components/BallSlots";
 import { loadRunMode, saveRunMode, type RunMode } from "@/lib/runMode";
 import { mixShotAt, targetAt, targetsFor } from "@/lib/randomTargets";
@@ -43,9 +44,11 @@ interface BlockSessionViewProps {
   checked?: string[];                             // Checklist mode: blocks checked off
   onCheckedChange?: (ids: string[]) => void;
   onPickWedge?: (index: number, club: string) => void; // "Wedge" blocks: which wedge from the bag
-  // Guided passes how many blocks were done in order; Checklist also passes
-  // the ids of the blocks checked off, in any order.
-  onFinish: (blocksDone: number, doneIds?: string[]) => void;
+  // Final test on Standard sessions: last and best, null before the first one
+  finalHistory?: { last: number; best: number } | null;
+  // How many blocks were finished. Ending early and Checklist also pass which
+  // ones, plus the balls already hit in unfinished blocks (by block id).
+  onFinish: (blocksDone: number, doneIds?: string[], partial?: Record<string, number>) => void;
   onDiscard: () => void;
 }
 
@@ -98,7 +101,11 @@ function ModeToggle({ mode, onChange }: { mode: RunMode; onChange: (m: RunMode) 
   );
 }
 
-export function BlockSessionView({ blocks, index, onIndexChange, taps, onTapsChange, sim: simMode = false, onSimChange, shots, onShotsChange, checked, onCheckedChange, onPickWedge, onFinish, onDiscard }: BlockSessionViewProps) {
+function finalLine(h: { last: number; best: number } | null | undefined, balls: number): string {
+  return h ? `Last ${h.last} of ${balls} · Best ${h.best} of ${balls}` : "No score yet. This is the one to beat.";
+}
+
+export function BlockSessionView({ blocks, index, onIndexChange, taps, onTapsChange, sim: simMode = false, onSimChange, shots, onShotsChange, checked, onCheckedChange, onPickWedge, finalHistory, onFinish, onDiscard }: BlockSessionViewProps) {
   useWakeLock();
   const [mode, setMode] = useState<RunMode>(loadRunMode);
   const [tipOpen, setTipOpen] = useState(false);
@@ -117,15 +124,22 @@ export function BlockSessionView({ blocks, index, onIndexChange, taps, onTapsCha
   const shownClub = swapped ? block.altClub! : wedgePick ? "Wedge" : block.club;
   const total = blocks.length;
   const isLast = safeIndex === total - 1;
-  const ballsHit = blocks
-    .slice(0, safeIndex)
-    .filter((b) => b.unit === "balls")
-    .reduce((s, b) => s + b.balls, 0);
+  // Blocks moved past stay done after a Back, so ending there keeps their balls.
+  const checkedIds = checked ?? [];
+  const doneSet = new Set([...checkedIds, ...blocks.slice(0, safeIndex).map((b) => b.id)]);
+  // Blocks with no taps to read ask for the balls hit in the End pop up.
+  const asksBalls = !!block && !block.score && !block.random && block.unit === "balls" && block.balls > 0;
+  const [typedBalls, setTypedBalls] = useState<{ id: string; balls: number } | null>(null);
+  const typedHere = block && typedBalls?.id === block.id ? typedBalls.balls : undefined;
+  const soFar = hitSoFar(blocks, doneSet, taps, block ? { id: block.id, balls: typedHere } : undefined);
+  const ballsHit = soFar.balls;
+  const ballsHere = asksBalls ? typedHere ?? (doneSet.has(block.id) ? block.balls : 0) : 0;
   const progressPct = (safeIndex / total) * 100;
   // Scored block: Hit / Miss counter. Taps stop once every ball is counted.
   const blockTaps = block ? taps?.[block.id] ?? "" : "";
   const tally = block ? tallyOf(block, blockTaps) : null;
   const tallyFull = !!tally && tally.done;
+  const finalTest = block?.id === FINAL_TEST_ID;
   const oneShot = !!tally && tally.balls === 1 && !block.random && !block.score?.streak;
   const short = block?.short;
   const rule = block ? hitRule(block.score, short) : null;
@@ -180,7 +194,6 @@ export function BlockSessionView({ blocks, index, onIndexChange, taps, onTapsCha
     }
   };
 
-  const checkedIds = checked ?? [];
   const switchMode = (m: RunMode) => {
     if (m === mode) return;
     cancelAdvance();
@@ -188,12 +201,17 @@ export function BlockSessionView({ blocks, index, onIndexChange, taps, onTapsCha
     setMode(m);
     if (m === "checklist") {
       // Blocks already walked through in Guided count as checked.
-      const done = new Set([...checkedIds, ...blocks.slice(0, safeIndex).map((b) => b.id)]);
-      onCheckedChange?.(blocks.filter((b) => done.has(b.id)).map((b) => b.id));
+      onCheckedChange?.(blocks.filter((b) => doneSet.has(b.id) || tallyOf(b, taps?.[b.id])?.done).map((b) => b.id));
     } else {
       const first = blocks.findIndex((b) => !checkedIds.includes(b.id));
       onIndexChange(first === -1 ? total - 1 : first);
     }
+  };
+
+  // Ends with what was hit so far. Skipping the final test ends here too.
+  const finishSoFar = () => {
+    cancelAdvance();
+    onFinish(soFar.doneIds.length, soFar.doneIds, soFar.partial);
   };
 
   const nextShot = () => {
@@ -207,8 +225,12 @@ export function BlockSessionView({ blocks, index, onIndexChange, taps, onTapsCha
       try { localStorage.setItem(HINT_KEY, "1"); } catch {}
     }
     setTipOpen(false);
-    if (isLast) onFinish(total);
-    else onIndexChange(safeIndex + 1);
+    if (finalTest && isLast && tally && !tally.done) finishSoFar();
+    else if (isLast) onFinish(total);
+    else {
+      onCheckedChange?.(blocks.filter((b) => doneSet.has(b.id) || b.id === block.id).map((b) => b.id));
+      onIndexChange(safeIndex + 1);
+    }
   };
 
   const back = () => {
@@ -240,6 +262,7 @@ export function BlockSessionView({ blocks, index, onIndexChange, taps, onTapsCha
         onCheckedChange={(ids) => onCheckedChange?.(ids)}
         onFinish={onFinish}
         onDiscard={onDiscard}
+        finalHistory={finalHistory}
         toggle={toggles}
         simMode={simMode && blocks.some(simReady)}
       />
@@ -253,7 +276,7 @@ export function BlockSessionView({ blocks, index, onIndexChange, taps, onTapsCha
         {/* Progress */}
         <div className="flex items-center justify-between text-[13px] font-bold tabular-nums text-muted-foreground">
           <span>{safeIndex + 1} of {total}</span>
-          <span>{ballsHit} balls</span>
+          <span>{ballsHit} {ballsHit === 1 ? "ball" : "balls"}</span>
         </div>
         <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-muted">
           <div className="h-full rounded-full bg-primary transition-all duration-500 ease-out" style={{ width: `${progressPct}%` }} />
@@ -386,6 +409,20 @@ export function BlockSessionView({ blocks, index, onIndexChange, taps, onTapsCha
               >
                 {tally.status === "passed" ? <><Check className="h-3.5 w-3.5" /> Passed</> : tally.status === "missed" ? "Missed" : block.score?.streak ? `${tally.need - tally.hits} to go` : `Need ${tally.need}`}
               </p>
+              {finalTest && (
+                <>
+                  <p className="mt-2 text-[13px] font-semibold tabular-nums text-muted-foreground">{finalLine(finalHistory, tally.balls)}</p>
+                  {!blockTaps && isLast && (
+                    <button
+                      type="button"
+                      onClick={finishSoFar}
+                      className="mt-1 inline-flex h-11 items-center px-4 text-[15px] font-bold text-primary active:opacity-70"
+                    >
+                      Skip
+                    </button>
+                  )}
+                </>
+              )}
               {lastSim && (
                 <p className="mt-2 text-[13px] font-semibold tabular-nums text-muted-foreground">
                   Last ball: {shotLine(lastSim)} · {fairwayBlock && lastSim.result === "in" ? "Fairway" : lastSim.miss?.length ? missLabel(lastSim.miss) : RESULT_LABELS[lastSim.result]}
@@ -543,15 +580,41 @@ export function BlockSessionView({ blocks, index, onIndexChange, taps, onTapsCha
             <AlertDialogTitle>End session?</AlertDialogTitle>
             <AlertDialogDescription>
               {ballsHit > 0
-                ? `You've hit ${ballsHit} balls. Save what you've done, or throw it out.`
-                : "Nothing has been hit yet."}
+                ? `You've hit ${ballsHit} ball${ballsHit === 1 ? "" : "s"}. Save what you've done, or throw it out.`
+                : asksBalls ? "Add the balls you hit in this block to save them." : "Nothing has been hit yet."}
             </AlertDialogDescription>
           </AlertDialogHeader>
+          {asksBalls && (
+            <div className="flex items-center justify-between gap-3 rounded-[14px] border border-border bg-card px-4 py-2.5">
+              <span className="text-[15px] font-semibold text-foreground">Balls hit in this block</span>
+              <span className="flex items-center gap-2">
+                <button
+                  type="button"
+                  aria-label="One ball fewer"
+                  disabled={ballsHere <= 0}
+                  onClick={() => setTypedBalls({ id: block.id, balls: ballsHere - 1 })}
+                  className="flex h-10 w-10 items-center justify-center rounded-full border border-border text-primary active:bg-muted disabled:opacity-30"
+                >
+                  <Minus className="h-4 w-4" />
+                </button>
+                <span className="w-8 text-center font-stats text-[24px] leading-none tabular-nums" aria-live="polite">{ballsHere}</span>
+                <button
+                  type="button"
+                  aria-label="One ball more"
+                  disabled={ballsHere >= block.balls}
+                  onClick={() => setTypedBalls({ id: block.id, balls: ballsHere + 1 })}
+                  className="flex h-10 w-10 items-center justify-center rounded-full border border-border text-primary active:bg-muted disabled:opacity-30"
+                >
+                  <Plus className="h-4 w-4" />
+                </button>
+              </span>
+            </div>
+          )}
           <AlertDialogFooter className="grid grid-cols-2 gap-2 sm:grid sm:space-x-0">
             {ballsHit > 0 && (
               <button
                 type="button"
-                onClick={() => { setEndOpen(false); onFinish(safeIndex); }}
+                onClick={() => { setEndOpen(false); finishSoFar(); }}
                 className="type-button col-span-2 h-11 w-full whitespace-nowrap rounded-[14px] bg-primary px-4 text-primary-foreground active:opacity-90"
               >
                 Save and finish
@@ -585,6 +648,7 @@ function ChecklistView({
   onCheckedChange,
   onFinish,
   onDiscard,
+  finalHistory,
   toggle,
   simMode,
 }: {
@@ -594,8 +658,9 @@ function ChecklistView({
   onShotsChange?: (blockId: string, shots: BallShots) => void;
   checked: string[];
   onCheckedChange: (ids: string[]) => void;
-  onFinish: (blocksDone: number, doneIds?: string[]) => void;
+  onFinish: (blocksDone: number, doneIds?: string[], partial?: Record<string, number>) => void;
   onDiscard: () => void;
+  finalHistory?: { last: number; best: number } | null;
   toggle: React.ReactNode;
   simMode: boolean;
 }) {
@@ -604,7 +669,10 @@ function ChecklistView({
   const [, roundYds] = useYardRounding();
   const done = new Set(checked);
   const doneCount = blocks.filter((b) => done.has(b.id)).length;
-  const ballsHit = blocks.filter((b) => done.has(b.id) && b.unit === "balls").reduce((s, b) => s + b.balls, 0);
+  // Balls tapped in Guided on a block that isn't checked off still count.
+  const soFar = hitSoFar(blocks, done, taps);
+  const ballsHit = soFar.balls;
+  const canSave = doneCount > 0 || ballsHit > 0;
   const ordered = (ids: Set<string>) => blocks.filter((b) => ids.has(b.id)).map((b) => b.id);
 
   const setChecked = (id: string, on: boolean) => {
@@ -628,8 +696,7 @@ function ChecklistView({
   };
 
   const finish = () => {
-    const ids = ordered(done);
-    onFinish(ids.length, ids);
+    onFinish(soFar.doneIds.length, soFar.doneIds, soFar.partial);
   };
 
   return (
@@ -687,6 +754,9 @@ function ChecklistView({
                       {b.cue}
                       {ruleTag(b.score, b.short) ? ` · ${ruleTag(b.score, b.short)}` : ""}
                     </span>
+                    {b.id === FINAL_TEST_ID && (
+                      <span className="mt-0.5 block text-[13px] font-semibold tabular-nums text-muted-foreground">{finalLine(finalHistory, b.balls)}</span>
+                    )}
                     {b.random && (
                       <span className="mt-1 block text-[13px] font-bold leading-snug tabular-nums text-foreground">
                         {b.random.mode === "mix"
@@ -735,7 +805,7 @@ function ChecklistView({
           <button
             type="button"
             onClick={finish}
-            disabled={doneCount === 0}
+            disabled={!canSave}
             className="h-16 w-full rounded-[14px] bg-primary text-primary-foreground transition-opacity active:opacity-90 disabled:opacity-40 type-button"
           >
             Finish
@@ -768,11 +838,13 @@ function ChecklistView({
             <AlertDialogDescription>
               {doneCount > 0
                 ? `You've checked off ${doneCount} block${doneCount === 1 ? "" : "s"}. Save what you've done, or throw it out.`
-                : "Nothing has been checked off yet."}
+                : ballsHit > 0
+                  ? `You've hit ${ballsHit} ball${ballsHit === 1 ? "" : "s"}. Save what you've done, or throw it out.`
+                  : "Nothing has been checked off yet."}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter className="grid grid-cols-2 gap-2 sm:grid sm:space-x-0">
-            {doneCount > 0 && (
+            {canSave && (
               <button
                 type="button"
                 onClick={() => { setEndOpen(false); finish(); }}
