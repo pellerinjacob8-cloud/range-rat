@@ -89,7 +89,7 @@ import { NavCard, SOFT_TILE } from "@/components/NavCard";
 import { LibraryLink, useLibrarySave } from "@/components/library/LibraryButtons";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { useIsAdmin } from "@/lib/library";
-import { ballsScored, holedLine, passed, passLine, scoredShotsLine, scoredResults, shortBallsOf, type BlockTaps, type SavedBlockScore, type SavedBlockScores } from "@/lib/blockScores";
+import { ballsPlayed, ballsScored, endedEarly, holedLine, passed, passLine, scoredShotsLine, scoredResults, shortBallsOf, type BlockTaps, type SavedBlockScore, type SavedBlockScores } from "@/lib/blockScores";
 
 export const Route = createFileRoute("/practice")({
   validateSearch: (search: Record<string, unknown>) => ({
@@ -155,6 +155,7 @@ interface DoneState {
   source: RunSource;
   focus?: PlanFocus | null;
   scores: SavedBlockScore[]; // scored blocks the golfer tapped
+  usedForYou: boolean;       // finished a Built for you block
 }
 
 interface PlanPrefs {
@@ -256,14 +257,16 @@ interface SavedSession {
 
 // Records balls hit and blocks done so Home's weekly count keeps working.
 // Only scored blocks from custom sessions save results (block_scores).
-function saveRangeSession(blocksDone: PracticeBlock[], label: string, bucket = "plan", blockScores?: SavedBlockScores): SavedSession {
+// `hit` can include blocks ended early, cut down to the balls hit in them;
+// `blocksDone` counts only the finished ones.
+function saveRangeSession(hit: PracticeBlock[], blocksDone: number, label: string, bucket = "plan", blockScores?: SavedBlockScores): SavedSession {
   const record: SavedSession = {
     id: `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
     completedAt: new Date().toISOString(),
-    filters: { goal: label, bucket, time: estimateMinutes(blocksDone) },
-    totalBalls: totalBalls(blocksDone),
-    drillCount: blocksDone.length,
-    practiceAreas: areasOf(blocksDone),
+    filters: { goal: label, bucket, time: estimateMinutes(hit) },
+    totalBalls: totalBalls(hit),
+    drillCount: blocksDone,
+    practiceAreas: areasOf(hit),
     ...(blockScores?.blocks.length || blockScores?.shortBalls ? { blockScores } : {}),
   };
   import("@/lib/db")
@@ -706,21 +709,24 @@ function PracticePage() {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [usual, favoritesLoaded, bagLoaded, profileLoaded, run, puttingConfig, puttingStations, planKind, length]);
 
-  const finishRun = (blocksDone: number, doneIds?: string[]) => {
+  const finishRun = (blocksDone: number, doneIds?: string[], partial: Record<string, number> = {}) => {
     if (!run) return;
     clearActiveSession();
-    // Checklist mode passes the blocks checked off, in any order.
+    // Checklist mode and ending early pass which blocks were finished.
     const finished = doneIds ? run.blocks.filter((b) => doneIds.includes(b.id)) : run.blocks.slice(0, blocksDone);
-    const balls = totalBalls(finished);
-    const scores = scoredResults(finished, run.taps, run.shots);
+    // Balls hit in blocks ended early count too, along with their scores.
+    const played = run.blocks.filter((b) => finished.includes(b) || partial[b.id] > 0);
+    const hit = played.map((b) => (finished.includes(b) ? b : { ...b, balls: partial[b.id] }));
+    const balls = totalBalls(hit);
+    const scores = scoredResults(played, run.taps, run.shots);
     const simRun = scores.some((b) => b.sim);
-    if (finished.length > 0) {
-      const forYouRun = finished.some((b) => b.forYou);
-      const shortBalls = shortBallsOf(finished);
+    const forYouRun = finished.some((b) => b.forYou);
+    if (hit.length > 0) {
+      const shortBalls = shortBallsOf(hit);
       const blockScores: SavedBlockScores | undefined = scores.length || shortBalls
         ? { ...(run.sourceId ? { source: run.sourceId } : {}), ...(simRun ? { mode: "sim" as const } : {}), blocks: scores, ...(shortBalls ? { shortBalls } : {}) }
         : undefined;
-      const record = saveRangeSession(finished, run.label, forYouRun ? FOR_YOU_BUCKET : "plan", blockScores);
+      const record = saveRangeSession(hit, finished.length, run.label, forYouRun ? FOR_YOU_BUCKET : "plan", blockScores);
       if (blockScores && scores.length) setScoreHistory((h) => [{ completedAt: record.completedAt, scores: blockScores }, ...h]);
       if (forYouRun) setForYouUsed(true);
       setHistory((h) => [{ completedAt: record.completedAt, practiceAreas: record.practiceAreas }, ...h]);
@@ -735,7 +741,7 @@ function PracticePage() {
       });
       if (run.source === "shared") track("shared_session_completed", { blocks_done: finished.length, ...(run.shareCode ? { code: run.shareCode } : {}) });
     }
-    setDone({ blocks: run.blocks, blocksDone: finished.length, balls, label: run.label, source: run.source, focus: run.focus, scores });
+    setDone({ blocks: run.blocks, blocksDone: finished.length, balls, label: run.label, source: run.source, focus: run.focus, scores, usedForYou: forYouRun });
     setRun(null);
   };
 
@@ -1390,7 +1396,7 @@ function RangeCompletionView({
   const { isPro } = useAuth();
   const name = loadProfileName();
   const finishedAll = done.blocksDone === done.blocks.length;
-  const usedForYou = done.blocks.slice(0, done.blocksDone).some((b) => b.forYou);
+  const usedForYou = done.usedForYou;
 
   const [saveOpen, setSaveOpen] = useState(false);
   const [proReason, setProReason] = useState<string | null>(null);
@@ -1471,14 +1477,16 @@ function RangeCompletionView({
                     <p className="truncate type-item">{b.club}</p>
                     <p className="truncate text-[13px] text-muted-foreground">{b.target || b.cue}</p>
                   </div>
-                  <p className="shrink-0 type-item tabular-nums">{b.hits} of {b.balls}</p>
+                  <p className="shrink-0 type-item tabular-nums">{b.hits} of {ballsPlayed(b)}</p>
                   <span
                     className={cn(
                       "w-[64px] shrink-0 rounded-full py-1 text-center type-chip",
-                      passed(b) ? "bg-primary text-primary-foreground" : "bg-destructive/10 text-destructive",
+                      passed(b) ? "bg-primary text-primary-foreground"
+                        : endedEarly(b) ? "bg-muted text-muted-foreground"
+                        : "bg-destructive/10 text-destructive",
                     )}
                   >
-                    {passed(b) ? "Pass" : "Miss"}
+                    {passed(b) ? "Pass" : endedEarly(b) ? "Ended" : "Miss"}
                   </span>
                 </li>
               ))}

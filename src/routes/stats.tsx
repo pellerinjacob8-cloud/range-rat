@@ -205,10 +205,11 @@ function StatsPage() {
     setRoundInputs({
       roundType: where ?? latest?.roundType ?? "course",
       holes: latest?.holes ?? 18,
-      gir: latest?.gir !== undefined ? String(latest.gir) : "",
-      fairways: latest?.fairways !== undefined ? String(latest.fairways) : "",
-      putts: latest?.putts !== undefined ? String(latest.putts) : "",
-      upAndDowns: latest?.upAndDowns !== undefined ? String(latest.upAndDowns) : "",
+      // Stats always start empty, so an old round's numbers can't be saved as new
+      gir: "",
+      fairways: "",
+      putts: "",
+      upAndDowns: "",
       date: localToday(),
     });
     setLogOpen(true);
@@ -224,7 +225,7 @@ function StatsPage() {
   };
 
   // From the Start button's Play choice (?log=1) or a ?index=1 link: open the
-  // form once history has loaded (so it prefills from the last round), then
+  // form once history has loaded (so course or sim and holes match the last round), then
   // drop the params so a refresh won't reopen it.
   useEffect(() => {
     if ((!search.log && !search.index) || !historyLoaded) return;

@@ -62,6 +62,48 @@ export function tallyOf(block: PracticeBlock, taps: string | undefined): BlockTa
   return { hits, misses, balls, need, status, done };
 }
 
+// What was hit when a session stops, finished blocks or not.
+export interface HitSoFar {
+  doneIds: string[];               // finished blocks
+  partial: Record<string, number>; // unfinished blocks: balls already hit
+  balls: number;
+}
+
+// Balls hit so far. `done` holds the blocks moved past (Guided) or checked off
+// (Checklist); a block that isn't in it keeps the balls tapped on it. `current`
+// is the block on screen in Guided: it counts what was tapped, or `balls` typed
+// in the End pop up for a block with no taps to read.
+export function hitSoFar(
+  blocks: PracticeBlock[],
+  done: Set<string>,
+  taps: BlockTaps | undefined,
+  current?: { id: string; balls?: number },
+): HitSoFar {
+  const out: HitSoFar = { doneIds: [], partial: {}, balls: 0 };
+  for (const b of blocks) {
+    const t = taps?.[b.id] ?? "";
+    const tally = tallyOf(b, t);
+    const onScreen = current?.id === b.id;
+    let finished = done.has(b.id);
+    let hit = tally ? t.length : b.random ? [...t].filter((c) => c === "s").length : 0;
+    // Guided: every ball tapped finishes a block even before Next, and the
+    // block on screen goes by its taps, also after a Back.
+    if (current && tally) finished = tally.done || (finished && !onScreen);
+    else if (onScreen && !b.random && b.unit === "balls") {
+      hit = current?.balls ?? (finished ? b.balls : 0);
+      finished = hit >= b.balls;
+    }
+    if (finished) {
+      out.doneIds.push(b.id);
+      if (b.unit === "balls") out.balls += b.balls;
+    } else if (hit > 0 && b.unit === "balls" && !(tally?.done)) {
+      out.partial[b.id] = hit;
+      out.balls += hit;
+    }
+  }
+  return out;
+}
+
 // Name of a block in results: the club, or "6 ft putt" for a putting block.
 export function blockLabel(b: PracticeBlock): string {
   return b.short ? shortTitle(b.short, b.score) : b.club;
@@ -146,11 +188,21 @@ export function scoredResults(blocks: PracticeBlock[], taps: BlockTaps | undefin
   return out;
 }
 
+// Balls a result is out of: the whole block, or what was hit when it ended early.
+export function ballsPlayed(b: SavedBlockScore): number {
+  return b.putts === undefined ? Math.min(b.balls, b.hits + b.misses) : b.balls;
+}
+
+// Stopped before the last ball, without reaching the pass mark.
+export function endedEarly(b: SavedBlockScore): boolean {
+  return !passed(b) && b.putts === undefined && b.hits + b.misses < b.balls;
+}
+
 // "Scored shots: 14 of 20 · 70%": hits over balls across every scored block
-// (a one shot block counts as 1 ball).
+// (a one shot block counts as 1 ball). A block ended early counts the balls hit.
 export function scoredShotsLine(blocks: SavedBlockScore[]): string {
   const hits = blocks.reduce((n, b) => n + b.hits, 0);
-  const balls = blocks.reduce((n, b) => n + b.balls, 0);
+  const balls = blocks.reduce((n, b) => n + ballsPlayed(b), 0);
   const pct = balls ? Math.round((hits / balls) * 100) : 0;
   return `Scored shots: ${hits} of ${balls} · ${pct}%`;
 }
@@ -166,7 +218,7 @@ export function holedLine(blocks: SavedBlockScore[]): string | null {
   const putts = blocks.filter((b) => / ft putt$/.test(b.club) && b.putts === undefined);
   if (putts.length === 0) return null;
   const hits = putts.reduce((n, b) => n + b.hits, 0);
-  const balls = putts.reduce((n, b) => n + b.balls, 0);
+  const balls = putts.reduce((n, b) => n + ballsPlayed(b), 0);
   return `Holed ${hits} of ${balls}`;
 }
 

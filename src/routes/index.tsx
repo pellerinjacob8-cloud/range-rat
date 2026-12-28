@@ -39,10 +39,6 @@ export const Route = createFileRoute("/")({
   component: Home,
 });
 
-// One-time note for golfers who used the app before the Stats tab and the
-// Start button (2026-12-10).
-const MOVED_KEY = "range-rat:nav-moved-seen";
-
 function StatNum({ value, size }: { value: number; size: number }) {
   return (
     <span
@@ -76,13 +72,6 @@ function Home() {
       .then((all) => setCustomSessions(all.filter((f) => f.sessionInput === null)))
       .catch(() => {});
   }, []);
-  const [movedSeen, setMovedSeen] = useState(() => {
-    try { return localStorage.getItem(MOVED_KEY) === "1"; } catch { return true; }
-  });
-  const dismissMoved = () => {
-    setMovedSeen(true);
-    try { localStorage.setItem(MOVED_KEY, "1"); } catch {}
-  };
   const [proOpen, setProOpen] = useState(false);
   // Last finished test: this device's copy first, then the database copy
   const latest = (all: TestAttempt[]) => all[all.length - 1] ?? null;
@@ -151,20 +140,6 @@ function Home() {
           What are we doing today?
         </h1>
       </section>
-
-      {/* We moved things around: once, for golfers who were here before */}
-      {statsStatus === "ready" && hasActivity && !movedSeen && (
-        <div className="mt-4 relative rounded-[22px] border border-gold-border bg-gold-bg p-4 pr-10">
-          <button type="button" onClick={dismissMoved} aria-label="Got it" className="absolute right-3 top-3 text-muted-foreground">
-            <X className="h-4 w-4" />
-          </button>
-          <p className="type-card-sm">We moved things around</p>
-          <p className="mt-1 text-[13px] leading-snug text-muted-foreground">
-            Your handicap, rounds, streak and calendar now live in the new Stats tab. Profile is the circle at the top right. The Start button in the middle gets you practicing or logging a round.
-          </p>
-          <button type="button" onClick={dismissMoved} className="mt-2 text-[13px] font-bold text-primary">Got it</button>
-        </div>
-      )}
 
       {/* Resume card, only shown when there's a saved in-progress session */}
       {activeSession && (
