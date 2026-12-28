@@ -6,7 +6,7 @@ import { CARD_SUB, CARD_SURFACE, IconTile, SOFT_TILE } from "@/components/NavCar
 import { AppShell } from "@/components/AppShell";
 import { TourOffer } from "@/components/Tour";
 import { loadProfileName } from "@/lib/profile";
-import { loadActiveMarker, clearActiveSession } from "@/lib/active-session";
+import { loadActiveMarker, clearActiveSession, holdsPractice } from "@/lib/active-session";
 import { useAuth } from "@/context/AuthContext";
 import { ProModal } from "@/components/ProModal";
 import { fetchHandicapHistory, fetchSessionsLight } from "@/lib/db";
@@ -124,6 +124,11 @@ function Home() {
 
   const dismissResume = (e: React.MouseEvent) => {
     e.stopPropagation();
+    // Balls may have been hit: open the session on its End pop up (save, discard or keep going)
+    if (holdsPractice(activeSession)) {
+      navigate({ to: "/practice", search: { end: true } });
+      return;
+    }
     clearActiveSession();
     setActiveSession(null);
   };

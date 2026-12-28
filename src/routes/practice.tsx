@@ -102,6 +102,8 @@ export const Route = createFileRoute("/practice")({
     shared: typeof search.shared === "string" && SHARE_CODE_RE.test(search.shared) ? search.shared : undefined,
     // From the session builder: run a just-saved custom session, or open My Sessions
     run: typeof search.run === "string" && /^custom-[\w-]{1,40}$/.test(search.run) ? search.run : undefined,
+    // From the X on Home's Resume card: open the unfinished session on its End pop up
+    end: search.end === "1" || search.end === 1 || search.end === true ? true : undefined,
     // From the session builder: run a session that wasn't saved (free limit)
     once: search.once === "1" || search.once === 1 || search.once === true ? true : undefined,
     // Which part of Practice to open: the range builder, the Putting Green, or
@@ -344,7 +346,7 @@ const FOCUS_LABEL: Record<PlanFocus, string> = {
 // ─── Page ────────────────────────────────────────────────────────────────────
 
 function PracticePage() {
-  const { start, shared, run: runId, once, open, plan: planFromLink, usual } = Route.useSearch();
+  const { start, shared, run: runId, once, end, open, plan: planFromLink, usual } = Route.useSearch();
   const { isPro, user } = useAuth();
   const navigate = useNavigate();
   const [proOpen, setProOpen] = useState(false);
@@ -571,6 +573,15 @@ function PracticePage() {
     navigate({ to: "/practice", search: {}, replace: true });
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [runId, open, favoritesLoaded, favorites]);
+
+  // ?end=1 (the X on Home's Resume card): the unfinished session opens on its
+  // End pop up, one time.
+  const [startEnding, setStartEnding] = useState(!!end);
+  useEffect(() => {
+    if (!end) return;
+    setStartEnding(false);
+    navigate({ to: "/practice", search: {}, replace: true });
+  }, [end, navigate]);
 
   // ?once=1: start the session the builder handed over without saving it. The
   // param is cleared so a refresh resumes the run instead.
@@ -883,6 +894,7 @@ function PracticePage() {
         }}
         onFinish={handlePuttingFinish}
         onQuit={resetAll}
+        startEnding={startEnding}
       />
     );
   }
@@ -923,6 +935,7 @@ function PracticePage() {
         onCheckedChange={(ids) => setRun((r) => (r ? { ...r, checked: ids } : r))}
         onPickWedge={(i, club) => setRun((r) => (r ? { ...r, blocks: pickWedge(r.blocks, i, club) } : r))}
         finalHistory={runTest ? finalTestHistory(scoreHistory, runTest.club) : null}
+        startEnding={startEnding}
         onFinish={finishRun}
         onDiscard={discardRun}
       />
@@ -1108,7 +1121,7 @@ function PracticePage() {
             </button>
           )}
         </div>
-      ) : (
+      ) : !planOpen ? null : ( // the quiz doesn't read rounds, so no line under it
         <button
           type="button"
           onClick={() => navigate({ to: "/stats", search: { log: true } })}

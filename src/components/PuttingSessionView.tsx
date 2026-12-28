@@ -88,6 +88,7 @@ interface PuttingSessionViewProps {
   onProgress: (stations: PuttStation[], results: StationResult[], currentSets: SetResult[]) => void;
   onFinish: (results: StationResult[]) => void;
   onQuit: () => void;
+  startEnding?: boolean; // open on the End pop up (the X on Home's Resume card)
 }
 
 export function PuttingSessionView({
@@ -98,6 +99,7 @@ export function PuttingSessionView({
   onProgress,
   onFinish,
   onQuit,
+  startEnding = false,
 }: PuttingSessionViewProps) {
   // Show the just-finished station's line score before moving on.
   const [showStationSummary, setShowStationSummary] = useState(false);
@@ -168,7 +170,7 @@ export function PuttingSessionView({
   };
 
   // Back asks first. Every set scored so far counts, a half done station included.
-  const [endOpen, setEndOpen] = useState(false);
+  const [endOpen, setEndOpen] = useState(startEnding);
   const scoredSoFar: StationResult[] = [
     ...results,
     ...(station && currentSets.length > 0

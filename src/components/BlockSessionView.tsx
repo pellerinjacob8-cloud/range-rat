@@ -47,6 +47,7 @@ interface BlockSessionViewProps {
   onPickWedge?: (index: number, club: string) => void; // "Wedge" blocks: which wedge from the bag
   // Final test on Standard sessions: last and best, null before the first one
   finalHistory?: { last: number; best: number } | null;
+  startEnding?: boolean; // open on the End pop up (the X on Home's Resume card)
   // How many blocks were finished. Ending early and Checklist also pass which
   // ones, plus the balls already hit in unfinished blocks (by block id).
   onFinish: (blocksDone: number, doneIds?: string[], partial?: Record<string, number>) => void;
@@ -106,12 +107,12 @@ function finalLine(h: { last: number; best: number } | null | undefined, balls: 
   return h ? `Last ${h.last} of ${balls} · Best ${h.best} of ${balls}` : "No score yet. This is the one to beat.";
 }
 
-export function BlockSessionView({ blocks, index, onIndexChange, taps, onTapsChange, sim: simMode = false, onSimChange, shots, onShotsChange, checked, onCheckedChange, onPickWedge, finalHistory, onFinish, onDiscard }: BlockSessionViewProps) {
+export function BlockSessionView({ blocks, index, onIndexChange, taps, onTapsChange, sim: simMode = false, onSimChange, shots, onShotsChange, checked, onCheckedChange, onPickWedge, finalHistory, startEnding = false, onFinish, onDiscard }: BlockSessionViewProps) {
   useWakeLock();
   const [mode, setMode] = useState<RunMode>(loadRunMode);
   const [tipOpen, setTipOpen] = useState(false);
   const [detailsOpen, setDetailsOpen] = useState(false);
-  const [endOpen, setEndOpen] = useState(false);
+  const [endOpen, setEndOpen] = useState(startEnding);
   const [showHint, setShowHint] = useState(() => {
     try { return !localStorage.getItem(HINT_KEY); } catch { return false; }
   });
@@ -264,6 +265,7 @@ export function BlockSessionView({ blocks, index, onIndexChange, taps, onTapsCha
         onFinish={onFinish}
         onDiscard={onDiscard}
         finalHistory={finalHistory}
+        startEnding={startEnding}
         toggle={toggles}
         simMode={simMode && blocks.some(simReady)}
       />
@@ -655,6 +657,7 @@ function ChecklistView({
   onFinish,
   onDiscard,
   finalHistory,
+  startEnding,
   toggle,
   simMode,
 }: {
@@ -667,10 +670,11 @@ function ChecklistView({
   onFinish: (blocksDone: number, doneIds?: string[], partial?: Record<string, number>) => void;
   onDiscard: () => void;
   finalHistory?: { last: number; best: number } | null;
+  startEnding: boolean;
   toggle: React.ReactNode;
   simMode: boolean;
 }) {
-  const [endOpen, setEndOpen] = useState(false);
+  const [endOpen, setEndOpen] = useState(startEnding);
   const [tipBlock, setTipBlock] = useState<PracticeBlock | null>(null);
   const [, roundYds] = useYardRounding();
   const done = new Set(checked);
