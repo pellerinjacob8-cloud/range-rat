@@ -13,6 +13,8 @@ import { loadCustomTestAttempts, type CustomTestAttempt } from "./customTests";
 // Combine, or a logged round (a round logged after its week ended shows on
 // the calendar but doesn't count). No grace weeks. The current week only breaks
 // the streak once it ends without an activity.
+// A session with fewer than 5 balls logged (an accidental start) doesn't count;
+// ending early with 5 or more does.
 // Calendar days are practice (sessions, tests, Combine), played (a logged
 // round), or both.
 
@@ -50,6 +52,15 @@ export function currentMonth(now: Date | number = Date.now()): { year: number; m
   return { year: y, month: m - 1 };
 }
 
+export const MIN_ACTIVITY_BALLS = 5;
+
+// Up and Down saves holes, not balls, and old timed sessions have no ball
+// count, so both always count. api/email-cron.ts repeats this rule.
+function sessionCounts(s: SavedSession): boolean {
+  if ((s.filters?.goal ?? "").startsWith("chipping-updown")) return true;
+  return !s.totalBalls || s.totalBalls >= MIN_ACTIVITY_BALLS;
+}
+
 function sessionEvent(s: SavedSession): ActivityEvent {
   const goal = s.filters?.goal ?? "";
   if (s.area === "putting") {
@@ -77,7 +88,7 @@ export function buildEvents(input: {
   customTests?: CustomTestAttempt[];
 }): ActivityEvent[] {
   const events: ActivityEvent[] = [
-    ...input.sessions.map(sessionEvent),
+    ...input.sessions.filter(sessionCounts).map(sessionEvent),
     ...input.tests.map((t): ActivityEvent => {
       let name = "Test";
       try { name = testDef(t.testId).name; } catch {}

@@ -133,7 +133,7 @@ export function takeReferralSource(): { source: string; code?: string } | null {
 
 // Buttons in the app emails. A signed-out tap goes through sign in (or
 // signup), then lands here instead of Home.
-const EMAIL_LANDINGS = ["/practice?start=quick", "/practice"];
+const EMAIL_LANDINGS = ["/practice?start=quick", "/practice?open=putting", "/practice"];
 
 export function rememberEmailLanding(path: string): void {
   if (!EMAIL_LANDINGS.includes(path)) return;

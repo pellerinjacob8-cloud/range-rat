@@ -112,6 +112,12 @@ export interface BlockScore {
   carry?: { min: number; max: number };
 }
 
+// The last block of every Standard session: always 6 balls, one club, one
+// target, pass at 4, so scores compare from session to session. Hit or Miss
+// only, no Sim entry.
+export const FINAL_TEST_ID = "final-test";
+export const FINAL_TEST = { balls: 6, need: 4, radius: 15 } as const;
+
 export const CIRCLE_SIZES = [3, 5, 10, 15] as const;
 export const FAIRWAY_SIZES = [20, 30, 40, 50] as const;
 export const DEFAULT_FAIRWAY = 30;

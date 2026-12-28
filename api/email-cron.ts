@@ -183,8 +183,8 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
     const since = new Date(0).toISOString();
     const [authUsers, sessions, tests, combines, rounds] = await Promise.all([
       loadAuthUsers(supabase),
-      fetchSince<{ user_id: string; completed_at: string; total_balls: number | null; area: string | null }>(
-        supabase, "sessions", "user_id, completed_at, total_balls, area", "completed_at", since),
+      fetchSince<{ user_id: string; completed_at: string; total_balls: number | null; area: string | null; goal: string | null }>(
+        supabase, "sessions", "user_id, completed_at, total_balls, area, goal", "completed_at", since),
       fetchSince<{ user_id: string; completed_at: string; test_id: string; club: string | null; hits: number; total: number }>(
         supabase, "test_attempts", "user_id, completed_at, test_id, club, hits, total", "completed_at", since),
       fetchSince<{ user_id: string; completed_at: string }>(
@@ -220,7 +220,9 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
       const t = Date.parse(r.completed_at);
       practiced(r.user_id, t);
       const week = weekKey(t);
-      markWeek(r.user_id, week);
+      // Same rule as the app's streak: 1 to 4 balls don't count (Up and Down
+      // saves holes, so it always does).
+      if (!r.total_balls || r.total_balls >= 5 || (r.goal ?? "").startsWith("chipping-updown")) markWeek(r.user_id, week);
       const area = r.area ?? "range";
       // Putts aren't "balls hit"; range and chipping balls are.
       const balls = area === "putting" ? 0 : r.total_balls ?? 0;

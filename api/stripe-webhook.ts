@@ -21,6 +21,110 @@ function getRawBody(req: IncomingMessage): Promise<Buffer> {
   });
 }
 
+// Throws when the save fails, so the handler answers with an error and Stripe
+// sends the event again.
+async function setProStatus(userId: string, isPro: boolean): Promise<void> {
+  const { data, error } = await supabase
+    .from("profiles")
+    .update({ is_pro: isPro })
+    .eq("id", userId)
+    .select("id");
+
+  if (error) throw new Error(`Supabase update failed for user ${userId}: ${error.message}`);
+  // Turning Pro off for a deleted account has nothing to update, and that's fine.
+  if (isPro && !data?.length) throw new Error(`No profile to mark Pro for user ${userId}`);
+
+  console.log(`[Webhook] User ${userId} Pro status set to ${isPro}`);
+}
+
+// What a subscription's status means for Pro. null leaves it as it is:
+// past_due is a failed renewal Stripe is still retrying, and incomplete is a
+// first payment that never went through.
+function proFor(status: Stripe.Subscription.Status): boolean | null {
+  if (status === "active" || status === "trialing") return true;
+  if (status === "canceled" || status === "unpaid" || status === "paused") return false;
+  return null;
+}
+
+// Always reads the subscription fresh from Stripe: a retried event can be days
+// old, and its copy of the status may be out of date.
+async function syncPro(subscriptionId: string, fallbackUserId?: string): Promise<void> {
+  const subscription = await stripe.subscriptions.retrieve(subscriptionId);
+  const userId = subscription.metadata?.userId || fallbackUserId;
+  if (!userId) {
+    console.error(`[Webhook] Subscription ${subscriptionId}: no userId in metadata`);
+    return;
+  }
+  const pro = proFor(subscription.status);
+  if (pro === null) {
+    console.warn(`[Webhook] Subscription ${subscriptionId} is ${subscription.status}, Pro left as it is for user ${userId}`);
+    return;
+  }
+  await setProStatus(userId, pro);
+}
+
+// The subscription an invoice is for. Newer Stripe API versions moved it under
+// `parent`; the webhook endpoint's own version decides which shape arrives.
+function invoiceSubscriptionId(invoice: any): string | null {
+  const sub = invoice.parent?.subscription_details?.subscription ?? invoice.subscription;
+  return typeof sub === "string" ? sub : sub?.id ?? null;
+}
+
+async function handleEvent(event: Stripe.Event): Promise<void> {
+  switch (event.type) {
+    case "checkout.session.completed": {
+      const session = event.data.object as any;
+      const userId = session.metadata?.userId;
+      if (!userId) {
+        console.error("[Webhook] checkout.session.completed: no userId in metadata");
+        break;
+      }
+      if (session.subscription) await syncPro(session.subscription as string, userId);
+      break;
+    }
+
+    // Really over: canceled by the member, or by Stripe after the last retry.
+    case "customer.subscription.deleted": {
+      const userId = event.data.object.metadata?.userId;
+      if (userId) await setProStatus(userId, false);
+      break;
+    }
+
+    case "customer.subscription.paused":
+    case "customer.subscription.resumed":
+    case "customer.subscription.updated":
+      await syncPro(event.data.object.id);
+      break;
+
+    case "invoice.payment_succeeded": {
+      const invoice = event.data.object as any;
+      const subscriptionId = invoiceSubscriptionId(invoice);
+      if (subscriptionId) await syncPro(subscriptionId, invoice.metadata?.userId);
+      break;
+    }
+
+    case "invoice.payment_failed": {
+      const invoice = event.data.object as any;
+      const subscriptionId = invoiceSubscriptionId(invoice);
+      // Pro stays on while Stripe has another try scheduled. With none left the
+      // renewal has finally failed. Stripe usually cancels the subscription
+      // then, but it can be set to leave it past due, so Pro ends here too.
+      const lastTry = invoice.next_payment_attempt === null && invoice.billing_reason !== "subscription_create";
+      if (!subscriptionId || !lastTry) {
+        console.warn(`[Webhook] invoice.payment_failed for subscription ${subscriptionId ?? "unknown"}, Pro left as it is`);
+        break;
+      }
+      const subscription = await stripe.subscriptions.retrieve(subscriptionId);
+      const userId = subscription.metadata?.userId;
+      if (userId && subscription.status === "past_due") await setProStatus(userId, false);
+      break;
+    }
+
+    default:
+      console.log(`[Webhook] Unhandled event type: ${event.type}`);
+  }
+}
+
 export default async function handler(req: IncomingMessage, res: ServerResponse) {
   ensureSentry();
 
@@ -46,111 +150,16 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
     return;
   }
 
-  const setProStatus = async (userId: string, isPro: boolean) => {
-    const { error } = await supabase
-      .from("profiles")
-      .update({ is_pro: isPro })
-      .eq("id", userId);
-
-    if (error) {
-      console.error(`[Webhook] Supabase update failed for user ${userId}: ${error.message}`);
-      return false;
-    }
-
-    console.log(`[Webhook] User ${userId} Pro status set to ${isPro}`);
-    return true;
-  };
-
-  const isSubscriptionActive = (status: string) => {
-    return status === "active" || status === "trialing";
-  };
-
-  switch (event.type) {
-    case "checkout.session.completed": {
-      const session = event.data.object as Stripe.CheckoutSession;
-      const userId = session.metadata?.userId;
-
-      if (!userId) {
-        console.error("[Webhook] checkout.session.completed: no userId in metadata");
-        break;
-      }
-
-      // Verify subscription was created before marking Pro
-      if (session.subscription) {
-        const subscription = await stripe.subscriptions.retrieve(session.subscription as string);
-        if (isSubscriptionActive(subscription.status)) {
-          await setProStatus(userId, true);
-        } else {
-          console.warn(`[Webhook] Subscription ${session.subscription} status is ${subscription.status}, not marking Pro`);
-        }
-      }
-      break;
-    }
-
-    case "customer.subscription.deleted": {
-      const subscription = event.data.object as Stripe.Subscription;
-      const userId = subscription.metadata?.userId;
-      if (userId) await setProStatus(userId, false);
-      break;
-    }
-
-    case "customer.subscription.paused": {
-      const subscription = event.data.object as Stripe.Subscription;
-      const userId = subscription.metadata?.userId;
-      if (userId) await setProStatus(userId, false);
-      break;
-    }
-
-    case "customer.subscription.resumed":
-    case "customer.subscription.updated": {
-      const subscription = event.data.object as Stripe.Subscription;
-      const userId = subscription.metadata?.userId;
-
-      if (!userId) {
-        console.error(`[Webhook] subscription event: no userId in metadata`);
-        break;
-      }
-
-      // Mark Pro if active or trialing, otherwise not Pro
-      const shouldBePro = isSubscriptionActive(subscription.status);
-      await setProStatus(userId, shouldBePro);
-      break;
-    }
-
-    case "invoice.payment_succeeded": {
-      const invoice = event.data.object as any;
-      const userId = invoice.subscription_details?.metadata?.userId || invoice.metadata?.userId;
-
-      if (!userId) {
-        console.warn("[Webhook] invoice.payment_succeeded: no userId found");
-        break;
-      }
-
-      // Verify subscription is active before marking Pro
-      if (invoice.subscription) {
-        const subscription = await stripe.subscriptions.retrieve(invoice.subscription);
-        if (isSubscriptionActive(subscription.status)) {
-          await setProStatus(userId, true);
-        } else {
-          console.warn(`[Webhook] Invoice subscription ${invoice.subscription} status is ${subscription.status}`);
-        }
-      }
-      break;
-    }
-
-    case "invoice.payment_failed": {
-      const invoice = event.data.object as any;
-      const userId = invoice.subscription_details?.metadata?.userId || invoice.metadata?.userId;
-      // Don't revoke Pro here — Stripe retries failed payments during the dunning
-      // window, and customer.subscription.updated flips is_pro off once the
-      // subscription actually lapses (past_due/unpaid/canceled). Log for now;
-      // this is the place to send a "payment failed, update your card" email.
-      console.warn(`[Webhook] invoice.payment_failed for user ${userId ?? "unknown"}`);
-      break;
-    }
-
-    default:
-      console.log(`[Webhook] Unhandled event type: ${event.type}`);
+  try {
+    await handleEvent(event);
+  } catch (err) {
+    // Anything but a 2xx makes Stripe send the event again (for up to 3 days),
+    // so a payment is never lost to a database or network hiccup.
+    Sentry.captureException(err);
+    console.error(`[Webhook] ${event.type} ${event.id} failed, Stripe will retry:`, err);
+    res.writeHead(500);
+    res.end(JSON.stringify({ error: "Webhook handler failed" }));
+    return;
   }
 
   res.writeHead(200);

@@ -56,8 +56,6 @@ export async function finishSignup(firstName: string, handicap: number | undefin
   try {
     localStorage.setItem("rangeRat_profile_uid", session.user.id);
     localStorage.setItem("rangeRat_onboarding_complete", "true");
-    // Home's "We moved things around" note is for golfers from before the move
-    localStorage.setItem("range-rat:nav-moved-seen", "1");
   } catch {}
   // New users from a shared link go straight to the Combine or that session
   window.location.href = takeLandingPath();
