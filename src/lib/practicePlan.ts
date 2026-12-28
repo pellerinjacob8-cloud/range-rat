@@ -1,4 +1,4 @@
-import { CANONICAL_CLUBS, CIRCLE_SIZES, MAX_FAIRWAY, MIN_FAIRWAY, type BlockScore, type CanonicalClub, type RandomSpec, type SessionDrill, type ShortSpec } from "./drills";
+import { CANONICAL_CLUBS, CIRCLE_SIZES, FINAL_TEST, FINAL_TEST_ID, MAX_FAIRWAY, MIN_FAIRWAY, type BlockScore, type CanonicalClub, type RandomSpec, type SessionDrill, type ShortSpec } from "./drills";
 import { cleanRandom, withoutSeed } from "./randomTargets";
 import { CHIP_CIRCLES_FT, cleanShort } from "./shortGame";
 import { phaseOf } from "./phases";
@@ -71,7 +71,7 @@ export const MIN_TARGET_BALLS = 20;
 export const MAX_TARGET_BALLS = 200;
 
 export const PLANS: { value: PlanKind; label: string; blurb: string; pro: boolean }[] = [
-  { value: "standard",   label: "Standard",      blurb: "Warm-up, wedges, and irons.",                    pro: false },
+  { value: "standard",   label: "Standard",      blurb: "Warm-up, wedges, irons, and a final test.",                    pro: false },
   { value: "scoring",    label: "Scoring day",   blurb: "Wedges and short irons, where strokes are saved.", pro: true },
   { value: "striking",   label: "Ball striking", blurb: "Irons through driver, solid contact.",           pro: true },
   { value: "pre-round",  label: "Pre-round",     blurb: "A quick warm-up before you tee off.",            pro: true },
@@ -432,10 +432,44 @@ function scoringTarget(t: Template, club: ResolvedClub, yardages: Record<string,
   return Math.max(SCORING_MIN, Math.min(SCORING_MAX, yds));
 }
 
+// The final test on Standard sessions. The club only depends on the bag, so
+// it stays the same from session to session.
+function finalTestBlock(level: PlanLevel, bag: BagClubLike[], yardages: Record<string, SwingYards>): PracticeBlock | null {
+  const others = clubLadder(bag).clubs.filter((c) => canonicalFor({ id: c.id ?? "", name: c.name })?.id !== "driver");
+  const club = resolveSlot("short-iron", level, bag, new Set()) ?? others[Math.floor(others.length / 2)];
+  if (!club) return null;
+  const carry = club.id ? yardages[club.id]?.fullSwing : null;
+  return {
+    id: FINAL_TEST_ID,
+    section: "Final test",
+    area: "irons",
+    club: club.name,
+    balls: FINAL_TEST.balls,
+    unit: "balls",
+    cue: "Same target, every ball",
+    detail: "Pick one flag and hit all 6 balls at it. It's the same test every session, so you can see if your practice is working.",
+    score: { need: FINAL_TEST.need, radius: FINAL_TEST.radius },
+    ...(carry ? { yards: Math.round(carry) } : {}),
+  };
+}
+
 export function buildPlan(
   opts: PlanOptions,
   bag: BagClubLike[],
   yardages: Record<string, SwingYards> = {},
+): PracticeBlock[] {
+  if ((opts.plan ?? "standard") !== "standard") return planBlocks(opts, bag, yardages);
+  const test = finalTestBlock(opts.level, bag, yardages);
+  if (!test) return planBlocks(opts, bag, yardages);
+  return [...planBlocks(opts, bag, yardages, test.balls), test];
+}
+
+// `reserved`: balls the final test takes out of the golfer's total.
+function planBlocks(
+  opts: PlanOptions,
+  bag: BagClubLike[],
+  yardages: Record<string, SwingYards>,
+  reserved = 0,
 ): PracticeBlock[] {
   const planKind = opts.plan ?? "standard";
   const proPlan = planKind === "standard" ? null : PLAN_BLOCKS[planKind];
@@ -523,7 +557,7 @@ export function buildPlan(
   // Golfer's bucket: scale every block to match, then split any block over
   // MAX_BLOCK_BALLS into smaller blocks that move through nearby clubs so
   // nobody hits 30 balls with one club.
-  const counts = scaleCounts(blocks, opts.targetBalls);
+  const counts = scaleCounts(blocks, opts.targetBalls, reserved);
   if (planKind === "scoring") return scoringLaps(blocks, counts);
   const ladder = clubLadder(bag);
   const used = new Set(blocks.map((b) => b.club));
@@ -644,9 +678,10 @@ const MAX_BLOCK_BALLS = 12;
 
 // Ball counts that add up to exactly `target`, keeping each block's share of
 // the session. Warm-ups grow a little (3 to 5 balls); every other block keeps
-// at least 1.
-function scaleCounts(blocks: PracticeBlock[], target: number): number[] {
-  const t = Math.round(Math.max(MIN_TARGET_BALLS, Math.min(MAX_TARGET_BALLS, target)));
+// at least 1. `reserved` balls go to the final test; when that leaves too few
+// for a small bucket, the warm-ups shrink.
+function scaleCounts(blocks: PracticeBlock[], target: number, reserved = 0): number[] {
+  const t = Math.round(Math.max(MIN_TARGET_BALLS, Math.min(MAX_TARGET_BALLS, target))) - reserved;
   const isWarm = (b: PracticeBlock) => b.section === "Warm-up";
   const canScale = (b: PracticeBlock) => b.unit === "balls" && b.area !== "holes";
   const base = blocks.filter(canScale).reduce((s, b) => s + b.balls, 0);
@@ -658,6 +693,12 @@ function scaleCounts(blocks: PracticeBlock[], target: number): number[] {
   );
   const rest = blocks.map((b, i) => (canScale(b) && !isWarm(b) ? i : -1)).filter((i) => i >= 0);
   if (rest.length === 0) return counts;
+  for (let over = counts.reduce((s, n) => s + n, 0) + rest.length - t; over > 0; over--) {
+    let big = -1;
+    blocks.forEach((b, i) => { if (canScale(b) && isWarm(b) && counts[i] > 1 && (big === -1 || counts[i] > counts[big])) big = i; });
+    if (big === -1) break;
+    counts[big]--;
+  }
   const room = Math.max(rest.length, t - counts.reduce((s, n) => s + n, 0));
   const restBase = rest.reduce((s, i) => s + blocks[i].balls, 0);
 

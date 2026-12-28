@@ -142,6 +142,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       localStorage.removeItem("rangeRat_onboarding_complete");
       localStorage.removeItem("rangeRat_handicap");
       localStorage.removeItem("range-rat:session-count");
+      localStorage.removeItem("range-rat:run-again");
     } catch {}
     await supabase.auth.signOut();
   };

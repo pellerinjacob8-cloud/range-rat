@@ -1,9 +1,9 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
-import { ChevronLeft, ChevronRight, ClipboardPen, Crosshair, Flag, Monitor, RotateCcw, Star, Target, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, ClipboardPen, Crosshair, Flag, Monitor, Plus, RotateCcw, Star, Target, X } from "lucide-react";
 import { useUsual } from "@/lib/usual";
 import { loadFavoritesAsync } from "@/lib/favorites";
-import { PRACTICE_AREAS, YOUR_SESSIONS } from "@/components/PracticeAreas";
+import { BUILD_SESSION, PRACTICE_AREAS, RUN_AGAIN_LABEL, TEST_YOUR_GAME, YOUR_SESSIONS, loadSessionCount, rememberSessionCount } from "@/components/PracticeAreas";
 import { track } from "@/lib/trackEvent";
 import { cn } from "@/lib/utils";
 import { CARD_SUB, IconTile, NavCard, SOFT_TILE } from "@/components/NavCard";
@@ -24,7 +24,8 @@ export function StartSheet({ open, step: initial = "root", fromRight = false, on
   const navigate = useNavigate();
   const [step, setStep] = useState<StartStep>(initial);
   const usual = useUsual(open);
-  const [sessionCount, setSessionCount] = useState(0);
+  const [sessionCount, setSessionCount] = useState(loadSessionCount);
+  const [countLoaded, setCountLoaded] = useState(false);
   // Stays mounted for the fold-back on close; `shown` drives the animation.
   const [mounted, setMounted] = useState(open);
   const [shown, setShown] = useState(false);
@@ -32,7 +33,7 @@ export function StartSheet({ open, step: initial = "root", fromRight = false, on
   useEffect(() => {
     if (!open) return;
     setStep(initial);
-    loadFavoritesAsync().then((f) => setSessionCount(f.length)).catch(() => {});
+    loadFavoritesAsync().then((f) => { setSessionCount(f.length); setCountLoaded(true); rememberSessionCount(f.length); }).catch(() => {});
   }, [open, initial]);
 
   useEffect(() => {
@@ -99,45 +100,50 @@ export function StartSheet({ open, step: initial = "root", fromRight = false, on
 
         {step === "practice" && (
           <div key="practice" className="rr-step-in">
-            {usual && (
-              <button
-                type="button"
-                onClick={() => go("usual", () => navigate({ to: "/practice", search: { usual: true } }))}
-                className="mb-2.5 flex w-full items-center gap-3.5 rounded-[22px] border-2 border-primary bg-card px-4 py-3.5 text-left transition-colors active:bg-muted"
-              >
-                <IconTile Icon={RotateCcw} size="sm" className={SOFT_TILE} />
-                <span className="min-w-0 flex-1">
-                  <span className="block text-muted-foreground type-label">Your usual</span>
-                  <span className="mt-0.5 block truncate type-card-sm">{usual.label}</span>
-                </span>
-                <ChevronRight className="h-5 w-5 shrink-0 text-muted-foreground" />
-              </button>
-            )}
             <div className="overflow-hidden rounded-[22px] border border-border bg-card">
+              {sessionCount > 0 && (
+                <Row
+                  Icon={Star}
+                  title={YOUR_SESSIONS.label}
+                  sub={YOUR_SESSIONS.sub(sessionCount)}
+                  onClick={() => go("sessions", () => navigate({ to: "/practice", search: { open: "sessions" } }))}
+                />
+              )}
+              {usual && (
+                <Row
+                  Icon={RotateCcw}
+                  title={RUN_AGAIN_LABEL}
+                  sub={usual.label}
+                  first={sessionCount === 0}
+                  onClick={() => go("run_again", () => navigate({ to: "/practice", search: { usual: true } }))}
+                />
+              )}
               {PRACTICE_AREAS.map(({ key, Icon, label, sub }, i) => (
                 <Row
                   key={key}
                   Icon={Icon}
                   title={label}
                   sub={sub}
-                  first={i === 0}
+                  first={i === 0 && sessionCount === 0 && !usual}
                   onClick={() => go(key, () => key === "chipping"
                     ? navigate({ to: "/chipping" })
                     : navigate({ to: "/practice", search: { open: key } }))}
                 />
               ))}
-              <Row
-                Icon={Star}
-                title={YOUR_SESSIONS.label}
-                sub={YOUR_SESSIONS.sub(sessionCount)}
-                first={false}
-                onClick={() => go("sessions", () => navigate({ to: "/practice", search: { open: "sessions" } }))}
-              />
+              {countLoaded && sessionCount === 0 && (
+                <Row
+                  Icon={Plus}
+                  title={BUILD_SESSION.label}
+                  sub={BUILD_SESSION.sub}
+                  first={false}
+                  onClick={() => go("build_session", () => navigate({ to: "/custom-session" }))}
+                />
+              )}
             </div>
 
-            <p className="mt-5 mb-2 pl-1 text-muted-foreground type-label">Or test your game</p>
+            <p className="mt-5 mb-2 pl-1 text-muted-foreground type-label">{TEST_YOUR_GAME.label}</p>
             <div className="overflow-hidden rounded-[22px] border border-border bg-card">
-              <Row Icon={Crosshair} title="Take a test" sub="Stock tests, putting tests and the Combine" onClick={() => go("test", () => navigate({ to: "/tests" }))} />
+              <Row Icon={Crosshair} title="Take a test" sub={TEST_YOUR_GAME.sub} onClick={() => go("test", () => navigate({ to: "/tests" }))} />
             </div>
           </div>
         )}
@@ -169,7 +175,7 @@ function Row({ Icon, title, sub, onClick, first = true }: { Icon: React.Componen
       <IconTile Icon={Icon} size="sm" className={SOFT_TILE} />
       <span className="min-w-0 flex-1">
         <span className="block type-card-sm">{title}</span>
-        <span className={cn("mt-0.5 block", CARD_SUB)}>{sub}</span>
+        <span className={cn("mt-0.5 block truncate", CARD_SUB)}>{sub}</span>
       </span>
       <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
     </button>

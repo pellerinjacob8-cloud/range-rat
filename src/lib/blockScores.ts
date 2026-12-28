@@ -1,4 +1,5 @@
 import type { PracticeBlock } from "./practicePlan";
+import { FINAL_TEST, FINAL_TEST_ID } from "./drills";
 import { shortTitle } from "./shortGame";
 import { alignShots, isSimBlock, parseSimShots, type BlockShots, type SimShot } from "./simShots";
 
@@ -120,6 +121,7 @@ export function savedScoreOf(b: PracticeBlock, t: BlockTally): SavedBlockScore {
     need: t.need,
     balls: t.balls,
     ...(t.putts !== undefined ? { putts: t.putts } : {}),
+    ...(b.id === FINAL_TEST_ID ? { final: true as const } : {}),
   };
 }
 
@@ -133,6 +135,7 @@ export interface SavedBlockScore {
   need: number;
   balls: number;
   putts?: number; // streak blocks: every putt it took
+  final?: true;   // the final test on a Standard session
   // Sim mode: every logged ball (target, carry, offline, result), kept for
   // stats over time. Fewer than the block's balls when some were hit in
   // Range mode; hits and misses above always count every ball.
@@ -186,6 +189,16 @@ export function scoredResults(blocks: PracticeBlock[], taps: BlockTaps | undefin
     out.push({ ...savedScoreOf(b, t), ...(sim.length ? { sim } : {}) });
   }
   return out;
+}
+
+// Last and best on the final test with this club, from finished tests only.
+// `runs` is newest first.
+export function finalTestHistory(runs: { scores: SavedBlockScores }[], club: string): { last: number; best: number } | null {
+  const hits = runs
+    .flatMap((r) => r.scores.blocks)
+    .filter((b) => b.final && b.club === club && b.hits + b.misses >= FINAL_TEST.balls)
+    .map((b) => b.hits);
+  return hits.length ? { last: hits[0], best: Math.max(...hits) } : null;
 }
 
 // Balls a result is out of: the whole block, or what was hit when it ended early.
@@ -245,6 +258,7 @@ export function parseSavedScores(raw: unknown): SavedBlockScores | undefined {
         ...(typeof b.target === "string" && b.target ? { target: b.target } : {}),
         hits, misses, need, balls,
         ...(num(b.putts) >= 0 ? { putts: num(b.putts) } : {}),
+        ...(b.final === true ? { final: true as const } : {}),
         ...(parseSimShots(b.sim) ? { sim: parseSimShots(b.sim) } : {}),
       };
     })

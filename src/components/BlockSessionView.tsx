@@ -12,6 +12,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { cn } from "@/lib/utils";
+import { FINAL_TEST_ID } from "@/lib/drills";
 import type { PracticeBlock } from "@/lib/practicePlan";
 import { hitSoFar, tallyOf, tapsForScore, type BlockTaps } from "@/lib/blockScores";
 import { BallSlots } from "@/components/BallSlots";
@@ -43,6 +44,8 @@ interface BlockSessionViewProps {
   checked?: string[];                             // Checklist mode: blocks checked off
   onCheckedChange?: (ids: string[]) => void;
   onPickWedge?: (index: number, club: string) => void; // "Wedge" blocks: which wedge from the bag
+  // Final test on Standard sessions: last and best, null before the first one
+  finalHistory?: { last: number; best: number } | null;
   // How many blocks were finished. Ending early and Checklist also pass which
   // ones, plus the balls already hit in unfinished blocks (by block id).
   onFinish: (blocksDone: number, doneIds?: string[], partial?: Record<string, number>) => void;
@@ -98,7 +101,11 @@ function ModeToggle({ mode, onChange }: { mode: RunMode; onChange: (m: RunMode) 
   );
 }
 
-export function BlockSessionView({ blocks, index, onIndexChange, taps, onTapsChange, sim: simMode = false, onSimChange, shots, onShotsChange, checked, onCheckedChange, onPickWedge, onFinish, onDiscard }: BlockSessionViewProps) {
+function finalLine(h: { last: number; best: number } | null | undefined, balls: number): string {
+  return h ? `Last ${h.last} of ${balls} · Best ${h.best} of ${balls}` : "No score yet. This is the one to beat.";
+}
+
+export function BlockSessionView({ blocks, index, onIndexChange, taps, onTapsChange, sim: simMode = false, onSimChange, shots, onShotsChange, checked, onCheckedChange, onPickWedge, finalHistory, onFinish, onDiscard }: BlockSessionViewProps) {
   useWakeLock();
   const [mode, setMode] = useState<RunMode>(loadRunMode);
   const [tipOpen, setTipOpen] = useState(false);
@@ -132,6 +139,7 @@ export function BlockSessionView({ blocks, index, onIndexChange, taps, onTapsCha
   const blockTaps = block ? taps?.[block.id] ?? "" : "";
   const tally = block ? tallyOf(block, blockTaps) : null;
   const tallyFull = !!tally && tally.done;
+  const finalTest = block?.id === FINAL_TEST_ID;
   const oneShot = !!tally && tally.balls === 1 && !block.random && !block.score?.streak;
   const short = block?.short;
   const rule = block ? hitRule(block.score, short) : null;
@@ -200,6 +208,12 @@ export function BlockSessionView({ blocks, index, onIndexChange, taps, onTapsCha
     }
   };
 
+  // Ends with what was hit so far. Skipping the final test ends here too.
+  const finishSoFar = () => {
+    cancelAdvance();
+    onFinish(soFar.doneIds.length, soFar.doneIds, soFar.partial);
+  };
+
   const nextShot = () => {
     if (!block || !random) return;
     onTapsChange?.(block.id, "s".repeat(shotIndex + 1));
@@ -211,7 +225,8 @@ export function BlockSessionView({ blocks, index, onIndexChange, taps, onTapsCha
       try { localStorage.setItem(HINT_KEY, "1"); } catch {}
     }
     setTipOpen(false);
-    if (isLast) onFinish(total);
+    if (finalTest && isLast && tally && !tally.done) finishSoFar();
+    else if (isLast) onFinish(total);
     else {
       onCheckedChange?.(blocks.filter((b) => doneSet.has(b.id) || b.id === block.id).map((b) => b.id));
       onIndexChange(safeIndex + 1);
@@ -247,6 +262,7 @@ export function BlockSessionView({ blocks, index, onIndexChange, taps, onTapsCha
         onCheckedChange={(ids) => onCheckedChange?.(ids)}
         onFinish={onFinish}
         onDiscard={onDiscard}
+        finalHistory={finalHistory}
         toggle={toggles}
         simMode={simMode && blocks.some(simReady)}
       />
@@ -393,6 +409,20 @@ export function BlockSessionView({ blocks, index, onIndexChange, taps, onTapsCha
               >
                 {tally.status === "passed" ? <><Check className="h-3.5 w-3.5" /> Passed</> : tally.status === "missed" ? "Missed" : block.score?.streak ? `${tally.need - tally.hits} to go` : `Need ${tally.need}`}
               </p>
+              {finalTest && (
+                <>
+                  <p className="mt-2 text-[13px] font-semibold tabular-nums text-muted-foreground">{finalLine(finalHistory, tally.balls)}</p>
+                  {!blockTaps && isLast && (
+                    <button
+                      type="button"
+                      onClick={finishSoFar}
+                      className="mt-1 inline-flex h-11 items-center px-4 text-[15px] font-bold text-primary active:opacity-70"
+                    >
+                      Skip
+                    </button>
+                  )}
+                </>
+              )}
               {lastSim && (
                 <p className="mt-2 text-[13px] font-semibold tabular-nums text-muted-foreground">
                   Last ball: {shotLine(lastSim)} · {fairwayBlock && lastSim.result === "in" ? "Fairway" : lastSim.miss?.length ? missLabel(lastSim.miss) : RESULT_LABELS[lastSim.result]}
@@ -584,7 +614,7 @@ export function BlockSessionView({ blocks, index, onIndexChange, taps, onTapsCha
             {ballsHit > 0 && (
               <button
                 type="button"
-                onClick={() => { cancelAdvance(); setEndOpen(false); onFinish(soFar.doneIds.length, soFar.doneIds, soFar.partial); }}
+                onClick={() => { setEndOpen(false); finishSoFar(); }}
                 className="type-button col-span-2 h-11 w-full whitespace-nowrap rounded-[14px] bg-primary px-4 text-primary-foreground active:opacity-90"
               >
                 Save and finish
@@ -618,6 +648,7 @@ function ChecklistView({
   onCheckedChange,
   onFinish,
   onDiscard,
+  finalHistory,
   toggle,
   simMode,
 }: {
@@ -629,6 +660,7 @@ function ChecklistView({
   onCheckedChange: (ids: string[]) => void;
   onFinish: (blocksDone: number, doneIds?: string[], partial?: Record<string, number>) => void;
   onDiscard: () => void;
+  finalHistory?: { last: number; best: number } | null;
   toggle: React.ReactNode;
   simMode: boolean;
 }) {
@@ -722,6 +754,9 @@ function ChecklistView({
                       {b.cue}
                       {ruleTag(b.score, b.short) ? ` · ${ruleTag(b.score, b.short)}` : ""}
                     </span>
+                    {b.id === FINAL_TEST_ID && (
+                      <span className="mt-0.5 block text-[13px] font-semibold tabular-nums text-muted-foreground">{finalLine(finalHistory, b.balls)}</span>
+                    )}
                     {b.random && (
                       <span className="mt-1 block text-[13px] font-bold leading-snug tabular-nums text-foreground">
                         {b.random.mode === "mix"
