@@ -5,11 +5,17 @@ import { Check, ChevronRight, CircleDot, Flag, MapPin, Plus, RotateCcw, Trophy, 
 import { AppShell } from "@/components/AppShell";
 import { GameIntro, HowToButton } from "@/components/HowTo";
 import { StartBar } from "@/components/StartBar";
+import { BuildCards, MoreOptionsRow } from "@/components/BuildCards";
+import { ShortQuizSheet } from "@/components/ShortQuizSheet";
+import { CARD_SUB, NavCard } from "@/components/NavCard";
+import { shortQuizRun, type ShortQuizAnswers, type ShortQuizSession } from "@/lib/shortQuiz";
+import { practiceInProgress, putBuilderDraft, putUnsavedRun } from "@/lib/unsavedRun";
+import { blocksToDrills } from "@/lib/practicePlan";
 import { cn } from "@/lib/utils";
 import { track } from "@/lib/trackEvent";
 import { loadProfileName } from "@/lib/profile";
 import { loadActiveMarker, saveActiveMarker, clearActiveSession } from "@/lib/active-session";
-import { fetchSessions, type SavedSession } from "@/lib/db";
+import { fetchPlayableBag, fetchProfile, fetchSessions, type Club, type SavedSession } from "@/lib/db";
 import {
   BALL_OPTIONS, CHIP_MODES, DEFAULT_BALLS, SETS_PER_STATION, UPDOWN_HOLES, UPDOWN_OPTIONS, PAR_PER_HOLE,
   buildStations, estimateMinutes, modeLabel, setPrompt, summarizeAll, summarizeSets, toParLabel,
@@ -217,6 +223,29 @@ function ChippingHome({ history, loaded, onStart, onUpDown }: {
 }) {
   const navigate = useNavigate();
   const [config, setConfig] = useState<PracticeConfig>(loadPrefs);
+  const [moreOpen, setMoreOpen] = useState(false);
+  const [quizOpen, setQuizOpen] = useState(false);
+  // The quiz picks clubs from the bag and pass marks from the handicap
+  const [bag, setBag] = useState<Club[] | null>(null);
+  const [handicap, setHandicap] = useState<number | undefined>(undefined);
+  useEffect(() => {
+    fetchProfile().then((p) => setHandicap(p?.handicap)).catch(() => {});
+    fetchPlayableBag().then(setBag).catch(() => setBag([]));
+  }, []);
+
+  // Quiz sessions run on the Practice screen, like any built session.
+  const startQuiz = (session: ShortQuizSession, answers: ShortQuizAnswers) => {
+    if (practiceInProgress()) {
+      toast("Finish or end the session you're in first. It's on the Practice tab.");
+      return;
+    }
+    putUnsavedRun({ name: session.label, drills: blocksToDrills(session.blocks), ...shortQuizRun("chip", answers), guided: true });
+    navigate({ to: "/practice", search: { once: true } });
+  };
+  const editQuiz = (session: ShortQuizSession) => {
+    putBuilderDraft({ name: session.label, drills: blocksToDrills(session.blocks) });
+    navigate({ to: "/custom-session", search: { draft: true } });
+  };
   const stations = buildStations(config.mode, config.bunker);
   const minutes = estimateMinutes(stations.length, config.balls);
   const lastUpDown = lastFor(history, "chipping-updown");
@@ -228,34 +257,26 @@ function ChippingHome({ history, loaded, onStart, onUpDown }: {
       <div className="pb-14">
         <p className="pt-2 text-muted-foreground type-label">Around the green</p>
         <h1 className="mt-1.5 type-title">Chipping</h1>
-        <p className="mt-2.5 text-[15px] text-muted-foreground">
-          Drop a few balls, chip, rake them back. One tap per set, so the phone stays in your pocket.
-        </p>
 
-        {/* Up and Down: the pressure game */}
-        <button
-          type="button"
-          onClick={onUpDown}
-          className="mt-5 w-full rounded-[22px] bg-primary p-4 text-left shadow-[0_12px_30px_-14px_rgba(13,45,90,0.5)] transition"
-        >
-          <div className="flex items-center gap-3.5">
-            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-[14px] border border-white/[0.18] bg-white/10">
-              <Flag className="h-5 w-5 text-white" />
-            </div>
-            <div className="min-w-0 flex-1">
-              <p className="text-white/70 type-label">Game · 1 to 4 players</p>
-              <h2 className="mt-0.5 type-card text-white">Up and Down</h2>
-              <p className="mt-1 text-[13px] leading-snug text-white/70">
-                {lastUpDown
-                  ? `Last ${lastUpDown.makes ?? 0} of ${lastUpDown.attempts ?? 9}${bestUpDown > 0 ? ` · Best ${bestUpDown} of 9` : ""}. One ball per hole, par 2.`
-                  : "Pick a spot, one ball, chip and putt out. Par 2. 9, 18 or keep going."}
-              </p>
-            </div>
-            <ChevronRight className="h-5 w-5 shrink-0 text-white/70" />
-          </div>
-        </button>
+        <div className="mt-5 space-y-2.5">
+          <BuildCards onForMe={() => setQuizOpen(true)} onMyself={() => navigate({ to: "/custom-session", search: { add: "chip" } })} />
+          {/* Up and Down: the pressure game */}
+          <NavCard
+            compact
+            Icon={Flag}
+            title="Up and Down"
+            sub={lastUpDown
+              ? `Last ${lastUpDown.makes ?? 0} of ${lastUpDown.attempts ?? 9}${bestUpDown > 0 ? `, best ${bestUpDown} of 9` : ""}`
+              : "Game for 1 to 4 players"}
+            onClick={onUpDown}
+          />
+          <MoreOptionsRow sub="Shot mix and distance ladder" open={moreOpen} onToggle={() => setMoreOpen((o) => !o)} />
+        </div>
 
-        <p className="mt-7 mb-2 text-muted-foreground type-label">Practice</p>
+        {moreOpen && (
+        <>
+        <p className={cn("mt-5", CARD_SUB)}>Drop a few balls, chip, rake them back. One tap per set.</p>
+        <p className="mt-5 mb-2 text-muted-foreground type-label">Practice</p>
         <div className="space-y-2.5">
           {CHIP_MODES.map((m) => {
             const last = pctOf(lastFor(history, `chipping-${m.value}`));
@@ -347,9 +368,11 @@ function ChippingHome({ history, loaded, onStart, onUpDown }: {
             </div>
           ))}
         </div>
+        </>
+        )}
       </div>
 
-      <StartBar>
+      {moreOpen && <StartBar>
         <button
           type="button"
           onClick={() => onStart(config)}
@@ -357,7 +380,16 @@ function ChippingHome({ history, loaded, onStart, onUpDown }: {
         >
           Start {modeLabel(config.mode)}
         </button>
-      </StartBar>
+      </StartBar>}
+      <ShortQuizSheet
+        kind="chip"
+        open={quizOpen && bag !== null}
+        onClose={() => setQuizOpen(false)}
+        bag={bag ?? []}
+        handicap={handicap}
+        onEdit={editQuiz}
+        onStart={startQuiz}
+      />
     </AppShell>
   );
 }

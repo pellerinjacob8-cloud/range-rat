@@ -1,6 +1,7 @@
 import type { PracticeBlock } from "./practicePlan";
 import { FINAL_TEST, FINAL_TEST_ID } from "./drills";
-import { shortTitle } from "./shortGame";
+import { setsOf, shortTitle } from "./shortGame";
+import type { PracticeArea } from "./areas";
 import { alignShots, isSimBlock, parseSimShots, type BlockShots, type SimShot } from "./simShots";
 
 // Scored blocks in custom sessions. While a block runs, each tap is kept in
@@ -63,6 +64,11 @@ export function tallyOf(block: PracticeBlock, taps: string | undefined): BlockTa
   return { hits, misses, balls, need, status, done };
 }
 
+// Balls a finished block took. In a row can take more than its count.
+export function ballsIn(b: PracticeBlock, taps: BlockTaps | undefined): number {
+  return (b.score?.streak && taps?.[b.id]?.length) || b.balls;
+}
+
 // What was hit when a session stops, finished blocks or not.
 export interface HitSoFar {
   doneIds: string[];               // finished blocks
@@ -86,18 +92,22 @@ export function hitSoFar(
     const tally = tallyOf(b, t);
     const onScreen = current?.id === b.id;
     let finished = done.has(b.id);
-    let hit = tally ? t.length : b.random ? [...t].filter((c) => c === "s").length : 0;
+    const bySet = setsOf(b).length > 0;
+    let hit = tally ? t.length : b.random || bySet ? [...t].filter((c) => c === "s").length : 0;
     // Guided: every ball tapped finishes a block even before Next, and the
     // block on screen goes by its taps, also after a Back.
-    if (current && tally) finished = tally.done || (finished && !onScreen);
+    // A block with sets is done once every set is in, or when it was checked
+    // off. One that was skipped is in neither.
+    if (bySet) finished = finished || (!!current && hit >= b.balls);
+    else if (current && tally) finished = tally.done || (finished && !onScreen);
     else if (onScreen && !b.random && b.unit === "balls") {
       hit = current?.balls ?? (finished ? b.balls : 0);
       finished = hit >= b.balls;
     }
     if (finished) {
       out.doneIds.push(b.id);
-      if (b.unit === "balls") out.balls += b.balls;
-    } else if (hit > 0 && b.unit === "balls" && !(tally?.done)) {
+      if (b.unit === "balls") out.balls += ballsIn(b, taps);
+    } else if (hit > 0 && b.unit === "balls" && !(tally?.done) && !(bySet && hit >= b.balls)) {
       out.partial[b.id] = hit;
       out.balls += hit;
     }
@@ -155,6 +165,14 @@ export interface SavedBlockScores {
 export interface ShortBalls {
   putt?: number;
   chip?: number;
+}
+
+// Where a session is saved: all putts is putting, all chips is chipping, and
+// anything with full swings (or a mix) stays with the range.
+export function areaOfBlocks(blocks: PracticeBlock[]): PracticeArea {
+  const kind = blocks[0]?.short?.kind;
+  if (!kind || blocks.some((b) => b.short?.kind !== kind)) return "range";
+  return kind === "putt" ? "putting" : "chipping";
 }
 
 // Putting and chipping balls in the blocks a golfer finished, or undefined.

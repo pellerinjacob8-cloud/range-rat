@@ -1,4 +1,4 @@
-import type { BlockScore, PuttBreak, ShortKind, ShortSpec } from "./drills";
+import type { BlockScore, ChipLie, PuttBreak, ShortKind, ShortSpec } from "./drills";
 
 // Putting and chipping blocks in the session builder. They run in the same
 // runner as full swing blocks (Hit / Miss, ball boxes, pass mark); only the
@@ -8,9 +8,9 @@ import type { BlockScore, PuttBreak, ShortKind, ShortSpec } from "./drills";
 export const PUTT_MIN_FT = 1;
 export const PUTT_MAX_FT = 40; // longer than this is rare for most golfers
 export const CHIP_MIN_YDS = 1;
-export const CHIP_MAX_YDS = 40;
+export const CHIP_MAX_YDS = 60;
 export const PUTT_CHIPS_FT = [3, 6, 10, 20, 30];
-export const CHIP_CHIPS_YDS = [5, 10, 15, 20, 30];
+export const CHIP_CHIPS_YDS = [5, 10, 20, 30, 50];
 export const CHIP_CIRCLES_FT = [3, 6, 10] as const;
 export const LAG_CIRCLE_FT = 3;
 
@@ -19,6 +19,41 @@ export const BREAKS: { value: PuttBreak; label: string; short: string }[] = [
   { value: "lr", label: "Left to right", short: "L to R" },
   { value: "rl", label: "Right to left", short: "R to L" },
 ];
+
+export const LIES: { value: ChipLie; label: string }[] = [
+  { value: "fairway", label: "Fairway" },
+  { value: "rough", label: "Rough" },
+  { value: "bunker", label: "Bunker" },
+];
+
+export function lieLabel(lie: ChipLie | undefined): string | null {
+  return LIES.find((l) => l.value === lie)?.label ?? null;
+}
+
+// ─── Sets ────────────────────────────────────────────────────────────────────
+
+// Balls a golfer hits before walking to get them. A block with a set size is
+// scored once per set ("How many were good?") instead of ball by ball.
+export const MAX_SET_SIZE = 20;
+
+export function cleanSetSize(raw: unknown, short: unknown): { setSize: number } | null {
+  if (!short || typeof raw !== "number" || !Number.isFinite(raw)) return null;
+  const n = Math.round(raw);
+  return n >= 1 && n <= MAX_SET_SIZE ? { setSize: n } : null;
+}
+
+/** 32 balls in sets of 5: [5, 5, 5, 5, 5, 5, 2]. */
+export function splitSets(balls: number, size: number): number[] {
+  const out: number[] = [];
+  for (let left = balls; left > 0; left -= size) out.push(Math.min(size, left));
+  return out;
+}
+
+// The sets of a block scored by the set, or none. In a row blocks need every
+// ball in order, so they always go ball by ball.
+export function setsOf(b: { balls: number; short?: ShortSpec; setSize?: number; score?: BlockScore }): number[] {
+  return b.short && b.setSize && !b.score?.streak ? splitSets(b.balls, b.setSize) : [];
+}
 
 export function breakLabel(brk: PuttBreak | undefined): string {
   return BREAKS.find((b) => b.value === brk)?.label ?? "Straight";
@@ -39,9 +74,10 @@ export function distLabel(s: ShortSpec): string {
   return `${s.dist} ${distUnit(s.kind)}`;
 }
 
-// "12 ft · Left to right", "15 yds"
+// "12 ft · Left to right", "15 yds", "15 yds · Rough"
 export function shortTag(s: ShortSpec): string {
-  return s.kind === "putt" && s.brk && s.brk !== "straight" ? `${distLabel(s)} · ${breakLabel(s.brk)}` : distLabel(s);
+  const extra = s.kind === "putt" ? (s.brk && s.brk !== "straight" ? breakLabel(s.brk) : null) : lieLabel(s.lie);
+  return extra ? `${distLabel(s)} · ${extra}` : distLabel(s);
 }
 
 // A stored putting or chipping spec, checked, or null.
@@ -52,7 +88,8 @@ export function cleanShort(raw: unknown): { short: ShortSpec } | null {
   if (typeof r.dist !== "number" || !Number.isFinite(r.dist)) return null;
   const kind = r.kind as ShortKind;
   const brk = kind === "putt" && BREAKS.some((b) => b.value === r.brk) ? (r.brk as PuttBreak) : undefined;
-  return { short: { kind, dist: clampShort(kind, r.dist), ...(brk ? { brk } : {}) } };
+  const lie = kind === "chip" ? LIES.find((l) => l.value === r.lie)?.value : undefined;
+  return { short: { kind, dist: clampShort(kind, r.dist), ...(brk ? { brk } : {}), ...(lie ? { lie } : {}) } };
 }
 
 // What counts as a hit, said the same way everywhere.
@@ -133,6 +170,12 @@ export function shortGuide(s: ShortSpec, score?: BlockScore): { why: string; goo
     return {
       why: "Up and downs are how you save par after missing a green.",
       good: "Chip it close, then hole the putt. Two shots, one score.",
+    };
+  }
+  if (s.lie === "bunker") {
+    return {
+      why: "Getting out every time, near the hole, saves big numbers.",
+      good: "Splash the sand behind the ball. Out first, close second.",
     };
   }
   if (s.dist <= 10) {

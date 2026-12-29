@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { Fragment, useEffect, useMemo, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { Check, ChevronLeft, Plus, RotateCcw, X } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -40,12 +40,20 @@ interface QuizSheetProps {
   onStart: (session: QuizSession, answers: QuizAnswers) => void;
 }
 
-const OPTION = "border transition-colors";
-const ON = "border-primary bg-primary text-primary-foreground";
-const OFF = "border-border bg-card text-foreground active:bg-muted";
+export const OPTION = "border transition-colors";
+export const ON = "border-primary bg-primary text-primary-foreground";
+export const OFF = "border-border bg-card text-foreground active:bg-muted";
 
 export function QuizSheet(props: QuizSheetProps) {
-  const { open, onClose } = props;
+  return (
+    <QuizFrame open={props.open} onClose={props.onClose} label="Build a range session">
+      <Quiz {...props} />
+    </QuizFrame>
+  );
+}
+
+// The pop up every quiz sits in (range, putting and chipping).
+export function QuizFrame({ open, onClose, label, children }: { open: boolean; onClose: () => void; label: string; children: React.ReactNode }) {
   const [mounted, setMounted] = useState(open);
   const [shown, setShown] = useState(false);
   // A new key each time it opens, so the quiz always starts empty.
@@ -81,9 +89,9 @@ export function QuizSheet(props: QuizSheetProps) {
         onClick={(e) => e.stopPropagation()}
         role="dialog"
         aria-modal="true"
-        aria-label="Build a range session"
+        aria-label={label}
       >
-        <Quiz key={round} {...props} />
+        <Fragment key={round}>{children}</Fragment>
       </div>
     </div>
   );
@@ -155,23 +163,7 @@ function Quiz({ onClose, bag, yardages, handicap, cueLevel, askHandicap, onHandi
 
   return (
     <>
-      <div className="flex items-center justify-between px-3 pt-3">
-        {at > 0 ? (
-          <button type="button" onClick={back} className="flex h-10 items-center gap-0.5 pl-1 pr-3 text-[15px] font-bold text-muted-foreground active:text-foreground">
-            <ChevronLeft className="h-5 w-5" /> Back
-          </button>
-        ) : <span className="h-10 w-[76px]" />}
-        <div className="flex items-center gap-1.5" role="img" aria-label={`Step ${at + 1} of ${steps.length}`}>
-          {steps.map((s, i) => (
-            <span key={s} className={cn("h-1.5 rounded-full transition-all duration-200", i === at ? "w-5 bg-primary" : i < at ? "w-1.5 bg-primary" : "w-1.5 bg-border")} />
-          ))}
-        </div>
-        <span className="flex w-[76px] justify-end">
-          <button type="button" onClick={onClose} aria-label="Close" className="flex h-10 w-10 items-center justify-center text-muted-foreground">
-            <X className="h-5 w-5" />
-          </button>
-        </span>
-      </div>
+      <QuizTop at={at} count={steps.length} onBack={back} onClose={onClose} />
 
       <div key={step} className="rr-step-in flex-1 overflow-y-auto px-5 pt-2 pb-3">
         {step === "result" && <p className="text-muted-foreground type-label">Built from your answers</p>}
@@ -360,7 +352,30 @@ function Quiz({ onClose, bag, yardages, handicap, cueLevel, askHandicap, onHandi
   );
 }
 
-function ClubTile({ label, sub, on, disabled, onClick, className }: { label: string; sub?: string; on: boolean; disabled?: boolean; onClick: () => void; className?: string }) {
+// Back, the step dots and Close.
+export function QuizTop({ at, count, onBack, onClose }: { at: number; count: number; onBack: () => void; onClose: () => void }) {
+  return (
+    <div className="flex items-center justify-between px-3 pt-3">
+      {at > 0 ? (
+        <button type="button" onClick={onBack} className="flex h-10 items-center gap-0.5 pl-1 pr-3 text-[15px] font-bold text-muted-foreground active:text-foreground">
+          <ChevronLeft className="h-5 w-5" /> Back
+        </button>
+      ) : <span className="h-10 w-[76px]" />}
+      <div className="flex items-center gap-1.5" role="img" aria-label={`Step ${at + 1} of ${count}`}>
+        {Array.from({ length: count }, (_, i) => (
+          <span key={i} className={cn("h-1.5 rounded-full transition-all duration-200", i === at ? "w-5 bg-primary" : i < at ? "w-1.5 bg-primary" : "w-1.5 bg-border")} />
+        ))}
+      </div>
+      <span className="flex w-[76px] justify-end">
+        <button type="button" onClick={onClose} aria-label="Close" className="flex h-10 w-10 items-center justify-center text-muted-foreground">
+          <X className="h-5 w-5" />
+        </button>
+      </span>
+    </div>
+  );
+}
+
+export function ClubTile({ label, sub, on, disabled, onClick, className }: { label: string; sub?: string; on: boolean; disabled?: boolean; onClick: () => void; className?: string }) {
   return (
     <button
       type="button"

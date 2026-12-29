@@ -64,6 +64,7 @@ export interface SessionDrill {
   yards?: number;     // target carry in yards (custom sessions), filled from the club's saved yardage
   random?: RandomSpec; // random block: a new target yardage every ball
   short?: ShortSpec;   // putting or chipping block (custom sessions)
+  setSize?: number;    // putting and chipping: balls in one set, scored once per set
   sim?: boolean;       // sessions built in Sim mode before 2026-12-27, see startSimMode
   wedges?: WedgeOption[]; // "Wedge" block: the golfer picks which one in the runner
   wedgeGroup?: string;    // blocks that share the pick
@@ -83,10 +84,12 @@ export interface WedgeOption {
 // radius in feet (no radius on a putt means it has to drop).
 export type ShortKind = "putt" | "chip";
 export type PuttBreak = "straight" | "lr" | "rl";
+export type ChipLie = "fairway" | "rough" | "bunker";
 export interface ShortSpec {
   kind: ShortKind;
   dist: number;
   brk?: PuttBreak;
+  lie?: ChipLie; // chips only; none means any lie
 }
 
 // A random block. "yardage" shows only a number (golfer picks the club);

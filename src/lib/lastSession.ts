@@ -49,7 +49,7 @@ export function loadRecentSessions(uid: string | undefined): LastSession[] {
   return last ? [last] : [];
 }
 
-const shape = (blocks: PracticeBlock[]) => blocks.map((b) => [b.club, b.balls, b.yards ?? "", b.cue].join("|")).join("\n");
+const shape = (blocks: PracticeBlock[]) => blocks.map((b) => [b.club, b.balls, b.yards ?? "", ...(b.short ? [b.short.dist, b.short.brk ?? "", b.short.lie ?? ""] : []), b.cue].join("|")).join("\n");
 const sameRun = (a: LastSession, b: LastSession) =>
   a.sourceId || b.sourceId ? a.sourceId === b.sourceId : a.label === b.label && shape(a.blocks) === shape(b.blocks);
 

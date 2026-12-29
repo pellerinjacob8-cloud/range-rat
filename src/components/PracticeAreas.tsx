@@ -3,8 +3,8 @@ import { CircleDot, Crosshair, Flag, Target } from "lucide-react";
 // The practice areas in the Start sheet. The Practice tab uses PRACTICE_CARDS.
 export const PRACTICE_AREAS = [
   { key: "range" as const, Icon: Target, label: "Driving Range", sub: "Build a full swing session" },
-  { key: "putting" as const, Icon: CircleDot, label: "Putting Green", sub: "Stations, drills and games" },
-  { key: "chipping" as const, Icon: Flag, label: "Chipping", sub: "Shot mix, ladder, Up and Down" },
+  { key: "putting" as const, Icon: CircleDot, label: "Putting Green", sub: "Build a putting session" },
+  { key: "chipping" as const, Icon: Flag, label: "Chipping", sub: "Build a session, or Up and Down" },
 ];
 
 // The four equal cards on the Practice tab.

@@ -57,6 +57,10 @@ import {
 } from "@/lib/practicePlan";
 import { fetchProfile, fetchHandicapHistory, fetchPlayableBag, fetchSessions, fetchYardages, saveHandicapSnapshot, saveProfile } from "@/lib/db";
 import { QuizSheet } from "@/components/QuizSheet";
+import { ShortQuizSheet } from "@/components/ShortQuizSheet";
+import { BuildCards, MoreOptionsRow } from "@/components/BuildCards";
+import { shortQuizRun, type ShortQuizAnswers, type ShortQuizSession } from "@/lib/shortQuiz";
+import type { PracticeArea } from "@/lib/areas";
 import { focusInfo, rememberNoHandicap, skippedHandicap, type QuizAnswers, type QuizSession } from "@/lib/quizPlan";
 import { addRecentSession, forgetSession, freshBlocks, keepUnstarred, linkSavedRun, loadLastSession, loadRecentSessions, saveLastSession, type LastSession } from "@/lib/lastSession";
 import { quickStartStep, quickStartBlocks } from "@/lib/quickStart";
@@ -64,6 +68,7 @@ import { track } from "@/lib/trackEvent";
 import type { Club } from "@/lib/db";
 import {
   PUTTING_MODES,
+  MINUTES_PER_STATION,
   planStations,
   categoryLabel,
   summarizeSession,
@@ -90,7 +95,7 @@ import { ShareCard } from "@/components/ShareCard";
 import { shareMoment, type ShareMoment } from "@/lib/shareMoment";
 import { LibraryLink, useLibrarySave } from "@/components/library/LibraryButtons";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { ballsPlayed, ballsScored, endedEarly, holedLine, passed, finalTestHistory, passLine, scoredShotsLine, scoredResults, shortBallsOf, type BlockTaps, type SavedBlockScore, type SavedBlockScores } from "@/lib/blockScores";
+import { areaOfBlocks, ballsIn, ballsPlayed, ballsScored, endedEarly, holedLine, passed, finalTestHistory, passLine, scoredShotsLine, scoredResults, shortBallsOf, type BlockTaps, type SavedBlockScore, type SavedBlockScores } from "@/lib/blockScores";
 
 export const Route = createFileRoute("/practice")({
   validateSearch: (search: Record<string, unknown>) => ({
@@ -149,6 +154,7 @@ interface RunState {
   sourceId?: string;  // saved session (favorite) id, so scored results can show on its card
   taps?: BlockTaps;   // scored blocks: Hit / Miss taps per block id
   quiz?: QuizAnswers; // what the golfer picked, when the quiz built it
+  mode?: RunMode;     // this run only: Putting and Chipping quizzes open in Guided
   sim?: boolean;      // Range (off) or Sim for the next balls, flipped any time
   shots?: BlockShots; // Sim mode: carry and offline per ball, per block id
   checked?: string[]; // Checklist mode: blocks checked off
@@ -256,6 +262,7 @@ function persistActivePutting(runner: ActivePuttingData) {
 
 interface SavedSession {
   id: string;
+  area?: PracticeArea; // putting or chipping when every block is; else the range
   completedAt: string;
   filters: { goal: string; bucket: string; time: number };
   totalBalls: number;
@@ -275,6 +282,7 @@ function saveRangeSession(hit: PracticeBlock[], blocksDone: number, label: strin
     filters: { goal: label, bucket, time: estimateMinutes(hit) },
     totalBalls: totalBalls(hit),
     drillCount: blocksDone,
+    area: areaOfBlocks(hit),
     practiceAreas: areasOf(hit),
     ...(blockScores?.blocks.length || blockScores?.shortBalls ? { blockScores } : {}),
   };
@@ -440,7 +448,9 @@ function PracticePage() {
         priorSessions.current = all.length;
         const range = all.filter((x) => (x.area ?? "range") === "range");
         setHistory(range);
-        setLastRangeName([...range].sort((a, b) => b.completedAt.localeCompare(a.completedAt))[0]?.filters?.goal ?? null);
+        // Putting Green and Chipping page runs have no saved session to go back to
+        const builder = all.filter((x) => !/^(putting|chipping)-/.test(x.filters?.goal ?? ""));
+        setLastRangeName([...builder].sort((a, b) => b.completedAt.localeCompare(a.completedAt))[0]?.filters?.goal ?? null);
         setScoreHistory(all.flatMap((x) => (x.blockScores?.blocks.length ? [{ completedAt: x.completedAt, scores: x.blockScores }] : [])));
         setPuttHistory(all.flatMap((x): PuttRun[] => {
           const goal = x.filters?.goal ?? "";
@@ -597,10 +607,11 @@ function PracticePage() {
       setAreaView("range");
       setDone(null);
       const blocks = drillsToBlocks(built.drills);
-      setRun({ blocks, index: 0, label: built.name, source: "unsaved", goal: "custom", sim: startSimMode(built.drills) });
+      const goal = built.goal ?? "custom";
+      setRun({ blocks, index: 0, label: built.name, source: "unsaved", goal, bucket: built.bucket, ...(built.guided ? { mode: "guided" as const } : {}), sim: startSimMode(built.drills) });
       // In My sessions right away, even if this run is never finished
-      addRecentSession(user?.id, { label: built.name, blocks, goal: "custom", source: "unsaved", at: new Date().toISOString() });
-      track("session_started", { area: "range", goal: "custom", bucket: null });
+      addRecentSession(user?.id, { label: built.name, blocks, goal, bucket: built.bucket, source: "unsaved", at: new Date().toISOString() });
+      track("session_started", { area: areaOfBlocks(blocks), goal, bucket: built.bucket ?? null });
     }
     navigate({ to: "/practice", search: {}, replace: true });
   }, [once, run, puttingConfig, puttingStations, navigate, user?.id]);
@@ -648,10 +659,19 @@ function PracticePage() {
     track("session_started", { area: "range", goal, bucket, balls: session.balls });
   };
 
-  const editQuiz = (session: QuizSession) => {
+  const editQuiz = (session: Pick<QuizSession, "label" | "blocks">) => {
     putBuilderDraft({ name: session.label, drills: blocksToDrills(session.blocks) });
     setQuizOpen(false);
     navigate({ to: "/custom-session", search: { draft: true } });
+  };
+
+  // The Putting quiz runs the same way; Chipping hands its session over from /chipping.
+  const startPuttQuiz = (session: ShortQuizSession, answers: ShortQuizAnswers) => {
+    setQuizOpen(false);
+    setDone(null);
+    const { goal, bucket } = shortQuizRun("putt", answers);
+    setRun({ blocks: session.blocks, index: 0, label: session.label, source: "unsaved", goal, bucket, mode: "guided" });
+    track("session_started", { area: "putting", goal, bucket, balls: session.balls });
   };
 
   // The quiz's handicap card. "I don't know" is kept on the phone and never asked again.
@@ -689,7 +709,7 @@ function PracticePage() {
   const startLast = (l: LastSession) => {
     setDone(null);
     setRun({ blocks: freshBlocks(l.blocks), index: 0, label: l.label, source: l.source, goal: l.goal, bucket: l.bucket, sourceId: l.sourceId, quiz: l.quiz, sim: startSimMode(l.blocks) });
-    track("session_started", { area: "range", goal: l.goal, bucket: l.bucket ?? null, run_last: true });
+    track("session_started", { area: areaOfBlocks(l.blocks), goal: l.goal, bucket: l.bucket ?? null, run_last: true });
   };
 
   // ?last=1 (Home's Run it again row): start the last run, one time. A session
@@ -756,7 +776,7 @@ function PracticePage() {
         if (!s) { toast.error("That shared session isn't available."); return; }
         setDone(null);
         setRun({ blocks: s.blocks, index: 0, label: s.name, source: "shared", goal: "shared", shareCode: shared, sim: startSimMode(s.blocks) });
-        track("session_started", { area: "range", goal: "shared", bucket: null });
+        track("session_started", { area: areaOfBlocks(s.blocks), goal: "shared", bucket: null });
         track("shared_session_started", { blocks: s.blocks.length, code: shared });
       })
       .catch(() => toast.error("Couldn't load the shared session. Check your connection and try again."))
@@ -766,7 +786,7 @@ function PracticePage() {
   const startFavorite = (fav: Favorite, source: RunSource) => {
     setDone(null);
     setRun({ blocks: drillsToBlocks(fav.session), index: 0, label: fav.name, source, goal: source, sourceId: fav.id, sim: startSimMode(fav.session) });
-    track("session_started", { area: "range", goal: source, bucket: null });
+    track("session_started", { area: areaOfBlocks(drillsToBlocks(fav.session)), goal: source, bucket: null });
   };
 
   // ?usual=1 (Start menu): the most repeated session, once the data it
@@ -813,7 +833,7 @@ function PracticePage() {
     const finished = doneIds ? run.blocks.filter((b) => doneIds.includes(b.id)) : run.blocks.slice(0, blocksDone);
     // Balls hit in blocks ended early count too, along with their scores.
     const played = run.blocks.filter((b) => finished.includes(b) || partial[b.id] > 0);
-    const hit = played.map((b) => (finished.includes(b) ? b : { ...b, balls: partial[b.id] }));
+    const hit = played.map((b) => (finished.includes(b) ? { ...b, balls: ballsIn(b, run.taps) } : { ...b, balls: partial[b.id] }));
     const balls = totalBalls(hit);
     const scores = scoredResults(played, run.taps, run.shots);
     const simRun = scores.some((b) => b.sim);
@@ -831,9 +851,9 @@ function PracticePage() {
       };
       addRecentSession(user?.id, kept);
       saveLastSession(user?.id, kept);
-      setHistory((h) => [{ completedAt: record.completedAt, practiceAreas: record.practiceAreas }, ...h]);
+      if (record.area === "range") setHistory((h) => [{ completedAt: record.completedAt, practiceAreas: record.practiceAreas }, ...h]);
       trackSessionCompleted({
-        area: "range",
+        area: record.area ?? "range",
         goal: run.goal ?? run.source,
         bucket: run.bucket ?? null,
         total_balls: balls,
@@ -927,7 +947,13 @@ function PracticePage() {
           // The count already includes this session
           first: done.balls > 0 && priorSessions.current === 1,
         })}
-        onNewSession={() => { setDone(null); setAreaView("range"); setPlanOpen(false); }}
+        onNewSession={() => {
+          const area = areaOfBlocks(done.blocks);
+          setDone(null);
+          setPlanOpen(false);
+          if (area === "chipping") navigate({ to: "/chipping" });
+          else setAreaView(area);
+        }}
         onFavoriteSaved={reloadFavorites}
       />
     );
@@ -951,6 +977,8 @@ function PracticePage() {
         onCheckedChange={(ids) => setRun((r) => (r ? { ...r, checked: ids } : r))}
         onPickWedge={(i, club) => setRun((r) => (r ? { ...r, blocks: pickWedge(r.blocks, i, club) } : r))}
         finalHistory={runTest ? finalTestHistory(scoreHistory, runTest.club) : null}
+        startMode={run.mode}
+        onModeChange={(mode) => setRun((r) => (r?.mode ? { ...r, mode } : r))}
         startEnding={startEnding}
         onFinish={finishRun}
         onDiscard={discardRun}
@@ -972,7 +1000,20 @@ function PracticePage() {
     return (
       <PuttingBuilder
         history={puttHistory}
-        onBack={() => setAreaView("picker")}
+        onQuiz={() => setQuizOpen(true)}
+        onMyself={() => navigate({ to: "/custom-session", search: { add: "putt" } })}
+        quiz={
+          <ShortQuizSheet
+            kind="putt"
+            open={quizOpen && profileLoaded}
+            onClose={() => setQuizOpen(false)}
+            bag={userBag}
+            handicap={handicap}
+            onEdit={editQuiz}
+            onStart={startPuttQuiz}
+          />
+        }
+        onBack={() => { setQuizOpen(false); setAreaView("picker"); }}
         onGenerate={(config) => {
           track("session_started", { area: "putting", goal: `putting-${config.mode}`, bucket: String(config.ballCount) });
           setPuttingConfig(config);
@@ -1939,13 +1980,20 @@ function puttLastBest(history: PuttRun[], mode: string): string | null {
 
 function PuttingBuilder({
   history,
+  onQuiz,
+  onMyself,
+  quiz,
   onBack,
   onGenerate,
 }: {
   history: PuttRun[];
+  onQuiz: () => void;
+  onMyself: () => void;
+  quiz: React.ReactNode; // the quiz pop up
   onBack: () => void;
   onGenerate: (config: PuttingSessionConfig) => void;
 }) {
+  const [moreOpen, setMoreOpen] = useState(false);
   const [mode, setMode] = useState<PuttingMode | null>(null);
   const [ballsStr, setBallsStr] = useState("6");
   const [time, setTime] = useState<TimeAvailable | "unlimited" | null>(null);
@@ -1973,7 +2021,17 @@ function PuttingBuilder({
         <div className="pt-2 pb-2">
           <p className="text-muted-foreground type-label">Putting Green</p>
           <h1 className="mt-1.5 type-title">Build your practice</h1>
-          <p className="mt-2.5 text-[15px] text-muted-foreground">
+        </div>
+
+        <div className="space-y-2.5">
+          <BuildCards onForMe={onQuiz} onMyself={onMyself} />
+          <MoreOptionsRow sub="Short, medium, long and mixed stations" open={moreOpen} onToggle={() => setMoreOpen((o) => !o)} />
+        </div>
+
+        {moreOpen && (
+        <>
+        <div>
+          <p className="text-[15px] text-muted-foreground tabular-nums">
             {mode ? PUTTING_MODES.find((m) => m.value === mode)?.label : "– mode"} · {ballCount ? `${ballCount} balls/set` : "– balls"} · {time === "unlimited" ? "No limit" : time ? `${time} min` : "– min"}
           </p>
         </div>
@@ -2127,12 +2185,14 @@ function PuttingBuilder({
           <p className="text-[13px] text-muted-foreground">
             {time === "unlimited"
               ? "Cycles through every station. Finish whenever you want, and everything scored counts."
-              : "Time sets how many stations you'll get through, about 6 minutes each."}
+              : `Time sets how many stations you'll get through, about ${MINUTES_PER_STATION} minutes each.`}
           </p>
         </div>
+        </>
+        )}
       </div>
 
-      <StartBar>
+      {moreOpen && <StartBar>
         {!canGenerate && missingHint && (
           <p className="mb-2 text-center text-[13px] font-medium text-muted-foreground">{missingHint}</p>
         )}
@@ -2144,7 +2204,8 @@ function PuttingBuilder({
         >
           Start Putting Practice
         </Button>
-      </StartBar>
+      </StartBar>}
+      {quiz}
     </AppShell>
   );
 }
