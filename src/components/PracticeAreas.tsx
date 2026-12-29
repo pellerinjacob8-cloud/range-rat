@@ -1,12 +1,21 @@
-import { CircleDot, Flag, Target } from "lucide-react";
+import { CircleDot, Crosshair, Flag, Target } from "lucide-react";
 
-// The practice areas, shared by the Practice tab's picker and the Start
-// sheet so both use the same names, words and icons.
+// The practice areas in the Start sheet. The Practice tab uses PRACTICE_CARDS.
 export const PRACTICE_AREAS = [
   { key: "range" as const, Icon: Target, label: "Driving Range", sub: "Build a full swing session" },
   { key: "putting" as const, Icon: CircleDot, label: "Putting Green", sub: "Stations, drills and games" },
   { key: "chipping" as const, Icon: Flag, label: "Chipping", sub: "Shot mix, ladder, Up and Down" },
 ];
+
+// The four equal cards on the Practice tab.
+export const PRACTICE_CARDS = [
+  { key: "range", Icon: Target, label: "Driving range", sub: "Full swing" },
+  { key: "putting", Icon: CircleDot, label: "Putting green", sub: "Stations and drills" },
+  { key: "chipping", Icon: Flag, label: "Chipping", sub: "Up and downs" },
+  { key: "test", Icon: Crosshair, label: "Test your game", sub: "Score and compare" },
+] as const;
+
+export type PracticeCardKey = (typeof PRACTICE_CARDS)[number]["key"];
 
 export type PracticeAreaKey = (typeof PRACTICE_AREAS)[number]["key"];
 
@@ -15,8 +24,10 @@ export const YOUR_SESSIONS = {
   sub: (count: number) => `Saved and My Sessions · ${count}`,
 };
 
-// Shown until there is a saved session, then Your sessions takes over.
-export const BUILD_SESSION = { label: "Build a session", sub: "Pick your clubs, balls and targets" };
+// The two ways to build a session, same names on the Practice tab and in the
+// Start sheet: the range quiz, and the block by block builder.
+export const BUILD_FOR_ME = { label: "Build it for me", sub: "Four questions, done" };
+export const BUILD_MYSELF = { label: "Build it myself", sub: "Choose every block" };
 
 export const RUN_AGAIN_LABEL = "Run it again";
 

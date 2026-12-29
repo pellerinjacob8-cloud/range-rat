@@ -37,15 +37,15 @@ export const TOUR_STOPS: TourStop[] = [
   {
     feature: "practice",
     title: "Practice",
-    body: "Pick an area, or build your own session.",
+    body: "Let us build your session, or build your own. Putting, chipping and tests are just below.",
     route: "/practice",
-    target: "practice-area",
+    target: "practice-build",
     whileActive: { route: "/", target: "tab-practice" },
   },
   {
     feature: "range-quiz",
     title: "Range sessions built for you",
-    body: "Tap Driving Range, then Build. Pick your time, clubs and focus, and your session is ready.",
+    body: "Tap Build it for me. Pick your time, clubs and focus, and your session is ready.",
     route: "/practice",
     target: "range-quiz",
     whileActive: { route: "/", target: "tab-practice" },
