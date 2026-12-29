@@ -1,23 +1,12 @@
-import { CircleDot, Crosshair, Flag, Gamepad2, Shuffle, Target } from "lucide-react";
+import { CircleDot, Flag, Target } from "lucide-react";
 
-// The practice areas in the Start sheet. The Practice tab uses PRACTICE_CARDS.
+// The practice areas, shared by the Practice tab's picker and the Start
+// sheet so both use the same names, words and icons.
 export const PRACTICE_AREAS = [
   { key: "range" as const, Icon: Target, label: "Driving Range", sub: "Build a full swing session" },
   { key: "putting" as const, Icon: CircleDot, label: "Putting Green", sub: "Stations, drills and games" },
   { key: "chipping" as const, Icon: Flag, label: "Chipping", sub: "Shot mix, ladder, Up and Down" },
 ];
-
-// The six equal cards on the Practice tab.
-export const PRACTICE_CARDS = [
-  { key: "range", Icon: Target, label: "Driving range", sub: "Full swing sessions" },
-  { key: "putting", Icon: CircleDot, label: "Putting green", sub: "Stations and drills" },
-  { key: "chipping", Icon: Flag, label: "Chipping", sub: "Shot mix, up and down" },
-  { key: "test", Icon: Crosshair, label: "Test your game", sub: "Stock tests, Combine" },
-  { key: "random", Icon: Shuffle, label: "Random practice", sub: "Random yardages" },
-  { key: "games", Icon: Gamepad2, label: "Range games", sub: "Closest to pin, Grid" },
-] as const;
-
-export type PracticeCardKey = (typeof PRACTICE_CARDS)[number]["key"];
 
 export type PracticeAreaKey = (typeof PRACTICE_AREAS)[number]["key"];
 
