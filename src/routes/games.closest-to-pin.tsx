@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { saveActiveMarker } from "@/lib/active-session";
 import { Minus, Plus, Sparkles, Star, Trophy, Undo2 } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
+import { GameIntro, HowToButton } from "@/components/HowTo";
 import { QuitGameButton } from "@/components/QuitGameButton";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -32,14 +33,17 @@ interface MatchConfig {
   p1: string;
   p2: string;
   target: number;
+  balls: number; // hit by each player every round
 }
+
+type Round = 0 | 1 | "tie";
 
 function ClosestToPin() {
   const [config, setConfig] = useState<MatchConfig | null>(null);
-  // history[i] is the winner index (0 or 1) for round i+1.
-  const [history, setHistory] = useState<(0 | 1)[]>([]);
+  // history[i] is the winner index (0 or 1) for round i+1, or a tie (no point).
+  const [history, setHistory] = useState<Round[]>([]);
   // Briefly flash the player who just won a point before advancing.
-  const [celebrating, setCelebrating] = useState<0 | 1 | null>(null);
+  const [celebrating, setCelebrating] = useState<Round | null>(null);
   const celebrateTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
@@ -65,7 +69,7 @@ function ClosestToPin() {
 
   const score = [0, 0];
   history.forEach((w) => {
-    score[w] += 1;
+    if (w !== "tie") score[w] += 1;
   });
 
   const winnerIdx = score[0] >= config.target ? 0 : score[1] >= config.target ? 1 : null;
@@ -87,7 +91,7 @@ function ClosestToPin() {
 
   const round = history.length + 1;
 
-  const awardPoint = (player: 0 | 1) => {
+  const awardPoint = (player: Round) => {
     if (celebrating !== null) return;
     setCelebrating(player);
     if (celebrateTimer.current) clearTimeout(celebrateTimer.current);
@@ -106,7 +110,7 @@ function ClosestToPin() {
   const maxScore = Math.max(score[0], score[1]);
 
   return (
-    <AppShell showBack>
+    <AppShell showBack headerAction={<HowToButton game="closest-to-pin" />}>
       {/* Header */}
       <div className="py-2 flex items-end justify-between">
         <div>
@@ -205,6 +209,9 @@ function ClosestToPin() {
       <p className="text-center text-muted-foreground mt-5 mb-2.5 type-tag">
         Who won the round?
       </p>
+      <p className="-mt-1 mb-3 text-center text-[13px] text-muted-foreground">
+        {config.balls === 1 ? "One ball each. Closest wins." : `${config.balls} balls each. The closest ball wins.`}
+      </p>
       <div className="grid grid-cols-2 gap-2.5">
         {players.map((p) => (
           <button
@@ -216,6 +223,13 @@ function ClosestToPin() {
             {p.name} won
           </button>
         ))}
+        <button
+          onClick={() => awardPoint("tie")}
+          disabled={celebrating !== null}
+          className="col-span-2 h-12 rounded-[14px] border border-border bg-card text-muted-foreground disabled:opacity-50 active:bg-muted transition type-chip"
+        >
+          Tie, no point
+        </button>
       </div>
 
       {/* Undo */}
@@ -245,17 +259,13 @@ function SetupView({ onStart }: { onStart: (c: MatchConfig) => void }) {
   const [p1, setP1] = useState(() => loadProfileName() || "Player 1");
   const [p2, setP2] = useState("Player 2");
   const [target, setTarget] = useState(5);
+  const [balls, setBalls] = useState(1);
 
   const valid = p1.trim().length > 0 && p2.trim().length > 0 && target >= 1;
 
   return (
-    <AppShell showBack>
-      <div className="pt-2">
-        <h1 className="type-title">Closest to Pin</h1>
-        <p className="mt-2 text-[15px] text-muted-foreground">
-          Enter names and pick a target score to start.
-        </p>
-      </div>
+    <AppShell showBack headerAction={<HowToButton game="closest-to-pin" auto />}>
+      <GameIntro game="closest-to-pin" />
 
       <div className="mt-6 space-y-5">
         <div>
@@ -281,40 +291,16 @@ function SetupView({ onStart }: { onStart: (c: MatchConfig) => void }) {
           />
         </div>
 
-        <div>
-          <p className="text-muted-foreground type-label">
-            Winning score
-          </p>
-          <div className="mt-2 flex items-center gap-3">
-            <button
-              type="button"
-              onClick={() => setTarget((t) => Math.max(1, t - 1))}
-              className="flex h-14 w-14 items-center justify-center rounded-[14px] border border-border bg-card active:bg-muted"
-              aria-label="Decrease"
-            >
-              <Minus className="h-5 w-5" />
-            </button>
-            <div className="flex-1 rounded-[14px] border border-border bg-card py-3 text-center">
-              <p className="font-stats text-4xl leading-none">
-                {target}
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={() => setTarget((t) => Math.min(21, t + 1))}
-              className="flex h-14 w-14 items-center justify-center rounded-[14px] border border-border bg-card active:bg-muted"
-              aria-label="Increase"
-            >
-              <Plus className="h-5 w-5" />
-            </button>
-          </div>
+        <div className="grid grid-cols-2 gap-3">
+          <Stepper label="Winning score" value={target} min={1} max={21} onChange={setTarget} />
+          <Stepper label="Balls each" value={balls} min={1} max={10} onChange={setBalls} />
         </div>
 
         <Button
           size="lg"
           disabled={!valid}
           onClick={() =>
-            onStart({ p1: p1.trim(), p2: p2.trim(), target })
+            onStart({ p1: p1.trim(), p2: p2.trim(), target, balls })
           }
           className="h-14 w-full rounded-[14px]"
         >
@@ -324,6 +310,24 @@ function SetupView({ onStart }: { onStart: (c: MatchConfig) => void }) {
         <QuitGameButton />
       </div>
     </AppShell>
+  );
+}
+
+function Stepper({ label, value, min, max, onChange }: { label: string; value: number; min: number; max: number; onChange: (n: number) => void }) {
+  const btn = "flex h-14 w-12 shrink-0 items-center justify-center text-foreground active:bg-muted disabled:opacity-30";
+  return (
+    <div>
+      <p className="text-muted-foreground type-label">{label}</p>
+      <div className="mt-2 flex items-center justify-between overflow-hidden rounded-[14px] border border-border bg-card">
+        <button type="button" onClick={() => onChange(Math.max(min, value - 1))} disabled={value <= min} aria-label={`${label}: one less`} className={btn}>
+          <Minus className="h-5 w-5" />
+        </button>
+        <p className="font-stats text-4xl leading-none" aria-live="polite">{value}</p>
+        <button type="button" onClick={() => onChange(Math.min(max, value + 1))} disabled={value >= max} aria-label={`${label}: one more`} className={btn}>
+          <Plus className="h-5 w-5" />
+        </button>
+      </div>
+    </div>
   );
 }
 

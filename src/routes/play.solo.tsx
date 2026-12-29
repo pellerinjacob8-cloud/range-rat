@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { saveActiveMarker, clearActiveSession } from "@/lib/active-session";
 import { Check, Flag, RotateCcw, Trophy, X } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
+import { HowToButton } from "@/components/HowTo";
 import { Button } from "@/components/ui/button";
 import { generateShot, type Shot, type GenerateShotOptions } from "@/lib/shots";
 import { loadPlayRange } from "@/lib/randomTargets";
@@ -183,7 +184,9 @@ function SoloPage() {
           ← Back
         </button>
         <span className="text-white type-label">Range Rat</span>
-        <div className="w-16" />
+        <div className="flex w-16 justify-end">
+          <HowToButton game="random-solo" auto className="text-white/70 active:bg-white/10" />
+        </div>
       </header>
 
       <main className="flex-1 px-4 pb-24 pt-4 max-w-[430px] w-full mx-auto">

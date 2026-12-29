@@ -14,7 +14,7 @@ const GAMES = [
   { title: "Closest to Pin", Icon: Flag, who: "2 players", sub: "First to the target score wins", to: "/games/closest-to-pin", pro: false },
   { title: "Up and Down", Icon: CircleDot, who: "2 to 4 players", sub: "Par 2 chipping, winner picks the spot", to: "/chipping", search: { play: "updown" }, pro: false },
   { title: "Grid Game", Icon: Grid3x3, who: "2 players", sub: "Call your square, don't get spelled out", to: "/games/grid-game", pro: true },
-  { title: "Fairway Game", Icon: Target, who: "Solo", sub: "Pick two markers, track your fairway %", to: "/games/fairway-game", pro: true },
+  { title: "Fairway Game", Icon: Target, who: "Solo or 2 players", sub: "Pick two markers, track your fairway %", to: "/games/fairway-game", pro: true },
   { title: "Random Practice", Icon: Shuffle, who: "Solo or 2 players", sub: "Random club, shape and distance", to: "/play", pro: true },
 ] as { title: string; Icon: React.ComponentType<{ className?: string }>; who: string; sub: string; to: string; search?: Record<string, unknown>; pro: boolean }[];
 

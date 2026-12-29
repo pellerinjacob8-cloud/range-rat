@@ -4,6 +4,7 @@ import { User, Users } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { RANDOM_MAX_YARDS, RANDOM_MIN_YARDS, RANDOM_PRESETS, loadPlayRange, savePlayRange } from "@/lib/randomTargets";
 import { AppShell } from "@/components/AppShell";
+import { GameIntro } from "@/components/HowTo";
 import { ProGate } from "@/components/ProGate";
 import { NavCard } from "@/components/NavCard";
 
@@ -33,12 +34,7 @@ function PlayPage() {
   return (
     <ProGate feature="Random Practice">
     <AppShell showBack>
-      <div className="pt-2">
-        <h1 className="type-title">Random Practice</h1>
-        <p className="mt-2 text-[15px] text-muted-foreground">
-          Random shots, real commitment. Pick a mode.
-        </p>
-      </div>
+      <GameIntro game="random-solo" />
 
       <RangePicker />
 

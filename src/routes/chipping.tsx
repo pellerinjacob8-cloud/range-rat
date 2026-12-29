@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Check, ChevronRight, CircleDot, Flag, MapPin, Plus, RotateCcw, Trophy, UserRound, X } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
+import { GameIntro, HowToButton } from "@/components/HowTo";
 import { StartBar } from "@/components/StartBar";
 import { cn } from "@/lib/utils";
 import { track } from "@/lib/trackEvent";
@@ -623,15 +624,10 @@ function UpDownSetup({ initialPlayers, onBack, onStart }: { initialPlayers: numb
   const [friends, setFriends] = useState<string[]>(() => Array.from({ length: Math.max(0, initialPlayers - 1) }, () => ""));
   const [holes, setHoles] = useState<number | null>(9);
   const names = [me, ...friends.map((f, i) => f.trim() || `Player ${i + 2}`)];
-  const multi = names.length > 1;
   return (
-    <AppShell showBack onBack={onBack}>
+    <AppShell showBack onBack={onBack} headerAction={<HowToButton game="up-and-down" auto />}>
       <div className="pb-14">
-        <p className="pt-2 text-muted-foreground type-label">Chipping game</p>
-        <h1 className="mt-1.5 type-title">Up and Down</h1>
-        <p className="mt-2.5 text-[15px] text-muted-foreground">
-          Drop one ball anywhere around the green, chip it, putt it out. Every hole is par 2.
-        </p>
+        <GameIntro game="up-and-down" />
 
         <p className="mt-6 mb-2 text-muted-foreground type-label">Holes</p>
         <div className="grid grid-cols-3 gap-2">
@@ -649,6 +645,7 @@ function UpDownSetup({ initialPlayers, onBack, onStart }: { initialPlayers: numb
             </button>
           ))}
         </div>
+        {holes === null && <p className="mt-2 text-[13px] text-muted-foreground">Play as many as you like. Tap Finish when you're done.</p>}
 
         <p className="mt-6 mb-2 text-muted-foreground type-label">Players</p>
         <div className="space-y-2">
@@ -683,27 +680,6 @@ function UpDownSetup({ initialPlayers, onBack, onStart }: { initialPlayers: numb
               <Plus className="h-4 w-4" /> Add player
             </button>
           )}
-        </div>
-
-        <div className="mt-6 rounded-2xl border border-border bg-card px-4 py-3.5">
-          <p className="type-item">How it works</p>
-          <ul className="mt-2 list-disc space-y-1.5 pl-4 text-[15px] leading-snug text-muted-foreground">
-            {multi ? (
-              <>
-                <li>A tee flip picks who chooses the first spot.</li>
-                <li>Everyone drops one ball at that spot and plays it out.</li>
-                <li>Lowest score on the hole picks the next spot, like the tee box. A tie keeps the same picker.</li>
-                <li>Lowest total wins.</li>
-              </>
-            ) : (
-              <>
-                <li>Pick any spot: fringe, rough, a bunker, a downhill lie. Mix it up.</li>
-                <li>Stuck? Each hole suggests a shot.</li>
-                <li>Count your up and downs. Par is 2 a hole.</li>
-              </>
-            )}
-            {holes === null && <li>Play as many holes as you like and tap Finish when you're done.</li>}
-          </ul>
         </div>
       </div>
       <StartBar>
@@ -793,7 +769,7 @@ function UpDownRunner({ active, onUpdate, onFinish, onQuit }: {
   const done = completeHoles(players);
 
   return (
-    <AppShell showBack onBack={() => setConfirmQuit(true)}>
+    <AppShell showBack onBack={() => setConfirmQuit(true)} headerAction={<HowToButton game="up-and-down" />}>
       {total !== null && (
         <div className="-mx-4 h-1 overflow-hidden bg-muted" style={{ width: "calc(100% + 2rem)" }}>
           <div className="h-full bg-primary transition-all duration-300" style={{ width: `${(hole / total) * 100}%` }} />

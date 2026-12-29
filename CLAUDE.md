@@ -59,6 +59,15 @@ Pro is checked with `isPro` from `src/context/AuthContext.tsx` (reads `profiles.
 - Screens opened by it don't log `tab_viewed`, and the Add to Home Screen pop-up waits. Events: `tour_started`, `tour_completed`, `tour_skipped`.
 - Share card on the range done screen (`src/components/ShareCard.tsx`, rule in `src/lib/shareMoment.ts`): a quiet row most days; the navy card under the results on a new best (same saved session), every scored block passed, or the first session ever. No reward text until referrals are real.
 
+## Games how-to cards (2026-12-29)
+
+- Six games have three swipeable how-to slides: Closest to Pin, Up and Down, Grid Game, Fairway Game, Random Practice Solo and Game Mode. They open by themselves the first time on a phone (localStorage `range-rat:howto-seen`, no SQL), then from the "?" next to the avatar (`headerAction` on `AppShell`). Words live in `src/lib/howTo.ts`, pictures in `src/components/GameArt.tsx` (`HowToArt`, `GameIntroArt`), sheet and button in `src/components/HowTo.tsx`. New game: add it to all three.
+- Each opening screen has `GameIntro`: name, one plain line, a small picture. Keep the words simple enough for a 5 year old.
+- Picture style (Jacob): scored block turf, small red flag, white circle; ball flights are TV tracers from behind the golfer, green for good and red for a miss. One animation per slide, plays once and holds, off with reduced motion (`rr-art` in `styles.css`).
+- Closest to Pin: Balls each (1 to 10, default 1) and a Tie button. A tie gives no point to either player; the pin number still moves on. More than 2 players is a later idea.
+- Fairway Game opens on two cards, Solo and Two Players, each with its own setup. Two Players: most hits wins.
+- Up and Down's old How it works box is gone; the slides replace it.
+
 ## Consistency tests (2026-11-28)
 
 - `/tests` is the Test tab in the bottom bar (Home, Practice, Test, Games, Profile). It holds the Combine card (Benchmark), the consistency tests, and Your progress (Combine trend plus test trends, Pro). Each test card has Run again with the last setup. Tests: Stock Club Test (30 balls, one club, pass 21), Distance Ladder (5 wedge rungs x 4 balls, pass 12), Fairway Finder (20 tee shots, pass 12). Engine and storage in `src/lib/tests.ts`, screen in `src/routes/tests.tsx`.
