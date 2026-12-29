@@ -105,6 +105,9 @@ function useWakeLock() {
 
 function ChippingPage() {
   const { play } = Route.useSearch();
+  const navigate = useNavigate();
+  // Up and Down is a game, so leaving it always lands on the Games tab
+  const toGames = () => navigate({ to: "/games" });
   const [screen, setScreen] = useState<Screen>(() => {
     const a = loadActive();
     if (a) return { kind: "active", active: a };
@@ -170,7 +173,7 @@ function ChippingPage() {
   if (screen.kind === "active") {
     const a = screen.active;
     if (a.kind === "practice") return <PracticeRunner active={a} onUpdate={update} onFinish={(r) => finishPractice(a, r)} onQuit={quit} />;
-    return <UpDownRunner active={a} onUpdate={update} onFinish={(ps) => finishUpDown(ps, a.holes === undefined ? 9 : a.holes)} onQuit={quit} />;
+    return <UpDownRunner active={a} onUpdate={update} onFinish={(ps) => finishUpDown(ps, a.holes === undefined ? 9 : a.holes)} onQuit={() => { clearActive(); toGames(); }} />;
   }
   if (screen.kind === "practice-done") {
     return (
@@ -188,12 +191,12 @@ function ChippingPage() {
         players={screen.players}
         history={chipHistory}
         onAgain={() => startUpDown(screen.players.map((p) => p.name), screen.holes)}
-        onDone={() => setScreen({ kind: "home" })}
+        onDone={toGames}
       />
     );
   }
   if (screen.kind === "updown-setup") {
-    return <UpDownSetup initialPlayers={screen.players} onBack={() => setScreen({ kind: "home" })} onStart={startUpDown} />;
+    return <UpDownSetup initialPlayers={screen.players} onBack={toGames} onStart={startUpDown} />;
   }
   return <ChippingHome history={chipHistory} loaded={history !== null} onStart={startPractice} onUpDown={() => setScreen({ kind: "updown-setup", players: 1 })} />;
 }

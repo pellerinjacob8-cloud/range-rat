@@ -139,7 +139,7 @@ function GamePage() {
   };
 
   return (
-    <AppShell showBack headerAction={<HowToButton game="random-game" />}>
+    <AppShell showBack backTo="/play" headerAction={<HowToButton game="random-game" />}>
       <div className="grid grid-cols-2 gap-3 pt-2">
         <ScoreHeader name={config.p1} score={score[0]} leading={score[0] > score[1]} />
         <ScoreHeader name={config.p2} score={score[1]} leading={score[1] > score[0]} />
@@ -256,7 +256,7 @@ function SetupView({ onStart }: { onStart: (c: MatchConfig) => void }) {
   const valid = p1.trim().length > 0 && p2.trim().length > 0 && target >= 1;
 
   return (
-    <AppShell showBack>
+    <AppShell showBack backTo="/play">
       <GameIntro game="random-game" auto />
 
       <div className="mt-6 space-y-5">
@@ -347,7 +347,7 @@ function WinnerView({
   useTrackOnce("game_completed", { game: "random_practice_game", score_or_result: `${winnerScore}-${loserScore}` });
 
   return (
-    <AppShell showBack>
+    <AppShell showBack backTo="/play">
       <div className="flex flex-col items-center pt-8 text-center animate-[fade-in_0.4s_ease-out]">
         <div className="flex h-28 w-28 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-lg animate-[scale-in_0.35s_ease-out]">
           <Trophy className="h-14 w-14" />

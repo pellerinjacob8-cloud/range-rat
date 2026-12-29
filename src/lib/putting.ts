@@ -104,7 +104,7 @@ export function stationGuide(station: PuttStation): { why: string; good: string 
   };
 }
 
-// Set-level framing. Every set is scored identically; this is copy only —
+// Set-level framing. Every set is scored identically; this is copy only,
 // the final set gets a light pressure callout (Jacob's original brief liked
 // the "last one counts" feel) without changing what's measured.
 export function setPrompt(setNumber: number, isFinalSet: boolean): string | null {
