@@ -36,6 +36,13 @@ export function freePlanThisWeek(now: Date | number = Date.now()): Exclude<PlanK
   return ROTATION[((weeks % ROTATION.length) + ROTATION.length) % ROTATION.length];
 }
 
+/** Can this golfer start this kept run again? Not when it's a Pro plan or a Built for you session that's locked now. */
+export function canRunAgain(kept: { goal: string; blocks: { forYou?: unknown }[] }, isPro: boolean, canForYou: boolean): boolean {
+  const proPlan = (ROTATION as string[]).includes(kept.goal);
+  if (proPlan && !isPro && kept.goal !== freePlanThisWeek()) return false;
+  return !kept.blocks.some((b) => b.forYou) || canForYou;
+}
+
 /** True when one of these sessions used this week's free Built for you. */
 export function usedForYouThisWeek(sessions: { completedAt: string; filters?: { bucket?: string } }[], now: Date | number = Date.now()): boolean {
   const week = weekKey(now);

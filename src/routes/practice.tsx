@@ -80,7 +80,7 @@ import { loadProfileName } from "@/lib/profile";
 import { cn } from "@/lib/utils";
 import { VerifyEmailCard } from "@/components/VerifyEmail";
 import { loadSharedSession, shareSession, SHARE_CODE_RE } from "@/lib/sessionShare";
-import { FOR_YOU_BUCKET, freePlanThisWeek, usedForYouThisWeek } from "@/lib/freeTaste";
+import { FOR_YOU_BUCKET, canRunAgain, freePlanThisWeek, usedForYouThisWeek } from "@/lib/freeTaste";
 import { loadUsual, type Usual } from "@/lib/usual";
 import { putBuilderDraft, takeUnsavedRun } from "@/lib/unsavedRun";
 import { BUILD_FOR_ME, BUILD_MYSELF, MOST_RUN, MY_SESSIONS, PRACTICE_CARDS, loadSessionCount, rememberSessionCount, type PracticeCardKey } from "@/components/PracticeAreas";
@@ -109,6 +109,8 @@ export const Route = createFileRoute("/practice")({
       : undefined,
     // With open=range: the plan to pick (from the Pro welcome screen)
     plan: PLANS.find((p) => p.value === search.plan)?.value,
+    // From Home's Run it again row: the last range run kept on this phone
+    last: search.last === "1" || search.last === 1 || search.last === true ? true : undefined,
     // From the Start button or the Practice picker: the most repeated session (src/lib/usual.ts)
     usual: search.usual === "1" || search.usual === 1 || search.usual === true ? true : undefined,
   }),
@@ -338,7 +340,7 @@ const FOCUS_LABEL: Record<PlanFocus, string> = {
 // ─── Page ────────────────────────────────────────────────────────────────────
 
 function PracticePage() {
-  const { start, shared, run: runId, once, end, open, plan: planFromLink, usual } = Route.useSearch();
+  const { start, shared, run: runId, once, end, open, plan: planFromLink, usual, last: runLast } = Route.useSearch();
   const { isPro, user } = useAuth();
   const navigate = useNavigate();
   const [proOpen, setProOpen] = useState(false);
@@ -663,11 +665,7 @@ function PracticePage() {
   // The last range session, when this golfer can still run it: not a Pro plan
   // or Built for you session that's locked right now. Phones with nothing kept
   // yet fall back to the newest finished session, if its blocks can be found.
-  const canRunKept = (kept: LastSession): boolean => {
-    const proPlan = PLANS.some((p) => p.pro && p.value === kept.goal);
-    if (proPlan && !isPro && kept.goal !== freePlan) return false;
-    return !kept.blocks.some((b) => b.forYou) || canForYou;
-  };
+  const canRunKept = (kept: LastSession): boolean => canRunAgain(kept, isPro, canForYou);
   const lastSession = (): LastSession | null => {
     const kept = loadLastSession(user?.id);
     if (kept) return canRunKept(kept) ? kept : null;
@@ -687,6 +685,22 @@ function PracticePage() {
     setRun({ blocks: freshBlocks(l.blocks), index: 0, label: l.label, source: l.source, goal: l.goal, bucket: l.bucket, sourceId: l.sourceId, quiz: l.quiz });
     track("session_started", { area: "range", goal: l.goal, bucket: l.bucket ?? null, run_last: true });
   };
+
+  // ?last=1 (Home's Run it again row): start the last run, one time. A session
+  // in progress stays on screen instead.
+  const lastHandled = useRef(false);
+  useEffect(() => {
+    if (!runLast) { lastHandled.current = false; return; }
+    if (lastHandled.current) return;
+    const kept = loadLastSession(user?.id);
+    // Built for you on a free account: wait to know if this week's is used
+    if (kept?.blocks.some((b) => b.forYou) && !isPro && forYouUsed === null) return;
+    lastHandled.current = true;
+    if (run || (puttingConfig && puttingStations.length > 0)) toast("Finish or end the session you're in first.");
+    else if (kept && canRunKept(kept)) startLast(kept);
+    navigate({ to: "/practice", search: {}, replace: true });
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [runLast, user?.id, isPro, forYouUsed]);
 
   // Quick start (?start=quick): once the bag and level are known, start a
   // Standard Quick session one time. A session already in progress resumes
