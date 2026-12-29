@@ -3,7 +3,7 @@ import { trackSettled } from "@/lib/trackEvent";
 import { ProModal } from "@/components/ProModal";
 import { useMemo, useState, useEffect, useRef } from "react";
 import { toast } from "sonner";
-import { BarChart2, Briefcase, ChevronDown, ChevronLeft, ChevronRight, Compass, Crown, Flag, LogOut, Mail, MailCheck, Moon, Pencil, Plus, Ruler, Settings, Sun, Trash2, Zap } from "lucide-react";
+import { BarChart2, Briefcase, ChevronDown, ChevronLeft, ChevronRight, CircleHelp, Compass, Crown, Flag, LogOut, Mail, MailCheck, Moon, Pencil, Plus, Ruler, Settings, Sun, Trash2, Zap } from "lucide-react";
 import { TrainingAidsSection } from "@/components/TrainingAidsSection";
 import { AppShell } from "@/components/AppShell";
 import { cn } from "@/lib/utils";
@@ -12,6 +12,8 @@ import { useAuth } from "@/context/AuthContext";
 import { openCustomerPortal } from "@/lib/stripe";
 import { deleteAccount } from "@/lib/account";
 import { startTour } from "@/lib/tour";
+import { resetHowToSeen } from "@/lib/howTo";
+import { useIsAdmin } from "@/lib/library";
 import { SetupChecklist, useSetupStatus } from "@/components/SetupChecklist";
 import { VerifyEmailPanel } from "@/components/VerifyEmail";
 import { sortForBag, sortForYardages } from "@/lib/clubOrder";
@@ -123,6 +125,8 @@ function ProfilePage() {
       toast.error("Could not update email settings.");
     }
   };
+
+  const isAdmin = useIsAdmin();
 
   const handleSignOut = async () => { await signOut(); navigate({ to: "/login" }); };
 
@@ -304,6 +308,13 @@ function ProfilePage() {
           )}
           <div className="h-px bg-border mx-4" />
           <SetupRow icon={Compass} label="Show me around" subtitle="A 30 second tour" onPress={() => startTour("profile")} />
+          {isAdmin && (
+            <>
+              <div className="h-px bg-border mx-4" />
+              <SetupRow icon={CircleHelp} label="Reset how to play" subtitle="Admin only: each game shows its slides once more"
+                onPress={() => { resetHowToSeen(); toast.success("Each game will show its slides once more."); }} chevron={false} />
+            </>
+          )}
         </div>
 
         {/* ── Pro card / upgrade nudge ── */}
