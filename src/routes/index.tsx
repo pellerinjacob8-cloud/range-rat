@@ -2,7 +2,7 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useState, useEffect, useCallback } from "react";
 import { ChevronRight, Flag, Ruler, RotateCcw, Target, X, Zap, AlertCircle } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { CARD_SUB, CARD_SURFACE, IconTile, SOFT_TILE } from "@/components/NavCard";
+import { CARD_SUB, CARD_SURFACE, IconTile, NavCard, SOFT_TILE } from "@/components/NavCard";
 import { AppShell } from "@/components/AppShell";
 import { TourOffer } from "@/components/Tour";
 import { loadProfileName } from "@/lib/profile";
@@ -149,7 +149,7 @@ function Home() {
           {name ? `Hey, ${name}.` : "Hey."}
         </p>
         <h1 className="mt-2 type-title">
-          What are we doing today?
+          What are we doing?
         </h1>
       </section>
 
@@ -190,24 +190,21 @@ function Home() {
         {/* Show me around: offered once, then only for new features */}
         <TourOffer />
 
-        {/* Two big choices, same as the Start button */}
+        {/* Two big choices, the same cards as the Start button's menu. The tag on
+            Play goes away when on-course tracking launches. */}
         <div className="grid grid-cols-2 gap-3">
           {([
-            { step: "practice", title: "Practice", sub: "Range, green or a test", Icon: Target },
-            { step: "play", title: "Play", sub: "Log a round you played", Icon: Flag },
-          ] as const).map(({ step, title, sub, Icon }) => (
-            <button
-              key={step}
-              type="button"
-              onClick={() => setStartStep(step)}
-              className={cn(CARD_SURFACE, "flex min-w-0 flex-col items-start px-3.5 py-3.5 text-left transition-colors active:bg-muted")}
-            >
-              <span className="flex items-center gap-2.5">
-                <IconTile Icon={Icon} size="sm" />
-                <span className="type-card">{title}</span>
-              </span>
-              <span className={cn("mt-2 w-full truncate", CARD_SUB)}>{sub}</span>
-            </button>
+            { step: "practice", title: "Practice", sub: "Work on your game", Icon: Target, tag: null },
+            { step: "play", title: "Play", sub: "Log a round", Icon: Flag, tag: "Tracking soon" },
+          ] as const).map(({ step, title, sub, Icon, tag }) => (
+            <div key={step} className="relative">
+              <NavCard layout="stack" className="h-full w-full" Icon={Icon} title={title} sub={sub} onClick={() => setStartStep(step)} />
+              {tag && (
+                <span className="pointer-events-none absolute -top-2 right-4 rounded-full border border-border bg-background px-2 py-0.5 text-primary type-tag">
+                  {tag}
+                </span>
+              )}
+            </div>
           ))}
         </div>
 

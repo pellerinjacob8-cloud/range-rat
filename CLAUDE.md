@@ -179,7 +179,7 @@ Pro is checked with `isPro` from `src/context/AuthContext.tsx` (reads `profiles.
 ## Rename, name step and edit (2026-12-11)
 
 - Home Run it again row (`RunAgainRow` in `src/routes/index.tsx`, 2026-12-29, replaced the My sessions card): one slim row with the newest session, saved or last run on this phone, and a Start pill that starts it straight away (`/practice?run=<id>`, or `?last=1` for an unsaved run). Hidden with no session, or when the last run is locked now (`canRunAgain` in `freeTaste.ts`). Home's cards sit in one column with a single gap; don't give a card its own top margin. Saved rows have a three dot menu (`SessionCardMenu` in `practice.tsx`: Rename, Edit, Share, Add to library for admins, Delete with the Remove / Keep confirm).
-- Home tighten (2026-12-11): Practice and Play cards are compact (icon and title on one row, one line subtitle). This week and Streak sit side by side (`2fr 3fr`): "2 sessions · 70 balls", and the streak weeks with the week boxes (opens the calendar).
+- Home Practice and Play (2026-12-29): two equal white `NavCard layout="stack"` cards, the same as the Start menu's, never one solid navy. Play carries a small "Tracking soon" tag (`tag` in `index.tsx`): remove it when on-course tracking launches. This week and Streak sit side by side (`2fr 3fr`): "2 sessions · 70 balls", and the streak weeks with the week boxes (opens the calendar).
 
 - Rename changes the name only, stats untouched (`renameFavoriteAsync`); Edit opens `/custom-session?edit=<id>` with every block loaded (`fromDrill`; untouched blocks save back exactly as stored via `orig`).
 - Every session save (new or edit) ends on the Name your session sheet (`NameStepSheet`), auto name pre-filled, Save off while blank. Tests skip it.
