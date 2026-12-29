@@ -656,7 +656,7 @@ function CustomSessionBuilderPage() {
       if (nameStep.andRun) {
         navigate({ to: "/practice", search: { run: id } });
       } else {
-        toast.success(editing ? "Session saved." : "Session saved to My sessions.");
+        toast.success(editing ? "Session saved." : "Saved to your Favorites.");
         navigate({ to: "/practice", search: { open: "sessions" } });
       }
     } catch {
@@ -798,7 +798,7 @@ function CustomSessionBuilderPage() {
         </button>
         {limitNote && !isPro && blocks.length > 0 && (
           <p className="mt-2 text-center text-[13px] leading-snug text-muted-foreground">
-            Free accounts keep {FREE_LIMIT} saved session. Start this one without saving, or{" "}
+            Free accounts keep {FREE_LIMIT} favorite. Start this one without saving, or{" "}
             <button type="button" onClick={() => setProOpen(true)} className="font-bold text-gold">go Pro to save more</button>.
           </p>
         )}
@@ -862,7 +862,7 @@ function CustomSessionBuilderPage() {
         onClose={() => setProOpen(false)}
         reason={isTest
           ? `Free accounts can build ${FREE_TEST_LIMIT} test. Go Pro to build as many as you want, or remove your test on the Test tab.`
-          : `Free accounts can keep ${FREE_LIMIT} saved session. Go Pro to save as many as you want, or remove your saved one in My sessions.`}
+          : `Free accounts can keep ${FREE_LIMIT} favorite. Go Pro to save as many as you want, or take the star off yours in My sessions.`}
         feature={isTest ? "Custom tests" : "Custom sessions"}
       />
     </div>
@@ -1001,7 +1001,7 @@ function NameStepSheet({
           ) : (
             <>
               <p className="px-1 text-[13px] text-muted-foreground">
-                Free accounts keep {FREE_LIMIT} saved session, so your changes replace this one. Go Pro to keep both.
+                Free accounts keep {FREE_LIMIT} favorite, so your changes replace this one. Go Pro to keep both.
               </p>
               <button type="button" disabled={blank || saving} onClick={() => onSave(text, "replace")} className={primary}>
                 {saving ? spinner : `Replace ${verb}`.trim()}

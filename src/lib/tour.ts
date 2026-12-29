@@ -37,7 +37,7 @@ export const TOUR_STOPS: TourStop[] = [
   {
     feature: "practice",
     title: "Practice",
-    body: "Let us build your session, or build your own. What you save is right below, in My sessions.",
+    body: "Let us build your session, or build your own. Your favorites are right below, in My sessions.",
     route: "/practice",
     target: "practice-build",
     whileActive: { route: "/", target: "tab-practice" },

@@ -1,4 +1,5 @@
-import type { PracticeBlock } from "./practicePlan";
+import { drillsToBlocks, type PracticeBlock } from "./practicePlan";
+import type { Favorite } from "./favorites";
 import { cleanRandom, withoutSeed } from "./randomTargets";
 import type { QuizAnswers } from "./quizPlan";
 
@@ -32,9 +33,9 @@ export function loadLastSession(uid: string | undefined): LastSession | null {
   } catch { return null; }
 }
 
-// My sessions, Recent: the last runs on this phone, newest first. The newest
-// is also the last session above.
-const RECENT_LIMIT = 10;
+// My sessions, All: the last sessions on this phone, newest first. The newest
+// run is also the last session above.
+const RECENT_LIMIT = 50;
 const recentKey = (uid: string) => `range-rat:recent-sessions:${uid}`;
 
 export function loadRecentSessions(uid: string | undefined): LastSession[] {
@@ -69,6 +70,28 @@ export function linkSavedRun(uid: string | undefined, label: string, blocks: Pra
   try {
     localStorage.setItem(recentKey(uid), JSON.stringify(list));
     if (last) saveLastSession(uid, link(last));
+  } catch {}
+}
+
+// A favorite that lost its star stays in All on this phone. Keeps its id, so a
+// new star brings back the same session with its Last and Best. False when the
+// phone couldn't store it, and then it must stay a favorite.
+export function keepUnstarred(uid: string | undefined, fav: Favorite): boolean {
+  const run = loadRecentSessions(uid).find((s) => s.sourceId === fav.id);
+  addRecentSession(uid, {
+    label: fav.name, blocks: drillsToBlocks(fav.session), goal: "custom", source: "unsaved", sourceId: fav.id,
+    at: run?.at ?? new Date(fav.createdAt).toISOString(),
+  });
+  return loadRecentSessions(uid).some((s) => s.sourceId === fav.id && s.source === "unsaved");
+}
+
+// Delete takes a session off this phone too.
+export function forgetSession(uid: string | undefined, id: string): void {
+  if (!uid) return;
+  const list = loadRecentSessions(uid).filter((s) => s.sourceId !== id);
+  try {
+    localStorage.setItem(recentKey(uid), JSON.stringify(list));
+    if (loadLastSession(uid)?.sourceId === id) localStorage.removeItem(key(uid));
   } catch {}
 }
 
