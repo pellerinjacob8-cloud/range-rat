@@ -10,7 +10,7 @@ import { loadRunMode, type RunMode } from "@/lib/runMode";
 import { SimReport } from "@/components/SimEntry";
 import { allSimShots, simReady, type BlockShots } from "@/lib/simShots";
 import { saveSimMode, startSimMode } from "@/lib/simMode";
-import { Bookmark, BookmarkCheck, Check, ChevronDown, ChevronRight, Crosshair, Flame, Gamepad2, Lock, Library, MoreHorizontal, Pencil, Plus, RotateCcw, Ruler, Share, Shuffle, Sparkles, Star, Trash2, Trophy } from "lucide-react";
+import { Bookmark, BookmarkCheck, Check, ChevronDown, ChevronRight, Flame, Lock, Library, MoreHorizontal, Pencil, Plus, RotateCcw, Ruler, Share, Sparkles, Star, Trash2, Trophy } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { StartBar } from "@/components/StartBar";
 import { Button } from "@/components/ui/button";
@@ -85,15 +85,14 @@ import { cn } from "@/lib/utils";
 import { VerifyEmailCard } from "@/components/VerifyEmail";
 import { loadSharedSession, shareSession, SHARE_CODE_RE } from "@/lib/sessionShare";
 import { FOR_YOU_BUCKET, freePlanThisWeek, usedForYouThisWeek } from "@/lib/freeTaste";
-import { loadUsual, useUsual, type Usual } from "@/lib/usual";
+import { loadUsual, type Usual } from "@/lib/usual";
 import { putBuilderDraft, takeUnsavedRun } from "@/lib/unsavedRun";
-import { BUILD_SESSION, PRACTICE_AREAS, RUN_AGAIN_LABEL, TEST_YOUR_GAME, YOUR_SESSIONS, loadSessionCount, rememberSessionCount } from "@/components/PracticeAreas";
-import { NavCard, SOFT_TILE } from "@/components/NavCard";
+import { BUILD_SESSION, PRACTICE_CARDS, RUN_AGAIN_LABEL, loadSessionCount, rememberSessionCount, type PracticeCardKey } from "@/components/PracticeAreas";
+import { CARD_SUB, CARD_SURFACE, IconTile, NavCard, SOFT_TILE } from "@/components/NavCard";
 import { ShareCard } from "@/components/ShareCard";
 import { shareMoment, type ShareMoment } from "@/lib/shareMoment";
 import { LibraryLink, useLibrarySave } from "@/components/library/LibraryButtons";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { useIsAdmin } from "@/lib/library";
 import { ballsPlayed, ballsScored, endedEarly, holedLine, passed, finalTestHistory, passLine, scoredShotsLine, scoredResults, shortBallsOf, type BlockTaps, type SavedBlockScore, type SavedBlockScores } from "@/lib/blockScores";
 
 export const Route = createFileRoute("/practice")({
@@ -531,7 +530,7 @@ function PracticePage() {
     return () => window.removeEventListener("focus", reloadFavorites);
   }, []);
 
-  // The last known count puts Your sessions in its spot right away, so the
+  // The last known count puts the Run it again row in its spot right away, so the
   // cards don't jump under a thumb when the sessions finish loading.
   const [rememberedCount] = useState(loadSessionCount);
   useEffect(() => {
@@ -752,12 +751,12 @@ function PracticePage() {
     track("session_started", { area: "range", goal: source, bucket: null });
   };
 
-  // ?usual=1 (Start button, Practice picker): Run it again, once the data it
+  // ?usual=1 (Start menu): Run it again, once the data it
   // needs has loaded. A session in progress resumes instead. The param is
   // cleared either way so a refresh doesn't start it again.
   const usualHandled = useRef(false);
   const [usualPreview, setUsualPreview] = useState<Usual | null>(null);
-  // Once the param is cleared, the next ?usual=1 (the picker's Run it again card) can run again
+  // Once the param is cleared, the next ?usual=1 (the Start menu's Run it again) can run again
   useEffect(() => { if (!usual) usualHandled.current = false; }, [usual]);
   useEffect(() => {
     if (!usual || usualHandled.current) return;
@@ -951,22 +950,6 @@ function PracticePage() {
     );
   }
 
-  // ── Practice area picker
-  if (areaView === "picker") {
-    return (
-      <AreaPickerView
-        onPick={(area) => setAreaView(area)}
-        sessionCount={favoritesLoaded ? favorites.length : rememberedCount}
-        countLoaded={favoritesLoaded}
-        onSessions={() => {
-          // Open My Sessions if there are custom sessions, else Saved if there are saves
-          setAreaView("range");
-          setPracticeTab(customSessions.length === 0 && autoFavorites.length > 0 ? "saved" : "mine");
-        }}
-      />
-    );
-  }
-
   // ── Putting green builder
   if (areaView === "putting") {
     return (
@@ -989,7 +972,7 @@ function PracticePage() {
   const planBalls = totalBalls(plan);
   const planMinutes = estimateMinutes(plan);
 
-  // Run it again (Start menu, Practice picker): the same preview as saved sessions and
+  // Run it again (Start menu, Practice tab row): the same preview as saved sessions and
   // tests, built from what Start will actually run.
   const usualPreviewData = (): PreviewData | null => {
     const u = usualPreview;
@@ -1035,7 +1018,7 @@ function PracticePage() {
       onStart: () => startLast(lastPreview),
     };
   };
-  const last = practiceTab === "build" && !planOpen ? lastSession() : null;
+  const last = areaView === "picker" || (practiceTab === "build" && !planOpen) ? lastSession() : null;
   const openPlan = (kind: PlanKind) => {
     setPlanKind(kind);
     if (kind === "standard") setForYouOn(true);
@@ -1153,6 +1136,49 @@ function PracticePage() {
         <ChevronRight className="h-4 w-4 shrink-0 text-gold" />
       </button>
     ));
+
+  // The quiz and its previews, on both the Practice tab and the range screen.
+  const sheets = (
+    <>
+      <PreviewSheet data={usualPreviewData()} onClose={() => setUsualPreview(null)} />
+      <PreviewSheet data={lastPreviewData()} onClose={() => setLastPreview(null)} />
+      <QuizSheet
+        open={quizOpen && bagLoaded && profileLoaded}
+        onClose={() => setQuizOpen(false)}
+        bag={userBag}
+        yardages={yardages}
+        handicap={handicap}
+        cueLevel={levelFrom(handicap, selfLevel)}
+        askHandicap={noHandicap && !skippedHandicap()}
+        onHandicap={answerHandicap}
+        lastLabel={last?.label ?? null}
+        onRunLast={() => { setQuizOpen(false); setLastPreview(last); }}
+        onEdit={editQuiz}
+        onStart={startQuiz}
+      />
+    </>
+  );
+
+  // ── Practice tab
+  if (areaView === "picker") {
+    return (
+      <AreaPickerView
+        onPick={(area) => { if (area === "range") setPracticeTab("build"); setAreaView(area); }}
+        onBuild={() => setQuizOpen(true)}
+        sessions={favorites}
+        loaded={favoritesLoaded}
+        expectSessions={rememberedCount > 0}
+        onRun={(fav) => setUsualPreview({ kind: "favorite", id: fav.id, label: fav.name })}
+        onSeeAll={() => {
+          // Open My Sessions if there are custom sessions, else Saved if there are saves
+          setAreaView("range");
+          setPracticeTab(customSessions.length === 0 && autoFavorites.length > 0 ? "saved" : "mine");
+        }}
+      >
+        {sheets}
+      </AreaPickerView>
+    );
+  }
 
   // ── Builder screen (driving range)
   return (
@@ -1531,22 +1557,7 @@ function PracticePage() {
         onClose={() => setProOpen(false)}
         reason={proText || undefined}
       />
-      <PreviewSheet data={usualPreviewData()} onClose={() => setUsualPreview(null)} />
-      <PreviewSheet data={lastPreviewData()} onClose={() => setLastPreview(null)} />
-      <QuizSheet
-        open={quizOpen && bagLoaded && profileLoaded}
-        onClose={() => setQuizOpen(false)}
-        bag={userBag}
-        yardages={yardages}
-        handicap={handicap}
-        cueLevel={levelFrom(handicap, selfLevel)}
-        askHandicap={noHandicap && !skippedHandicap()}
-        onHandicap={answerHandicap}
-        lastLabel={last?.label ?? null}
-        onRunLast={() => { setQuizOpen(false); setLastPreview(last); }}
-        onEdit={editQuiz}
-        onStart={startQuiz}
-      />
+      {sheets}
     </AppShell>
   );
 }
@@ -1794,121 +1805,142 @@ function RangeCompletionView({
   );
 }
 
-// ─── Practice area picker ────────────────────────────────────────────────────
+// ─── Practice tab ────────────────────────────────────────────────────────────
 
-function AreaPickerView({ onPick, sessionCount, countLoaded, onSessions }: {
+// Sessions in the Run it again row; See all has the rest.
+const ROW_LIMIT = 10;
+
+function AreaPickerView({ onPick, onBuild, sessions, loaded, expectSessions, onRun, onSeeAll, children }: {
   onPick: (area: "range" | "putting") => void;
-  sessionCount: number;
-  countLoaded: boolean; // false while sessionCount is only the last known number
-  onSessions: () => void;
+  onBuild: () => void; // opens the range quiz
+  sessions: Favorite[];
+  loaded: boolean;
+  expectSessions: boolean; // there were saved sessions last time, so hold their spot
+  onRun: (fav: Favorite) => void;
+  onSeeAll: () => void;
+  children: React.ReactNode; // the quiz and preview sheets
 }) {
   const navigate = useNavigate();
-  const isAdmin = useIsAdmin();
   const { isPro } = useAuth();
   const [randomLocked, setRandomLocked] = useState(false);
 
-  const runAgain = useUsual();
+  const newest = [...sessions]
+    .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
+    .slice(0, ROW_LIMIT);
+  const showRow = loaded ? newest.length > 0 : expectSessions;
 
-  // Saved and My Sessions live inside the range builder; this row makes them findable.
-  // The one navy card on the screen, like the Combine card on the Test tab.
-  // First card once there is a session to open. Until then a Build a session
-  // card in the same style sits below the areas.
-  const navyCard = (Icon: typeof Star, label: string, sub: string, onClick: () => void) => (
-    <button
-      type="button"
-      onClick={onClick}
-      className="flex min-h-[68px] w-full items-center gap-3 rounded-[22px] bg-primary px-4 py-3 text-left shadow-[0_12px_30px_-14px_rgba(13,45,90,0.5)] transition"
-    >
-      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[11px] bg-white/10">
-        <Icon className="h-4 w-4 text-white" />
-      </span>
-      <span className="min-w-0 flex-1">
-        <span className="block type-card-sm text-white">{label}</span>
-        <span className="mt-0.5 block truncate text-[13px] leading-snug text-white/70">{sub}</span>
-      </span>
-      <ChevronRight className="h-5 w-5 shrink-0 text-white/70" />
-    </button>
-  );
+  const openArea: Record<PracticeCardKey, () => void> = {
+    range: () => onPick("range"),
+    putting: () => onPick("putting"),
+    chipping: () => navigate({ to: "/chipping" }),
+    test: () => navigate({ to: "/tests" }),
+    // Free accounts get the Pro modal on tap
+    random: () => (isPro ? navigate({ to: "/play" }) : setRandomLocked(true)),
+    games: () => navigate({ to: "/games" }),
+  };
 
   return (
     <AppShell>
       <div className="pb-16">
-        <div className="pt-2 pb-2">
-          <p className="text-muted-foreground type-label">Practice</p>
-          <h1 className="mt-1.5 type-title">Where are you practicing?</h1>
-        </div>
+        <h1 className="pt-2 type-title">Practice</h1>
 
-        <div className="mt-5 space-y-2.5">
-          {sessionCount > 0 && navyCard(Star, YOUR_SESSIONS.label, YOUR_SESSIONS.sub(sessionCount), onSessions)}
+        {/* The one navy card on the screen */}
+        <button
+          type="button"
+          onClick={onBuild}
+          data-tour="range-quiz"
+          className="mt-5 block w-full rounded-[22px] bg-primary p-5 text-left shadow-[0_12px_30px_-14px_rgba(13,45,90,0.5)]"
+        >
+          <span className="block type-card text-white">Build my session</span>
+          <span className="mt-1 block text-[13px] leading-snug text-white/70">Pick your time, clubs and focus</span>
+          <span className="mt-4 flex items-center gap-1 type-button text-white">
+            Start <ChevronRight className="h-5 w-5" />
+          </span>
+        </button>
 
-          {runAgain && (
-            <NavCard
-              compact
-              Icon={RotateCcw}
-              title={RUN_AGAIN_LABEL}
-              sub={runAgain.label}
-              onClick={() => navigate({ to: "/practice", search: { usual: true } })}
-            />
-          )}
+        {showRow ? (
+          <>
+            <div className="mt-7 flex items-baseline justify-between">
+              <h2 className="text-muted-foreground type-label">{RUN_AGAIN_LABEL}</h2>
+              <button type="button" onClick={onSeeAll} className="-my-3 -mr-2 px-2 py-3 text-[13px] font-semibold text-primary">
+                See all
+              </button>
+            </div>
+            <div className="-mx-4 mt-2.5 flex snap-x scroll-px-4 gap-2.5 overflow-x-auto px-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+              {!loaded && [0, 1].map((i) => (
+                <div key={i} aria-hidden className={cn("h-[124px] w-[210px] shrink-0", CARD_SURFACE)} />
+              ))}
+              {loaded && newest.map((fav) => (
+                <button
+                  key={fav.id}
+                  type="button"
+                  onClick={() => onRun(fav)}
+                  className={cn("flex h-[124px] w-[210px] shrink-0 snap-start flex-col p-4 text-left active:bg-muted", CARD_SURFACE)}
+                >
+                  <span className="line-clamp-2 w-full break-words type-card-sm">{fav.name}</span>
+                  <span className={cn("mt-1 tabular-nums", CARD_SUB)}>
+                    {roughMinutes(fav.session)} min, {ballsInSession(fav.session)} balls
+                  </span>
+                  <span className="mt-auto flex items-center gap-0.5 type-chip text-primary">
+                    Start <ChevronRight className="h-4 w-4" />
+                  </span>
+                </button>
+              ))}
+            </div>
+          </>
+        ) : loaded ? (
+          <NavCard
+            compact
+            Icon={Plus}
+            title={BUILD_SESSION.label}
+            sub={BUILD_SESSION.sub}
+            onClick={() => navigate({ to: "/custom-session" })}
+            className="mt-2.5"
+          />
+        ) : (
+          <div aria-hidden className={cn("mt-2.5 h-[68px]", CARD_SURFACE)} />
+        )}
 
-          {PRACTICE_AREAS.map(({ key, Icon, label, sub }) => (
-            <NavCard
+        <h2 className="mt-7 text-muted-foreground type-label">Practice areas</h2>
+        <div className="mt-2.5 grid auto-rows-fr grid-cols-2 gap-2.5">
+          {PRACTICE_CARDS.map(({ key, Icon, label, sub }) => (
+            <button
               key={key}
-              compact
-              tour={key === "range" ? "practice-area range-quiz" : "practice-area"}
-              Icon={Icon}
-              title={label}
-              sub={sub}
-              onClick={() => (key === "chipping" ? navigate({ to: "/chipping" }) : onPick(key))}
-            />
+              type="button"
+              onClick={openArea[key]}
+              data-tour={key === "range" || key === "putting" || key === "chipping" ? "practice-area" : undefined}
+              className={cn("flex min-w-0 flex-col items-start p-4 text-left active:bg-muted", CARD_SURFACE)}
+            >
+              <IconTile Icon={Icon} size="sm" />
+              <span className="mt-3 type-card-sm">{label}</span>
+              <span className={cn("mt-1", CARD_SUB)}>{sub}</span>
+            </button>
           ))}
-
-          {countLoaded && sessionCount === 0 && navyCard(Plus, BUILD_SESSION.label, BUILD_SESSION.sub, () => navigate({ to: "/custom-session" }))}
-
-          <NavCard
-            compact
-            Icon={Crosshair}
-            title={TEST_YOUR_GAME.label}
-            sub={TEST_YOUR_GAME.sub}
-            onClick={() => navigate({ to: "/tests" })}
-          />
-
-          {/* Random Practice was only on the Games list. Same compact card as the
-              ones above; free accounts get the Pro modal on tap. */}
-          <NavCard
-            compact
-            Icon={Shuffle}
-            title="Random practice"
-            sub="Random shots, like the course"
-            onClick={() => (isPro ? navigate({ to: "/play" }) : setRandomLocked(true))}
-          />
         </div>
 
         {/* Tools: small quiet tiles. A new feature starts here and earns a big
             card only if most golfers need it in their first week. */}
-        <p className="mt-7 text-muted-foreground type-label">Tools</p>
-        <div className="mt-2.5 grid grid-cols-2 gap-2">
+        <h2 className="mt-7 text-muted-foreground type-label">Tools</h2>
+        <div className="mt-2.5 grid grid-cols-2 gap-2.5">
           {([
-            { to: "/dial-in", Icon: Ruler, label: "Dial in", sub: "Your carries" },
-            { to: "/games", Icon: Gamepad2, label: "Range games", sub: "Closest to pin" },
-            { to: "/round-warmup", Icon: Flame, label: "Warm up", sub: "Before a round" },
-            ...(isAdmin ? [{ to: "/library", Icon: Library, label: "Library", sub: "Admin only" }] : []),
-          ] as const).map(({ to, Icon, label, sub }) => (
+            { to: "/dial-in", Icon: Ruler, label: "Dial in" },
+            { to: "/round-warmup", Icon: Flame, label: "Warm up" },
+          ] as const).map(({ to, Icon, label }) => (
             <Link
               key={to}
               to={to}
-              className="flex min-h-[56px] items-center gap-2.5 rounded-[22px] border border-border bg-card px-3 py-2.5 transition-colors active:bg-muted"
+              className={cn("flex min-h-[56px] items-center gap-2.5 px-3 py-2.5 active:bg-muted", CARD_SURFACE)}
             >
               <span className={cn("flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px]", SOFT_TILE)}>
                 <Icon className="h-4 w-4" />
               </span>
-              <span className="min-w-0">
-                <span className="block truncate text-[15px] font-semibold leading-tight">{label}</span>
-                <span className="block truncate text-[12px] leading-snug text-muted-foreground">{sub}</span>
-              </span>
+              <span className="type-item">{label}</span>
             </Link>
           ))}
         </div>
+
+        {/* Admin only; draws nothing for everyone else */}
+        <div className="mt-2.5"><LibraryLink /></div>
       </div>
 
       <ProModal
@@ -1917,6 +1949,7 @@ function AreaPickerView({ onPick, sessionCount, countLoaded, onSessions }: {
         feature="Random Practice"
         reason="Random Practice is a Pro feature. Upgrade to unlock it and the full Range Rat experience."
       />
+      {children}
     </AppShell>
   );
 }
@@ -2498,8 +2531,12 @@ function scoreHistoryText(favId: string, history: ScoreHistory): string | null {
 }
 
 // The quick look before a saved session starts, in the mode that was tapped.
+function ballsInSession(drills: Favorite["session"]): number {
+  return drills.filter((d) => (d.unit ?? "balls") === "balls").reduce((n, d) => n + d.balls, 0);
+}
+
 function sessionPreview(fav: Favorite, eyebrow: string, mode: RunMode, history: ScoreHistory, onStart: () => void): PreviewData {
-  const balls = fav.session.filter((d) => (d.unit ?? "balls") === "balls").reduce((n, d) => n + d.balls, 0);
+  const balls = ballsInSession(fav.session);
   const scored = fav.session.filter((d) => d.score).length;
   return {
     eyebrow,
