@@ -504,8 +504,8 @@ function ResultCard({
 // Opening screen: Solo or Two Players, each with its own setup
 function ModeChoice({ onPick }: { onPick: (m: Mode) => void }) {
   return (
-    <AppShell showBack headerAction={<HowToButton game="fairway" auto />}>
-      <GameIntro game="fairway" />
+    <AppShell showBack>
+      <GameIntro game="fairway" auto />
       <div className="mt-6 space-y-4">
         <NavCard Icon={User} title="Solo" sub="Track your fairway %" onClick={() => onPick("solo")} />
         <NavCard Icon={Users} title="Two Players" sub="Most hits wins" onClick={() => onPick("vs")} />

@@ -256,8 +256,8 @@ function SetupView({ onStart }: { onStart: (c: MatchConfig) => void }) {
   const valid = p1.trim().length > 0 && p2.trim().length > 0 && target >= 1;
 
   return (
-    <AppShell showBack headerAction={<HowToButton game="random-game" auto />}>
-      <GameIntro game="random-game" />
+    <AppShell showBack>
+      <GameIntro game="random-game" auto />
 
       <div className="mt-6 space-y-5">
         <div>

@@ -5,9 +5,10 @@ import { cn } from "@/lib/utils";
 import { GameIntroArt, HowToArt } from "@/components/GameArt";
 import { HOW_TO, hasSeenHowTo, markHowToSeen, type HowToGame } from "@/lib/howTo";
 
-// The small "?" in the corner of a game. With `auto`, the slides also open by
-// themselves the first time this phone gets here.
-export function HowToButton({ game, auto = false, className }: { game: HowToGame; auto?: boolean; className?: string }) {
+// Opens the slides. `pill` is the white "How to play" on a game's picture;
+// without it, a small "?" for screens with no picture. With `auto`, the slides
+// also open by themselves the first time this phone gets here.
+export function HowToButton({ game, auto = false, pill = false, className }: { game: HowToGame; auto?: boolean; pill?: boolean; className?: string }) {
   const [open, setOpen] = useState(() => auto && !hasSeenHowTo(game));
   useEffect(() => { if (open) markHowToSeen(game); }, [open, game]);
   return (
@@ -16,9 +17,15 @@ export function HowToButton({ game, auto = false, className }: { game: HowToGame
         type="button"
         onClick={() => setOpen(true)}
         aria-label={`How to play ${HOW_TO[game].name}`}
-        className={cn("inline-flex h-9 w-9 items-center justify-center rounded-full text-muted-foreground active:bg-muted", className)}
+        className={cn(
+          pill
+            ? "relative inline-flex h-7 items-center gap-1 rounded-full bg-white px-2.5 text-[12px] font-semibold text-[#0D2D5A] shadow-[0_2px_8px_rgba(0,0,0,0.25)] before:absolute before:-inset-2 before:content-[''] active:opacity-90"
+            : "inline-flex h-9 w-9 items-center justify-center rounded-full text-muted-foreground active:bg-muted",
+          className,
+        )}
       >
-        <CircleHelp className="h-5 w-5" />
+        <CircleHelp className={pill ? "h-3.5 w-3.5" : "h-5 w-5"} strokeWidth={pill ? 2.4 : 2} />
+        {pill && "How to play"}
       </button>
       {/* In the body: the blurred header would trap a fixed sheet inside it */}
       {createPortal(<HowToSheet game={game} open={open} onClose={() => setOpen(false)} />, document.body)}
@@ -27,13 +34,16 @@ export function HowToButton({ game, auto = false, className }: { game: HowToGame
 }
 
 // Top of a game's opening screen: name, one plain line and a small picture
-export function GameIntro({ game }: { game: HowToGame }) {
+export function GameIntro({ game, auto = false }: { game: HowToGame; auto?: boolean }) {
   const info = HOW_TO[game];
   return (
     <div className="pt-2">
       <h1 className="type-title">{info.name}</h1>
       <p className="mt-2 text-[15px] text-muted-foreground">{info.line}</p>
-      <div className="mt-4"><GameIntroArt game={game} /></div>
+      <div className="relative mt-4">
+        <GameIntroArt game={game} />
+        <div className="absolute right-2 top-2"><HowToButton game={game} auto={auto} pill /></div>
+      </div>
     </div>
   );
 }
