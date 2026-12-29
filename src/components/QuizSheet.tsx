@@ -5,14 +5,21 @@ import { cn } from "@/lib/utils";
 import { CARD_SUB } from "@/components/NavCard";
 import { parseHandicap } from "@/lib/signup";
 import {
-  MAX_QUIZ_MINUTES, MIN_QUIZ_MINUTES, QUIZ_CLUBS, QUIZ_FOCUS, QUIZ_TIMES,
-  ballsForMinutes, buildQuizSession, focusInfo, groupsInBag, quizLines,
+  MAX_QUIZ_MINUTES, MIN_QUIZ_MINUTES, QUIZ_BALLS, QUIZ_CLUBS, QUIZ_FOCUS, QUIZ_TIMES,
+  ballsForMinutes, buildQuizSession, focusInfo, groupsInBag, minutesForBalls, quizBalls, quizLines,
   type QuizAnswers, type QuizClubGroup, type QuizFocus, type QuizSession,
 } from "@/lib/quizPlan";
-import type { PlanLevel, SwingYards } from "@/lib/practicePlan";
+import { MAX_TARGET_BALLS, MIN_TARGET_BALLS, type PlanLevel, type SwingYards } from "@/lib/practicePlan";
 
 // The Driving Range quiz: one question per card, nothing picked for you, then
 // the session it built. Same pop, dim and blur as the Start menu.
+
+// The first card asks for time or balls, whichever the golfer thinks in.
+type Unit = "minutes" | "balls";
+const UNITS: Record<Unit, { label: string; title: string; picks: number[]; min: number; max: number }> = {
+  minutes: { label: "Minutes", title: "How much time do you have?", picks: QUIZ_TIMES, min: MIN_QUIZ_MINUTES, max: MAX_QUIZ_MINUTES },
+  balls: { label: "Balls", title: "How many balls do you have?", picks: QUIZ_BALLS, min: MIN_TARGET_BALLS, max: MAX_TARGET_BALLS },
+};
 
 type Step = "time" | "clubs" | "focus" | "handicap" | "result";
 
@@ -28,6 +35,7 @@ interface QuizSheetProps {
   onHandicap: (value: number | null) => void; // null: "I don't know"
   lastLabel: string | null; // the last session, when there is one to run again
   onRunLast: () => void;
+  onMore: () => void; // the full plan screen: exact balls, length, add-ons, level
   onEdit: (session: QuizSession) => void;
   onStart: (session: QuizSession, answers: QuizAnswers) => void;
 }
@@ -81,8 +89,10 @@ export function QuizSheet(props: QuizSheetProps) {
   );
 }
 
-function Quiz({ onClose, bag, yardages, handicap, cueLevel, askHandicap, onHandicap, lastLabel, onRunLast, onEdit, onStart }: QuizSheetProps) {
+function Quiz({ onClose, bag, yardages, handicap, cueLevel, askHandicap, onHandicap, lastLabel, onRunLast, onMore, onEdit, onStart }: QuizSheetProps) {
   const [step, setStep] = useState<Step>("time");
+  const [unit, setUnit] = useState<Unit>("minutes");
+  const { picks, min, max } = UNITS[unit];
   const [time, setTime] = useState<number | "custom" | null>(null);
   const [customStr, setCustomStr] = useState("");
   const [clubs, setClubs] = useState<QuizClubGroup[]>([]);
@@ -91,9 +101,15 @@ function Quiz({ onClose, bag, yardages, handicap, cueLevel, askHandicap, onHandi
   const [askedHandicap, setAskedHandicap] = useState(false);
   const [hcp, setHcp] = useState({ text: "", plus: false });
 
-  const customMinutes = /^\d+$/.test(customStr) ? Number(customStr) : NaN;
-  const customOk = customMinutes >= MIN_QUIZ_MINUTES && customMinutes <= MAX_QUIZ_MINUTES;
-  const minutes = time === "custom" ? (customOk ? customMinutes : null) : time;
+  const customSize = /^\d+$/.test(customStr) ? Number(customStr) : NaN;
+  const customOk = customSize >= min && customSize <= max;
+  const size = time === "custom" ? (customOk ? customSize : null) : time;
+  const pickUnit = (u: Unit) => {
+    if (u === unit) return;
+    setUnit(u);
+    setTime(null);
+    setCustomStr("");
+  };
 
   const inBag = useMemo(() => groupsInBag(bag), [bag]);
   const full = inBag.every((g) => clubs.includes(g));
@@ -104,11 +120,11 @@ function Quiz({ onClose, bag, yardages, handicap, cueLevel, askHandicap, onHandi
   const at = steps.indexOf(step);
   const back = () => setStep(steps[Math.max(0, at - 1)]);
 
-  const answers: QuizAnswers | null = minutes && clubs.length && focus ? { minutes, clubs, focus } : null;
+  const answers: QuizAnswers | null = size && clubs.length && focus ? { [unit]: size, clubs, focus } : null;
   const session = useMemo(
     () => (step === "result" && answers ? buildQuizSession(answers, { handicap, cueLevel, bag, yardages }) : null),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [step, minutes, clubs, focus, handicap, cueLevel, bag, yardages],
+    [step, unit, size, clubs, focus, handicap, cueLevel, bag, yardages],
   );
 
   const hcpText = hcp.text.trim();
@@ -126,10 +142,10 @@ function Quiz({ onClose, bag, yardages, handicap, cueLevel, askHandicap, onHandi
     else if (step === "focus") setStep(steps.includes("handicap") ? "handicap" : "result");
     else if (step === "handicap" && hcpOk) answerHandicap(parsedHcp.value!);
   };
-  const canNext = step === "time" ? minutes !== null : step === "clubs" ? clubs.length > 0 : step === "focus" ? focus !== null : hcpOk;
+  const canNext = step === "time" ? size !== null : step === "clubs" ? clubs.length > 0 : step === "focus" ? focus !== null : hcpOk;
 
   const title = {
-    time: "How much time do you have?",
+    time: UNITS[unit].title,
     clubs: "What clubs are you hitting?",
     focus: "What do you want to work on?",
     handicap: "What's your handicap?",
@@ -159,15 +175,25 @@ function Quiz({ onClose, bag, yardages, handicap, cueLevel, askHandicap, onHandi
 
       <div key={step} className="rr-step-in flex-1 overflow-y-auto px-5 pt-2 pb-3">
         {step === "result" && <p className="text-muted-foreground type-label">Built from your answers</p>}
+        {step === "time" && (
+          <div className="mb-3 grid grid-cols-2 gap-1 rounded-full bg-muted p-1" role="tablist" aria-label="Time or balls">
+            {(["minutes", "balls"] as const).map((u) => (
+              <button key={u} type="button" role="tab" aria-selected={unit === u} onClick={() => pickUnit(u)}
+                className={cn("h-9 rounded-full type-chip transition-colors", unit === u ? "bg-primary text-primary-foreground shadow-sm" : "text-muted-foreground")}>
+                {UNITS[u].label}
+              </button>
+            ))}
+          </div>
+        )}
         <h2 className={cn("type-card", step === "result" && "mt-1")}>{title}</h2>
 
         {step === "time" && (
           <>
-            <div className="mt-4 grid grid-cols-2 gap-2" role="radiogroup" aria-label="Time">
-              {QUIZ_TIMES.map((t) => (
+            <div className="mt-3 grid grid-cols-2 gap-2" role="radiogroup" aria-label={UNITS[unit].label}>
+              {picks.map((t) => (
                 <button key={t} type="button" role="radio" aria-checked={time === t} onClick={() => setTime(t)}
-                  className={cn("h-14 rounded-[14px] type-item", OPTION, time === t ? ON : OFF)}>
-                  {t} minutes
+                  className={cn("h-12 rounded-[14px] type-item", OPTION, time === t ? ON : OFF)}>
+                  {t} {unit}
                 </button>
               ))}
               <button type="button" role="radio" aria-checked={time === "custom"} onClick={() => setTime("custom")}
@@ -178,18 +204,20 @@ function Quiz({ onClose, bag, yardages, handicap, cueLevel, askHandicap, onHandi
             {time === "custom" && (
               <div className="mt-2 flex items-center gap-2.5">
                 <input
-                  type="text" inputMode="numeric" autoFocus aria-label="Minutes"
+                  type="text" inputMode="numeric" autoFocus aria-label={UNITS[unit].label}
                   value={customStr} maxLength={3}
                   onChange={(e) => setCustomStr(e.target.value.trim())}
                   onKeyDown={(e) => { if (e.key === "Enter" && canNext) next(); }}
-                  placeholder={`${MIN_QUIZ_MINUTES} to ${MAX_QUIZ_MINUTES}`}
+                  placeholder={`${min} to ${max}`}
                   className="h-12 w-32 rounded-[14px] border border-border bg-background px-4 text-[17px] font-semibold tabular-nums outline-none focus:border-primary"
                 />
-                <span className={CARD_SUB}>{customStr && !customOk ? `Pick ${MIN_QUIZ_MINUTES} to ${MAX_QUIZ_MINUTES}` : "minutes"}</span>
+                <span className={CARD_SUB}>{customStr && !customOk ? `Pick ${min} to ${max}` : unit}</span>
               </div>
             )}
-            <p className={cn("mt-3 min-h-[20px] tabular-nums", CARD_SUB)} aria-live="polite">
-              {minutes ? `About ${ballsForMinutes(minutes)} balls, at 50 seconds a ball.` : ""}
+            <p className={cn("mt-2 min-h-[20px] tabular-nums", CARD_SUB)} aria-live="polite">
+              {!size ? "" : unit === "balls"
+                ? `About ${minutesForBalls(size)} minutes, at 50 seconds a ball.`
+                : `About ${ballsForMinutes(size)} balls, at 50 seconds a ball.`}
             </p>
             {lastLabel && (
               <button type="button" onClick={onRunLast} className="mt-1 flex min-h-[44px] w-full items-center gap-2 border-t border-border pt-3 text-left active:opacity-70">
@@ -288,7 +316,7 @@ function Quiz({ onClose, bag, yardages, handicap, cueLevel, askHandicap, onHandi
                 </li>
               ))}
             </ul>
-            {focus === "warmup" && minutes && ballsForMinutes(minutes) > session.balls && (
+            {focus === "warmup" && answers && quizBalls(answers) > session.balls && (
               <p className={cn("mt-2.5", CARD_SUB)}>Kept short so you're fresh for the round.</p>
             )}
             {session.estimated && (
@@ -300,7 +328,7 @@ function Quiz({ onClose, bag, yardages, handicap, cueLevel, askHandicap, onHandi
         )}
       </div>
 
-      <div className="px-5 pt-1 pb-5">
+      <div className={cn("px-5 pt-1", step === "time" ? "pb-2" : "pb-5")}>
         {step === "result" ? (
           <>
             <button type="button" disabled={!session} onClick={() => session && answers && onStart(session, answers)} className={primary}>
@@ -315,6 +343,11 @@ function Quiz({ onClose, bag, yardages, handicap, cueLevel, askHandicap, onHandi
             <button type="button" disabled={!canNext} onClick={next} className={primary}>
               {step === "handicap" || (step === "focus" && !steps.includes("handicap")) ? "Build my session" : "Next"}
             </button>
+            {step === "time" && (
+              <button type="button" onClick={onMore} className="mt-1 h-11 w-full text-[15px] font-bold text-primary active:opacity-70">
+                More options
+              </button>
+            )}
             {step === "handicap" && (
               <button type="button" onClick={() => answerHandicap(null)} className="mt-1 h-11 w-full text-[15px] font-bold text-primary active:opacity-70">
                 I don't know
