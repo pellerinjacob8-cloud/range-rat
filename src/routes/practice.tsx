@@ -392,6 +392,8 @@ function PracticePage() {
   // Build tab: the quiz, and the plan screen (Pro plans and Built for you)
   const [quizOpen, setQuizOpen] = useState(false);
   const [planOpen, setPlanOpen] = useState(false);
+  // Opened from the quiz on the Practice tab: Back returns there
+  const [planFromPicker, setPlanFromPicker] = useState(false);
   // The account loaded and has no handicap: the quiz asks for it once.
   const [noHandicap, setNoHandicap] = useState(false);
   // Name of the newest range session, for phones with no last session kept yet
@@ -552,6 +554,7 @@ function PracticePage() {
     builderHandled.current = true;
     if (planFromLink) {
       setPlanKind(planFromLink);
+      setPlanFromPicker(false);
       setPlanOpen(isPro || planFromLink === freePlan);
     }
     if (open === "quiz") {
@@ -640,7 +643,7 @@ function PracticePage() {
     setQuizOpen(false);
     setDone(null);
     const goal = `quiz-${answers.focus}`;
-    const bucket = String(answers.minutes);
+    const bucket = answers.balls ? `${answers.balls}-balls` : String(answers.minutes);
     setRun({ blocks: session.blocks, index: 0, label: session.label, source: "plan", goal, bucket, quiz: answers });
     track("session_started", { area: "range", goal, bucket, balls: session.balls });
   };
@@ -685,7 +688,7 @@ function PracticePage() {
 
   const startLast = (l: LastSession) => {
     setDone(null);
-    setRun({ blocks: freshBlocks(l.blocks), index: 0, label: l.label, source: l.source, goal: l.goal, bucket: l.bucket, sourceId: l.sourceId, quiz: l.quiz });
+    setRun({ blocks: freshBlocks(l.blocks), index: 0, label: l.label, source: l.source, goal: l.goal, bucket: l.bucket, sourceId: l.sourceId, quiz: l.quiz, sim: startSimMode(l.blocks) });
     track("session_started", { area: "range", goal: l.goal, bucket: l.bucket ?? null, run_last: true });
   };
 
@@ -1029,6 +1032,7 @@ function PracticePage() {
         { label: "Time", value: minutesLabel(roughMinutes(drills)) },
       ],
       blocks: drills,
+      simSwitch: drills.some(simReady),
       onStart: () => startLast(lastPreview),
     };
   };
@@ -1037,7 +1041,20 @@ function PracticePage() {
     setPlanKind(kind);
     if (kind === "standard") setForYouOn(true);
     setBallsPick("plan");
+    setPlanFromPicker(false);
     setPlanOpen(true);
+  };
+  // More options in the quiz: the Standard plan screen with Adjust open.
+  // Built for you stays as the golfer left it.
+  const openStandard = () => {
+    setQuizOpen(false);
+    setPlanKind("standard");
+    setBallsPick("plan");
+    setAdjustOpen(true);
+    setPlanFromPicker(areaView === "picker");
+    setPlanOpen(true);
+    setAreaView("range");
+    window.scrollTo(0, 0);
   };
   const toggleAddOn = (a: AddOn) =>
     setAddOns((prev) => (prev.includes(a) ? prev.filter((x) => x !== a) : [...prev, a]));
@@ -1162,11 +1179,12 @@ function PracticePage() {
         bag={userBag}
         yardages={yardages}
         handicap={handicap}
-        cueLevel={levelFrom(handicap, selfLevel)}
+        cueLevel={level}
         askHandicap={noHandicap && !skippedHandicap()}
         onHandicap={answerHandicap}
         lastLabel={last?.label ?? null}
         onRunLast={() => { setQuizOpen(false); setLastPreview(last); }}
+        onMore={openStandard}
         onEdit={editQuiz}
         onStart={startQuiz}
       />
@@ -1239,7 +1257,11 @@ function PracticePage() {
 
   // ── Builder screen (driving range)
   return (
-    <AppShell showBack onBack={() => (planOpen ? setPlanOpen(false) : setAreaView("picker"))}>
+    <AppShell showBack onBack={() => {
+      if (!planOpen || planFromPicker) setAreaView("picker");
+      setPlanOpen(false);
+      setPlanFromPicker(false);
+    }}>
       <div className="pb-14 space-y-6">
         {!planOpen && (
           <div className="space-y-6">
@@ -1258,7 +1280,7 @@ function PracticePage() {
               </span>
               <span className="min-w-0 flex-1">
                 <span className="block type-card text-white">{BUILD_FOR_ME.label}</span>
-                <span className="mt-1 block text-[13px] leading-snug text-white/70">Pick your time, clubs and focus</span>
+                <span className="mt-1 block text-[13px] leading-snug text-white/70">Time or balls, clubs and focus</span>
               </span>
               <ChevronRight className="h-5 w-5 shrink-0 text-white/70" />
             </button>

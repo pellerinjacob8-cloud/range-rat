@@ -5,7 +5,7 @@ import {
   type PlanLevel, type PracticeAreaKey, type PracticeBlock, type SwingYards, type WedgeOption,
 } from "./practicePlan";
 
-// The Driving Range quiz: time, clubs and focus in, a list of blocks out. Each
+// The Driving Range quiz: time or ball count, clubs and focus in, a list of blocks out. Each
 // focus uses a different kind of block the runner already has:
 //   mix       today's Standard session (final test at the end)
 //   feel      slow swings, nothing scored
@@ -21,7 +21,8 @@ export type QuizFocus = "mix" | "feel" | "distance" | "accuracy" | "pressure" | 
 export type QuizSkill = "new" | "some" | "strong";
 
 export interface QuizAnswers {
-  minutes: number;
+  minutes?: number; // one of the two: the time, or an exact number of balls
+  balls?: number;
   clubs: QuizClubGroup[];
   focus: QuizFocus;
 }
@@ -29,6 +30,7 @@ export interface QuizAnswers {
 export const QUIZ_TIMES = [15, 30, 45, 60];
 export const MIN_QUIZ_MINUTES = 15;
 export const MAX_QUIZ_MINUTES = 150;
+export const QUIZ_BALLS = [30, 50, 75, 100];
 
 export const QUIZ_CLUBS: { value: QuizClubGroup; label: string }[] = [
   { value: "wedges", label: "Wedges" },
@@ -53,6 +55,16 @@ export const focusInfo = (f: QuizFocus) => QUIZ_FOCUS.find((x) => x.value === f)
 // About 50 seconds a ball, to the nearest 5 balls.
 export function ballsForMinutes(minutes: number): number {
   return Math.round((minutes * 60) / 50 / 5) * 5;
+}
+
+// To the nearest 5 minutes, for the line under the ball count.
+export function minutesForBalls(balls: number): number {
+  return Math.round((balls * 50) / 60 / 5) * 5;
+}
+
+/** The size the golfer asked for, in balls. */
+export function quizBalls(a: Pick<QuizAnswers, "minutes" | "balls">): number {
+  return a.balls ?? ballsForMinutes(a.minutes ?? MIN_QUIZ_MINUTES);
 }
 
 // No handicap ("I don't know") plays as the middle level.
@@ -211,7 +223,8 @@ export function buildQuizSession(
   const skill = quizSkill(opts.handicap);
   let estimated = false;
 
-  const target = focus === "warmup" ? Math.min(WARMUP_MAX, ballsForMinutes(answers.minutes)) : ballsForMinutes(answers.minutes);
+  const asked = quizBalls(answers);
+  const target = focus === "warmup" ? Math.min(WARMUP_MAX, asked) : asked;
 
   // A wedge block says "Wedge" and lets the golfer pick. `prefer`: the club it opens on.
   const wedgeClub = (swing: Swing): QuizClub => {
