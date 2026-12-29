@@ -3,7 +3,7 @@ import { drillsToBlocks, type PracticeBlock } from "./practicePlan";
 import { passed, savedScoreOf, tallyOf, type BlockTaps, type SavedBlockScore } from "./blockScores";
 
 // Build a test: a custom session where every block is scored. Lives on the
-// Test tab, not in My Sessions. Pass means every block passed. Free accounts
+// Test tab, not in My sessions. Pass means every block passed. Free accounts
 // can build FREE_TEST_LIMIT tests (tests received from a link don't count);
 // Pro is unlimited. Taking tests, last and best are free; trends are Pro.
 

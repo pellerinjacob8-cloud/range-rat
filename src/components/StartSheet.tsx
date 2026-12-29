@@ -3,7 +3,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { ChevronLeft, ChevronRight, ClipboardPen, Crosshair, Flag, Monitor, RotateCcw, Star, Target, X } from "lucide-react";
 import { useUsual } from "@/lib/usual";
 import { loadFavoritesAsync } from "@/lib/favorites";
-import { BUILD_FOR_ME, BUILD_MYSELF, PRACTICE_AREAS, RUN_AGAIN_LABEL, TEST_YOUR_GAME, YOUR_SESSIONS, loadSessionCount, rememberSessionCount } from "@/components/PracticeAreas";
+import { BUILD_FOR_ME, BUILD_MYSELF, MOST_RUN, MY_SESSIONS, PRACTICE_AREAS, TEST_YOUR_GAME, loadSessionCount, rememberSessionCount } from "@/components/PracticeAreas";
 import { track } from "@/lib/trackEvent";
 import { cn } from "@/lib/utils";
 import { CARD_SUB, IconTile, NavCard, SOFT_TILE } from "@/components/NavCard";
@@ -115,16 +115,16 @@ export function StartSheet({ open, step: initial = "root", fromRight = false, on
               {sessionCount > 0 && (
                 <Row
                   Icon={Star}
-                  title={YOUR_SESSIONS.label}
-                  sub={YOUR_SESSIONS.sub(sessionCount)}
+                  title={MY_SESSIONS.label}
+                  sub={MY_SESSIONS.sub}
                   onClick={() => go("sessions", () => navigate({ to: "/practice", search: { open: "sessions" } }))}
                 />
               )}
               {usual && (
                 <Row
                   Icon={RotateCcw}
-                  title={RUN_AGAIN_LABEL}
-                  sub={usual.label}
+                  title={usual.label}
+                  sub={MOST_RUN}
                   first={sessionCount === 0}
                   onClick={() => go("run_again", () => navigate({ to: "/practice", search: { usual: true } }))}
                 />

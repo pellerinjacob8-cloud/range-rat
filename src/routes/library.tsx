@@ -69,7 +69,7 @@ function LibraryList() {
         <p className="pt-2 text-muted-foreground type-label">Only you can see this</p>
         <h1 className="mt-1 type-title">Library</h1>
         <p className="mt-2 text-[15px] text-muted-foreground">
-          Save sessions here from My Sessions on the Practice tab.
+          Save sessions here from My sessions on the Practice tab.
         </p>
 
         {failed && (

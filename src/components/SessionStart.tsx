@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ChevronDown, ListChecks, Play, Target } from "lucide-react";
+import { ListChecks, Play, Target } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { SessionDrill } from "@/lib/drills";
 import { clubTitle } from "@/lib/practicePlan";
@@ -45,27 +45,6 @@ export function StartButtons({
     <div className={cn("grid grid-cols-2 gap-2", className)}>
       {btn("guided", "Guided", Play)}
       {btn("checklist", "Checklist", ListChecks)}
-    </div>
-  );
-}
-
-// Dropdown on a saved session card: its blocks, without running it.
-export function BlockPreview({ drills }: { drills: SessionDrill[] }) {
-  const [open, setOpen] = useState(false);
-  return (
-    <div className="mt-3">
-      <button
-        type="button"
-        onClick={() => setOpen((o) => !o)}
-        aria-expanded={open}
-        className="flex w-full items-center justify-between py-1 text-[13px] font-bold text-primary"
-      >
-        {open ? "Hide blocks" : "Show blocks"}
-        <ChevronDown className={cn("h-4 w-4 transition-transform", open && "rotate-180")} />
-      </button>
-      {open && (
-        <BlockList drills={drills} />
-      )}
     </div>
   );
 }

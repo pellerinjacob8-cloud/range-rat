@@ -4,7 +4,7 @@ import { freePlanThisWeek } from "./freeTaste";
 import { PLANS, buildPlan, type BagClubLike, type PlanKind, type PlanLength } from "./practicePlan";
 import { FINAL_TEST_ID } from "./drills";
 
-// "Run it again": the range session a golfer keeps coming back to. Shows only
+// The range session a golfer keeps coming back to, in the Start menu. Shows only
 // once the same session was finished 3 times in the last 3 weeks. A saved or
 // custom session is known by its name; a plan (Standard, Scoring day and so
 // on) by its label and length.

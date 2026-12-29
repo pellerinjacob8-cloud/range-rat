@@ -4,13 +4,12 @@ import { useAuth } from "@/context/AuthContext";
 import { ProModal } from "@/components/ProModal";
 import { useMemo, useState, useEffect, useRef } from "react";
 import { BlockSessionView } from "@/components/BlockSessionView";
-import { BlockPreview, StartButtons } from "@/components/SessionStart";
 import { PreviewSheet, minutesLabel, roughMinutes, type PreviewData } from "@/components/PreviewSheet";
 import { loadRunMode, type RunMode } from "@/lib/runMode";
 import { SimReport } from "@/components/SimEntry";
 import { allSimShots, simReady, type BlockShots } from "@/lib/simShots";
 import { saveSimMode, startSimMode } from "@/lib/simMode";
-import { Bookmark, BookmarkCheck, Check, ChevronDown, ChevronRight, Flame, Lock, Library, MoreHorizontal, Pencil, Plus, RotateCcw, Ruler, Share, Sparkles, Star, Trash2, Trophy } from "lucide-react";
+import { Bookmark, BookmarkCheck, Check, ChevronDown, ChevronRight, Flame, Lock, Library, MoreHorizontal, Pencil, Plus, RotateCcw, Ruler, Share, Sparkles, Star, TextCursorInput, Trash2, Trophy } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { StartBar } from "@/components/StartBar";
 import { Button } from "@/components/ui/button";
@@ -22,17 +21,14 @@ import {
 } from "@/components/ui/dialog";
 import {
   loadFavoritesAsync,
-  saveFavorite,
   saveCustomSessionAsync,
   deleteFavorite,
   renameFavoriteAsync,
   isAtFreeLimit,
-  isAtCustomFreeLimit,
   FREE_LIMIT,
-  FREE_CUSTOM_LIMIT,
   type Favorite,
 } from "@/lib/favorites";
-import { FINAL_TEST_ID, TIMES, type GenerateInput, type TimeAvailable } from "@/lib/drills";
+import { FINAL_TEST_ID, TIMES, type TimeAvailable } from "@/lib/drills";
 import {
   BALL_TOTALS,
   MAX_TARGET_BALLS,
@@ -61,7 +57,7 @@ import {
 import { fetchProfile, fetchHandicapHistory, fetchPlayableBag, fetchSessions, fetchYardages, saveHandicapSnapshot, saveProfile } from "@/lib/db";
 import { QuizSheet } from "@/components/QuizSheet";
 import { focusInfo, rememberNoHandicap, skippedHandicap, type QuizAnswers, type QuizSession } from "@/lib/quizPlan";
-import { freshBlocks, loadLastSession, saveLastSession, type LastSession } from "@/lib/lastSession";
+import { addRecentSession, freshBlocks, linkSavedRun, loadLastSession, loadRecentSessions, saveLastSession, type LastSession } from "@/lib/lastSession";
 import { quickStartStep, quickStartBlocks } from "@/lib/quickStart";
 import { track } from "@/lib/trackEvent";
 import type { Club } from "@/lib/db";
@@ -87,7 +83,7 @@ import { loadSharedSession, shareSession, SHARE_CODE_RE } from "@/lib/sessionSha
 import { FOR_YOU_BUCKET, freePlanThisWeek, usedForYouThisWeek } from "@/lib/freeTaste";
 import { loadUsual, type Usual } from "@/lib/usual";
 import { putBuilderDraft, takeUnsavedRun } from "@/lib/unsavedRun";
-import { BUILD_FOR_ME, BUILD_MYSELF, PRACTICE_CARDS, RUN_AGAIN_LABEL, loadSessionCount, rememberSessionCount, type PracticeCardKey } from "@/components/PracticeAreas";
+import { BUILD_FOR_ME, BUILD_MYSELF, MOST_RUN, MY_SESSIONS, PRACTICE_CARDS, loadSessionCount, rememberSessionCount, type PracticeCardKey } from "@/components/PracticeAreas";
 import { CARD_SUB, CARD_SURFACE, IconTile, NavCard, SOFT_TILE } from "@/components/NavCard";
 import { ShareCard } from "@/components/ShareCard";
 import { shareMoment, type ShareMoment } from "@/lib/shareMoment";
@@ -99,21 +95,21 @@ export const Route = createFileRoute("/practice")({
   validateSearch: (search: Record<string, unknown>) => ({
     start: search.start === "quick" ? ("quick" as const) : undefined,
     shared: typeof search.shared === "string" && SHARE_CODE_RE.test(search.shared) ? search.shared : undefined,
-    // From the session builder: run a just-saved custom session, or open My Sessions
-    run: typeof search.run === "string" && /^custom-[\w-]{1,40}$/.test(search.run) ? search.run : undefined,
+    // From the session builder: run a just-saved session
+    run: typeof search.run === "string" && /^(custom|fav)-[\w-]{1,40}$/.test(search.run) ? search.run : undefined,
     // From the X on Home's Resume card: open the unfinished session on its End pop up
     end: search.end === "1" || search.end === 1 || search.end === true ? true : undefined,
     // From the session builder: run a session that wasn't saved (free limit)
     once: search.once === "1" || search.once === 1 || search.once === true ? true : undefined,
     // Which part of Practice to open: the range builder, the Putting Green, or
-    // Your sessions (Saved or My Sessions). "quiz" opens the range quiz on the
-    // Practice tab. "build" and "mine" are older links.
+    // My sessions. "quiz" opens the range quiz on the Practice tab. "build"
+    // and "mine" are older links.
     open: ["mine", "build", "range", "putting", "sessions", "quiz"].includes(search.open as string)
       ? (search.open as "mine" | "build" | "range" | "putting" | "sessions" | "quiz")
       : undefined,
     // With open=range: the plan to pick (from the Pro welcome screen)
     plan: PLANS.find((p) => p.value === search.plan)?.value,
-    // From the Start button or the Practice picker: Run it again (src/lib/usual.ts)
+    // From the Start button or the Practice picker: the most repeated session (src/lib/usual.ts)
     usual: search.usual === "1" || search.usual === 1 || search.usual === true ? true : undefined,
   }),
   head: () => ({
@@ -134,7 +130,7 @@ export const Route = createFileRoute("/practice")({
 const ACTIVE_KEY = "range-rat:active-session";
 const PREFS_KEY  = "range-rat:plan-prefs";
 
-// "unsaved": built in My Sessions and run without saving it
+// "unsaved": built in the builder and run without saving it
 type RunSource = "plan" | "saved" | "custom" | "shared" | "unsaved";
 
 interface RunState {
@@ -332,10 +328,6 @@ async function shareBlocks(name: string, blocks: PracticeBlock[], from: "done" |
   track("session_shared", { from, blocks: blocks.length, code });
 }
 
-// Favorites need a GenerateInput to count as a saved generated session (vs a
-// Pro custom session). Plan sessions store this neutral placeholder.
-const PLAN_INPUT: GenerateInput = { clubGroups: ["full-bag"], bucket: "medium", time: 30, goal: "consistency" };
-
 const FOCUS_LABEL: Record<PlanFocus, string> = {
   "tee-shots": "tee shots",
   "approach": "approach shots",
@@ -500,12 +492,20 @@ function PracticePage() {
 
   // Which practice area the builder is showing. A resumed session skips the
   // picker and lands back in its own area.
-  const [areaView, setAreaView] = useState<"picker" | "range" | "putting">(() => {
+  const [areaView, setAreaView] = useState<"picker" | "range" | "putting" | "sessions">(() => {
     if (loadActivePutting()) return "putting";
     if (loadActiveRun()) return "range";
     return "picker";
   });
-  const [practiceTab, setPracticeTab] = useState<"build" | "saved" | "mine">("build");
+  // My sessions: which tab, and the screen Back returns to
+  const [sessionsTab, setSessionsTab] = useState<SessionsTab>("saved");
+  const [sessionsFrom, setSessionsFrom] = useState<"picker" | "range">("picker");
+  const openSessions = (from: "picker" | "range") => {
+    setSessionsFrom(from);
+    setSessionsTab("saved");
+    setAreaView("sessions");
+    window.scrollTo(0, 0);
+  };
   const [favorites, setFavorites] = useState<Favorite[]>([]);
 
   const resetAll = () => {
@@ -531,7 +531,7 @@ function PracticePage() {
     return () => window.removeEventListener("focus", reloadFavorites);
   }, []);
 
-  // The last known count puts the Run it again row in its spot right away, so the
+  // The last known count puts the My sessions rows in its spot right away, so the
   // cards don't jump under a thumb when the sessions finish loading.
   const [rememberedCount] = useState(loadSessionCount);
   useEffect(() => {
@@ -539,10 +539,7 @@ function PracticePage() {
     rememberSessionCount(favorites.length);
   }, [favoritesLoaded, favorites.length]);
 
-  const autoFavorites = favorites.filter((f) => f.sessionInput !== null);
-  const customSessions = favorites.filter((f) => f.sessionInput === null);
-
-  // From the session builder: ?open=mine shows My Sessions; ?run=<id> starts
+  // From the session builder: ?open=sessions shows My sessions; ?run=<id> starts
   // the session just saved (unless one is already in progress). Params are
   // cleared once handled so a refresh doesn't repeat it.
   const builderHandled = useRef(false);
@@ -563,20 +560,13 @@ function PracticePage() {
         setQuizOpen(true);
       }
     } else if (open === "putting") setAreaView(run ? "range" : "putting");
-    else {
-      setAreaView("range");
-      // Your sessions: My Sessions if there are custom sessions, else Saved if there are saves
-      setPracticeTab(
-        open === "build" || open === "range" ? "build"
-        : open === "sessions" && customSessions.length === 0 && autoFavorites.length > 0 ? "saved"
-        : "mine",
-      );
-    }
+    else if (open === "build" || open === "range") setAreaView("range");
+    else openSessions("picker");
     if (runId) {
       const fav = favorites.find((f) => f.id === runId);
       if (fav && !run && !(puttingConfig && puttingStations.length > 0)) startFavorite(fav, "custom");
-      else if (!fav) toast.error("Couldn't open that session. It's in My Sessions.");
-      else toast("Finish or end the session you're in first. Your new session is in My Sessions.");
+      else if (!fav) toast.error("Couldn't open that session. It's in My sessions.");
+      else toast("Finish or end the session you're in first. Your new session is in My sessions.");
     }
     navigate({ to: "/practice", search: {}, replace: true });
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -600,7 +590,6 @@ function PracticePage() {
     const built = takeUnsavedRun();
     if (built && !run && !(puttingConfig && puttingStations.length > 0)) {
       setAreaView("range");
-      setPracticeTab("mine");
       setDone(null);
       setRun({ blocks: drillsToBlocks(built.drills), index: 0, label: built.name, source: "unsaved", goal: "custom", sim: startSimMode(built.drills) });
       track("session_started", { area: "range", goal: "custom", bucket: null });
@@ -674,14 +663,14 @@ function PracticePage() {
   // The last range session, when this golfer can still run it: not a Pro plan
   // or Built for you session that's locked right now. Phones with nothing kept
   // yet fall back to the newest finished session, if its blocks can be found.
+  const canRunKept = (kept: LastSession): boolean => {
+    const proPlan = PLANS.some((p) => p.pro && p.value === kept.goal);
+    if (proPlan && !isPro && kept.goal !== freePlan) return false;
+    return !kept.blocks.some((b) => b.forYou) || canForYou;
+  };
   const lastSession = (): LastSession | null => {
     const kept = loadLastSession(user?.id);
-    if (kept) {
-      const proPlan = PLANS.some((p) => p.pro && p.value === kept.goal);
-      if (proPlan && !isPro && kept.goal !== freePlan) return null;
-      if (kept.blocks.some((b) => b.forYou) && !canForYou) return null;
-      return kept;
-    }
+    if (kept) return canRunKept(kept) ? kept : null;
     if (lastRangeName === "Quick session" || lastRangeName === "Full session") {
       const len: PlanLength = lastRangeName === "Quick session" ? "quick" : "full";
       const blocks = buildPlan({ length: len, addOns: [], level }, userBag, yardages);
@@ -760,12 +749,12 @@ function PracticePage() {
     track("session_started", { area: "range", goal: source, bucket: null });
   };
 
-  // ?usual=1 (Start menu): Run it again, once the data it
+  // ?usual=1 (Start menu): the most repeated session, once the data it
   // needs has loaded. A session in progress resumes instead. The param is
   // cleared either way so a refresh doesn't start it again.
   const usualHandled = useRef(false);
   const [usualPreview, setUsualPreview] = useState<Usual | null>(null);
-  // Once the param is cleared, the next ?usual=1 (the Start menu's Run it again) can run again
+  // Once the param is cleared, the next ?usual=1 (from the Start menu) can run again
   useEffect(() => { if (!usual) usualHandled.current = false; }, [usual]);
   useEffect(() => {
     if (!usual || usualHandled.current) return;
@@ -786,15 +775,12 @@ function PracticePage() {
     if (!u) { setAreaView("range"); return; }
     // Show the preview first (every block, balls, time, last and best);
     // Start in the sheet runs it, Not now leaves the golfer on that tab.
-    if (u.kind === "plan") { setAreaView("range"); setPracticeTab("build"); setUsualPreview(u); return; }
+    if (u.kind === "plan") { setAreaView("range"); setUsualPreview(u); return; }
     const fav = favorites.find((f) => f.id === u.id);
+    openSessions("picker");
     if (fav) {
-      setAreaView("range");
-      setPracticeTab(fav.sessionInput === null ? "mine" : "saved");
       setUsualPreview(u);
     } else {
-      setAreaView("range");
-      setPracticeTab("mine");
       toast("That session isn't saved anymore. Pick another one here.");
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -820,9 +806,11 @@ function PracticePage() {
       const record = saveRangeSession(hit, finished.length, run.label, forYouRun ? FOR_YOU_BUCKET : "plan", blockScores);
       if (blockScores && scores.length) setScoreHistory((h) => [{ completedAt: record.completedAt, scores: blockScores }, ...h]);
       if (forYouRun) setForYouUsed(true);
-      saveLastSession(user?.id, {
-        label: run.label, blocks: run.blocks, goal: run.goal ?? run.source, bucket: run.bucket, source: run.source, sourceId: run.sourceId, quiz: run.quiz,
-      });
+      const kept: LastSession = {
+        label: run.label, blocks: run.blocks, goal: run.goal ?? run.source, bucket: run.bucket, source: run.source, sourceId: run.sourceId, quiz: run.quiz, at: record.completedAt,
+      };
+      addRecentSession(user?.id, kept);
+      saveLastSession(user?.id, kept);
       setHistory((h) => [{ completedAt: record.completedAt, practiceAreas: record.practiceAreas }, ...h]);
       trackSessionCompleted({
         area: "range",
@@ -919,7 +907,7 @@ function PracticePage() {
           // The count already includes this session
           first: done.balls > 0 && priorSessions.current === 1,
         })}
-        onNewSession={() => { setDone(null); setAreaView("range"); setPracticeTab("build"); setPlanOpen(false); }}
+        onNewSession={() => { setDone(null); setAreaView("range"); setPlanOpen(false); }}
         onFavoriteSaved={reloadFavorites}
       />
     );
@@ -981,7 +969,7 @@ function PracticePage() {
   const planBalls = totalBalls(plan);
   const planMinutes = estimateMinutes(plan);
 
-  // Run it again (Start menu, Practice tab row): the same preview as saved sessions and
+  // My sessions and the Start menu's most repeated session: the same preview as
   // tests, built from what Start will actually run.
   const usualPreviewData = (): PreviewData | null => {
     const u = usualPreview;
@@ -990,13 +978,13 @@ function PracticePage() {
       const fav = favorites.find((f) => f.id === u.id);
       if (!fav) return null;
       const source: RunSource = fav.sessionInput === null ? "custom" : "saved";
-      return sessionPreview(fav, RUN_AGAIN_LABEL, loadRunMode(), scoreHistory, () => startFavorite(fav, source));
+      return sessionPreview(fav, "Saved session", loadRunMode(), scoreHistory, () => startFavorite(fav, source));
     }
     if (plan.length === 0) return null;
     const drills = blocksToDrills(plan);
     const info = PLANS.find((p) => p.value === plan_);
     return {
-      eyebrow: RUN_AGAIN_LABEL,
+      eyebrow: MOST_RUN,
       title: isStandard ? (length === "quick" ? "Quick session" : "Full session") : info?.label ?? "Practice",
       sub: info?.blurb,
       facts: [
@@ -1027,7 +1015,7 @@ function PracticePage() {
       onStart: () => startLast(lastPreview),
     };
   };
-  const last = areaView === "picker" || (practiceTab === "build" && !planOpen) ? lastSession() : null;
+  const last = !planOpen ? lastSession() : null;
   const openPlan = (kind: PlanKind) => {
     setPlanKind(kind);
     if (kind === "standard") setForYouOn(true);
@@ -1172,7 +1160,7 @@ function PracticePage() {
   if (areaView === "picker") {
     return (
       <AreaPickerView
-        onPick={(area) => { if (area === "range") setPracticeTab("build"); setAreaView(area); }}
+        onPick={setAreaView}
         onBuild={() => setQuizOpen(true)}
         sessions={favorites}
         loaded={favoritesLoaded}
@@ -1180,81 +1168,47 @@ function PracticePage() {
         last={last}
         onRunLast={() => setLastPreview(last)}
         onRun={(fav) => setUsualPreview({ kind: "favorite", id: fav.id, label: fav.name })}
-        onSeeAll={() => {
-          // Open My Sessions if there are custom sessions, else Saved if there are saves
-          setAreaView("range");
-          setPracticeTab(customSessions.length === 0 && autoFavorites.length > 0 ? "saved" : "mine");
-        }}
+        onSeeAll={() => openSessions("picker")}
       >
         {sheets}
       </AreaPickerView>
     );
   }
 
+  // ── My sessions
+  if (areaView === "sessions") {
+    const recent = loadRecentSessions(user?.id);
+    return (
+      <MySessionsView
+        tab={sessionsTab}
+        onTab={setSessionsTab}
+        onBack={() => setAreaView(sessionsFrom)}
+        saved={favorites}
+        loaded={favoritesLoaded}
+        recent={recent.length > 0 ? recent.filter(canRunKept) : last ? [last] : []}
+        scoreHistory={scoreHistory}
+        onRunSaved={(fav) => setUsualPreview({ kind: "favorite", id: fav.id, label: fav.name })}
+        onRunRecent={setLastPreview}
+        onDelete={(id) => deleteFavorite(id).then(reloadFavorites)}
+        onShare={(fav) => shareBlocks(fav.name, drillsToBlocks(fav.session), "saved")}
+        onRenamed={(id, name) => setFavorites((prev) => prev.map((f) => (f.id === id ? { ...f, name } : f)))}
+        onSavedRun={(run, fav) => {
+          linkSavedRun(user?.id, run.label, run.blocks, fav);
+          setFavorites((prev) => [...prev, fav]);
+        }}
+      >
+        {sheets}
+      </MySessionsView>
+    );
+  }
+
   // ── Builder screen (driving range)
   return (
-    <AppShell showBack onBack={() => (practiceTab === "build" && planOpen ? setPlanOpen(false) : setAreaView("picker"))}>
+    <AppShell showBack onBack={() => (planOpen ? setPlanOpen(false) : setAreaView("picker"))}>
       <div className="pb-14 space-y-6">
-        {/* Build / Saved / My Sessions tab switcher */}
-        <div className="pt-2 grid grid-cols-3 gap-2">
-          {(["build", "saved", "mine"] as const).map((tab) => {
-            const labels: Record<typeof tab, string> = { build: "Build", saved: "Saved", mine: "My Sessions" };
-            const active = practiceTab === tab;
-            return (
-              <button
-                key={tab}
-                type="button"
-                onClick={() => {
-                  setPracticeTab(tab);
-                  setPlanOpen(false);
-                  if (tab === "build") setQuizOpen(true);
-                }}
-                className={cn(
-                  "flex items-center justify-center gap-1.5 rounded-[14px] border py-3 text-[13px] font-semibold transition-colors",
-                  active
-                    ? "border-primary bg-primary text-primary-foreground"
-                    : "border-border bg-card text-muted-foreground active:bg-muted",
-                )}
-              >
-                {tab === "saved" && <Star className="h-3.5 w-3.5" />}
-                {labels[tab]}
-                {tab === "saved" && (
-                  <span className={cn(
-                    "rounded-full px-1.5 py-0.5 text-[10px] font-bold",
-                    active ? "bg-white/20 text-white" : "bg-muted text-muted-foreground",
-                  )}>
-                    {isPro ? autoFavorites.length : `${autoFavorites.length}/${FREE_LIMIT}`}
-                  </span>
-                )}
-              </button>
-            );
-          })}
-        </div>
-
-        {practiceTab === "saved" && (
-          <SavedTab
-            favorites={autoFavorites}
-            onDelete={(id) => { deleteFavorite(id); reloadFavorites(); }}
-            onRun={(fav) => startFavorite(fav, "saved")}
-            onShare={(fav) => shareBlocks(fav.name, drillsToBlocks(fav.session), "saved")}
-            scoreHistory={scoreHistory}
-          />
-        )}
-
-        {practiceTab === "mine" && (
-          <CustomSessionsTab
-            sessions={customSessions}
-            onDelete={(id) => { deleteFavorite(id); reloadFavorites(); }}
-            onRun={(fav) => startFavorite(fav, "custom")}
-            onShare={(fav) => shareBlocks(fav.name, drillsToBlocks(fav.session), "custom")}
-            onRenamed={(id, name) => setFavorites((prev) => prev.map((f) => (f.id === id ? { ...f, name } : f)))}
-            scoreHistory={scoreHistory}
-          />
-        )}
-
-        {practiceTab === "build" && !planOpen && (
+        {!planOpen && (
           <div className="space-y-6">
-            <div>
+            <div className="pt-2">
               <p className="text-muted-foreground type-label">Driving Range</p>
               <h1 className="mt-1.5 type-title">Today's session</h1>
             </div>
@@ -1273,6 +1227,8 @@ function PracticePage() {
               </span>
               <ChevronRight className="h-5 w-5 shrink-0 text-white/70" />
             </button>
+
+            <NavCard compact Icon={Star} title={MY_SESSIONS.label} sub={MY_SESSIONS.sub} onClick={() => openSessions("range")} />
 
             {forYouCard}
 
@@ -1309,10 +1265,10 @@ function PracticePage() {
           </div>
         )}
 
-        {practiceTab === "build" && planOpen && (
+        {planOpen && (
           <div className="space-y-6">
             {/* Heading */}
-            <div>
+            <div className="pt-2">
               <p className="text-muted-foreground type-label">Driving Range</p>
               <h1 className="mt-1.5 type-title">{isStandard ? "Today's session" : PLANS.find((p) => p.value === plan_)?.label}</h1>
               <p className="mt-2 text-[15px] text-muted-foreground tabular-nums">
@@ -1550,7 +1506,7 @@ function PracticePage() {
         )}
       </div>
 
-      {practiceTab === "build" && planOpen && (
+      {planOpen && (
         <StartBar>
           <Button
             size="lg"
@@ -1587,7 +1543,7 @@ function RangeCompletionView({
   onFavoriteSaved: () => void;
 }) {
   const navigate = useNavigate();
-  const { isPro } = useAuth();
+  const { isPro, user } = useAuth();
   const name = loadProfileName();
   const blocksTotal = done.blocks.length - (done.skippedTest ? 1 : 0);
   const finishedAll = done.blocksDone === blocksTotal;
@@ -1596,47 +1552,21 @@ function RangeCompletionView({
 
   const [saveOpen, setSaveOpen] = useState(false);
   const [proReason, setProReason] = useState<string | null>(null);
-  const [favName, setFavName] = useState(() => {
-    if (done.source === "unsaved") return done.label;
-    const date = new Date().toLocaleDateString("en-US", { month: "long", day: "numeric" });
-    return `${done.label} · ${date}`;
-  });
   const [saved, setSaved] = useState(false);
-  const [saving, setSaving] = useState(false);
   // Free account at its saved limit tapped Save: one small line, no pop-up.
   const [limitNote, setLimitNote] = useState(false);
-  // Shared and unsaved sessions go to My Sessions; plan sessions go to Saved.
-  const toMySessions = done.source === "shared" || done.source === "unsaved";
+  // Everything but a session that is already saved can be saved.
+  const canSave = done.source === "plan" || done.source === "shared" || done.source === "unsaved";
   // Loading starts with the screen, so a tap on Save rarely has to wait.
   const [favsLoading] = useState<Promise<Favorite[]>>(() => loadFavoritesAsync().catch(() => []));
 
   const handleSaveClick = async () => {
     const favs = await favsLoading;
-    if (!isPro && (toMySessions ? isAtCustomFreeLimit(favs) : isAtFreeLimit(favs))) {
+    if (!isPro && isAtFreeLimit(favs)) {
       setLimitNote(true);
       return;
     }
     setSaveOpen(true);
-  };
-
-  const confirmSave = async () => {
-    if (saving) return;
-    if (toMySessions) {
-      setSaving(true);
-      try {
-        await saveCustomSessionAsync(favName, blocksToDrills(done.blocks));
-      } catch {
-        toast.error("Couldn't save the session. Check your connection and try again.");
-        setSaving(false);
-        return;
-      }
-      setSaving(false);
-    } else {
-      saveFavorite(favName, PLAN_INPUT, blocksToDrills(done.blocks));
-    }
-    setSaveOpen(false);
-    setSaved(true);
-    onFavoriteSaved();
   };
 
   return (
@@ -1721,7 +1651,7 @@ function RangeCompletionView({
             New Session
           </Button>
 
-          {(done.source === "plan" || toMySessions) && (saved ? (
+          {canSave && (saved ? (
             <div className="flex w-full items-center justify-center gap-2 rounded-[14px] border border-border bg-card px-4 py-4 text-primary type-button">
               <BookmarkCheck className="h-4 w-4" />
               Saved
@@ -1733,12 +1663,12 @@ function RangeCompletionView({
               className="flex w-full items-center justify-center gap-2 rounded-[14px] border border-border bg-card px-4 py-4 text-muted-foreground transition type-button"
             >
               <Bookmark className="h-4 w-4" />
-              {toMySessions ? "Save to My Sessions" : "Save Session"}
+              Save to My sessions
             </button>
           ))}
           {limitNote && !isPro && (
             <p className="text-center text-[13px] leading-snug text-muted-foreground">
-              Free accounts keep {toMySessions ? FREE_CUSTOM_LIMIT : FREE_LIMIT} saved session.{" "}
+              Free accounts keep {FREE_LIMIT} saved session.{" "}
               <button
                 type="button"
                 onClick={() => setProReason("Go Pro to save as many sessions as you want.")}
@@ -1773,39 +1703,17 @@ function RangeCompletionView({
         )}
       </div>
 
-      {/* Save dialog */}
-      <Dialog open={saveOpen} onOpenChange={setSaveOpen}>
-        <DialogContent className="mx-4 rounded-[28px]">
-          <DialogHeader>
-            <DialogTitle className="type-card">Save this session?</DialogTitle>
-          </DialogHeader>
-          <p className="text-[15px] text-muted-foreground -mt-1">Give it a nickname so you can run it again anytime.</p>
-          <input
-            autoFocus
-            value={favName}
-            onChange={(e) => setFavName(e.target.value)}
-            onKeyDown={(e) => { if (e.key === "Enter" && favName.trim()) confirmSave(); }}
-            className="w-full rounded-[14px] border border-border bg-background px-4 py-3 text-[15px] font-semibold outline-none focus:border-primary"
-          />
-          <div className="flex gap-2 pt-1">
-            <button
-              type="button"
-              onClick={() => setSaveOpen(false)}
-              className="type-button flex-1 rounded-[14px] border border-border py-3 text-muted-foreground active:bg-muted"
-            >
-              Cancel
-            </button>
-            <button
-              type="button"
-              onClick={confirmSave}
-              disabled={!favName.trim() || saving}
-              className="type-button flex-1 rounded-[14px] bg-primary py-3 text-primary-foreground disabled:opacity-40 active:opacity-90"
-            >
-              Save
-            </button>
-          </div>
-        </DialogContent>
-      </Dialog>
+      <SaveSessionDialog
+        open={saveOpen}
+        onClose={() => setSaveOpen(false)}
+        name={savedName(done.label, done.source)}
+        blocks={done.blocks}
+        onSaved={(fav) => {
+          linkSavedRun(user?.id, done.label, done.blocks, fav);
+          setSaved(true);
+          onFavoriteSaved();
+        }}
+      />
 
       <ProModal
         open={proReason !== null}
@@ -1818,8 +1726,8 @@ function RangeCompletionView({
 
 // ─── Practice tab ────────────────────────────────────────────────────────────
 
-// Rows under Run it again; See all has the rest.
-const RUN_AGAIN_ROWS = 2;
+// Rows under My sessions; See all has the rest.
+const MY_SESSION_ROWS = 2;
 
 function AreaPickerView({ onPick, onBuild, sessions, loaded, expectSessions, last, onRun, onRunLast, onSeeAll, children }: {
   onPick: (area: "range" | "putting") => void;
@@ -1842,14 +1750,14 @@ function AreaPickerView({ onPick, onBuild, sessions, loaded, expectSessions, las
   // shows as that saved session, so nothing is listed twice.
   const newest = [...sessions].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
   const lastSaved = last && newest.find((f) => (last.sourceId ? f.id === last.sourceId : f.name === last.label));
-  const favRow = (fav: Favorite) => ({ id: fav.id, name: fav.name, drills: fav.session, run: () => onRun(fav) });
+  const favRow = (fav: Favorite) => ({ id: fav.id, name: fav.name, tag: "Saved", drills: fav.session, run: () => onRun(fav) });
   const rows = [
     ...newest.slice(0, 1).map(favRow),
     ...(lastSaved ? [favRow(lastSaved)]
-      : last ? [{ id: "last-run", name: last.label, drills: blocksToDrills(last.blocks), run: onRunLast }]
+      : last ? [{ id: "last-run", name: last.label, tag: last.at ? dayLabel(last.at) : "Last run", drills: blocksToDrills(last.blocks), run: onRunLast }]
       : []),
     ...newest.slice(1).map(favRow),
-  ].filter((row, i, all) => all.findIndex((o) => o.id === row.id) === i).slice(0, RUN_AGAIN_ROWS);
+  ].filter((row, i, all) => all.findIndex((o) => o.id === row.id) === i).slice(0, MY_SESSION_ROWS);
 
   const openArea: Record<PracticeCardKey, () => void> = {
     range: () => onPick("range"),
@@ -1886,7 +1794,7 @@ function AreaPickerView({ onPick, onBuild, sessions, loaded, expectSessions, las
         </div>
 
         <div className="mt-7 flex items-baseline justify-between">
-          <h2 className="text-muted-foreground type-label">{RUN_AGAIN_LABEL}</h2>
+          <h2 className="text-muted-foreground type-label">{MY_SESSIONS.label}</h2>
           {loaded && rows.length > 0 && (
             <button type="button" onClick={onSeeAll} className="-my-3 -mr-2 px-2 py-3 text-[13px] font-semibold text-primary">
               See all
@@ -1905,13 +1813,11 @@ function AreaPickerView({ onPick, onBuild, sessions, loaded, expectSessions, las
             >
               <span className="min-w-0 flex-1">
                 <span className="block truncate type-card-sm">{row.name}</span>
-                <span className={cn("mt-0.5 block tabular-nums", CARD_SUB)}>
-                  {roughMinutes(row.drills)} min, {ballsInSession(row.drills)} balls
+                <span className={cn("mt-0.5 block truncate tabular-nums", CARD_SUB)}>
+                  {row.tag} · {sizeLine(row.drills)}
                 </span>
               </span>
-              <span className="flex shrink-0 items-center gap-0.5 type-chip text-primary">
-                Start <ChevronRight className="h-4 w-4" />
-              </span>
+              <span className={START_PILL}>Start</span>
             </button>
           )) : (
             <div className={cn("px-4 py-3.5", CARD_SURFACE)}>
@@ -2323,122 +2229,289 @@ function PuttingCompletionView({
   );
 }
 
-// ─── Custom Sessions Tab ──────────────────────────────────────────────────────
+// ─── My sessions ─────────────────────────────────────────────────────────────
 
-function CustomSessionsTab({
-  sessions,
-  onDelete,
-  onRun,
-  onShare,
-  onRenamed,
-  scoreHistory,
-}: {
-  sessions: Favorite[];
+type SessionsTab = "saved" | "recent";
+
+const START_PILL = "shrink-0 rounded-full bg-primary px-4 py-2 text-primary-foreground type-chip";
+
+// "35 min · 42 balls"
+const sizeLine = (drills: Favorite["session"]) => `${roughMinutes(drills)} min · ${ballsInSession(drills)} balls`;
+
+// Today, Yesterday, or "Dec 20", in the phone's own time zone
+function dayLabel(iso: string): string {
+  const d = new Date(iso);
+  const now = new Date();
+  if (d.toDateString() === now.toDateString()) return "Today";
+  now.setDate(now.getDate() - 1);
+  if (d.toDateString() === now.toDateString()) return "Yesterday";
+  return d.toLocaleDateString("en-US", { month: "short", day: "numeric" });
+}
+
+// Sessions from the builder or a link already have a real name; the rest get
+// the day they were run.
+function savedName(label: string, source: RunSource, at = new Date().toISOString()): string {
+  if (source !== "plan" && source !== "shared") return label;
+  return `${label} · ${new Date(at).toLocaleDateString("en-US", { month: "long", day: "numeric" })}`;
+}
+
+// Every saved session in one list, and the last runs on this phone. Free
+// accounts keep FREE_LIMIT saved; running and sharing are never capped.
+function MySessionsView({ tab, onTab, onBack, saved, loaded, recent, scoreHistory, onRunSaved, onRunRecent, onDelete, onShare, onRenamed, onSavedRun, children }: {
+  tab: SessionsTab;
+  onTab: (tab: SessionsTab) => void;
+  onBack: () => void;
+  saved: Favorite[];
+  loaded: boolean;
+  recent: LastSession[];
+  scoreHistory: ScoreHistory;
+  onRunSaved: (fav: Favorite) => void;
+  onRunRecent: (run: LastSession) => void;
   onDelete: (id: string) => void;
-  onRun: (fav: Favorite) => void;
   onShare: (fav: Favorite) => void;
   onRenamed: (id: string, name: string) => void;
-  scoreHistory: ScoreHistory;
+  onSavedRun: (run: LastSession, fav: Favorite) => void;
+  children: React.ReactNode; // the preview sheets
 }) {
   const navigate = useNavigate();
+  const { isPro } = useAuth();
   const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
-  const [preview, setPreview] = useState<PreviewData | null>(null);
+  const [renaming, setRenaming] = useState<string | null>(null);
+  const [saving, setSaving] = useState<LastSession | null>(null);
+  // Free account at its limit tapped Save on this run: one small line under it
+  const [limitAt, setLimitAt] = useState<number | null>(null);
+  const [proOpen, setProOpen] = useState(false);
+
+  const newest = [...saved].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+  const isSaved = (run: LastSession) => saved.some((f) => f.id === run.sourceId);
 
   return (
-    <div className="space-y-3">
-      {/* New session: always opens the builder. The free limit only shows on Save. */}
-      <button
-        type="button"
-        onClick={() => navigate({ to: "/custom-session" })}
-        className="type-button w-full h-14 rounded-[14px] border-2 border-dashed border-border flex items-center justify-center gap-2 text-muted-foreground active:bg-muted transition-colors"
-      >
-        <Plus className="h-4 w-4" />
-        New Session
-      </button>
-      <LibraryLink />
+    <AppShell showBack onBack={onBack}>
+      <div className="pb-14">
+        <h1 className="pt-2 type-title">{MY_SESSIONS.label}</h1>
 
-      {sessions.length === 0 ? (
-        <div className="flex flex-col items-center py-10 text-center">
-          <p className="text-[15px] font-semibold text-foreground">No sessions yet</p>
-          <p className="mt-1 text-[13px] text-muted-foreground max-w-[220px]">
-            Tap "New Session" to build your first custom practice.
-          </p>
+        <div className="mt-5 grid grid-cols-2 gap-2" role="tablist">
+          {([["saved", "Saved"], ["recent", "Recent"]] as const).map(([key, label]) => (
+            <button
+              key={key}
+              type="button"
+              role="tab"
+              aria-selected={tab === key}
+              onClick={() => onTab(key)}
+              className={cn(
+                "min-h-[44px] rounded-full border type-chip",
+                tab === key ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card text-muted-foreground active:bg-muted",
+              )}
+            >
+              {label}
+            </button>
+          ))}
         </div>
-      ) : (
-        sessions.map((fav) => {
-          const totalBalls = fav.session.reduce((s, d) => s + d.balls, 0);
-          return (
-            <div key={fav.id} className="rounded-2xl border border-border bg-card px-4 py-4">
-              {/* Name gets its own full row so long names wrap instead of cutting off */}
-              <div className="flex items-start gap-1">
-                <div className="flex-1 min-w-0">
-                  <SessionName fav={fav} onRenamed={(name) => onRenamed(fav.id, name)} />
-                </div>
-                <SessionCardMenu
-                  fav={fav}
-                  onEdit={() => navigate({ to: "/custom-session", search: { edit: fav.id } })}
-                  onShare={() => onShare(fav)}
-                  onDelete={() => setConfirmDelete(fav.id)}
-                />
-              </div>
-              <p className="mt-1 text-[13px] text-muted-foreground">
-                {new Date(fav.createdAt).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}
+
+        {tab === "saved" ? (
+          <div className="mt-5 space-y-2.5">
+            {!loaded && <div aria-hidden className={cn("h-[68px]", CARD_SURFACE)} />}
+            {loaded && newest.length === 0 && (
+              <p className="px-6 py-8 text-center text-[15px] text-muted-foreground">
+                Nothing saved yet. Build your own, or save one from Recent after you run it.
               </p>
-              <div className="mt-2 flex flex-wrap gap-1.5">
-                <span className="rounded-full bg-muted px-2.5 py-0.5 text-muted-foreground type-chip">
-                  {fav.session.length} block{fav.session.length !== 1 ? "s" : ""}
-                </span>
-                <span className="rounded-full bg-muted px-2.5 py-0.5 text-muted-foreground type-chip">
-                  {totalBalls} balls
-                </span>
-                {fav.session.some((d) => d.score) && (
-                  <span className="rounded-full bg-gold-bg px-2.5 py-0.5 text-gold type-chip">
-                    Scored
-                  </span>
+            )}
+            {newest.map((fav) => {
+              const ran = recent.find((run) => run.sourceId === fav.id)?.at;
+              return (
+                <div key={fav.id} className={cn("px-4 py-3", CARD_SURFACE)}>
+                  {renaming === fav.id ? (
+                    <RenameField fav={fav} onDone={() => setRenaming(null)} onRenamed={(name) => onRenamed(fav.id, name)} />
+                  ) : (
+                    <div className="flex items-center gap-1">
+                      <div className="min-w-0 flex-1">
+                        <p className="line-clamp-2 break-words type-card-sm">{fav.name}</p>
+                        <p className={cn("mt-0.5 tabular-nums", CARD_SUB)}>{sizeLine(fav.session)}</p>
+                        {ran && <p className={cn("tabular-nums", CARD_SUB)}>Last run {dayLabel(ran).replace(/^(Today|Yesterday)$/, (d) => d.toLowerCase())}</p>}
+                      </div>
+                      <SessionCardMenu
+                        fav={fav}
+                        onRename={() => setRenaming(fav.id)}
+                        onEdit={() => navigate({ to: "/custom-session", search: { edit: fav.id } })}
+                        onShare={() => onShare(fav)}
+                        onDelete={() => setConfirmDelete(fav.id)}
+                      />
+                      <button type="button" aria-label={`Start ${fav.name}`} onClick={() => onRunSaved(fav)} className={START_PILL}>Start</button>
+                    </div>
+                  )}
+                  <ScoreHistoryLine favId={fav.id} history={scoreHistory} />
+                  {confirmDelete === fav.id && (
+                    <div className="mt-2 flex items-center justify-end gap-2">
+                      <button
+                        type="button"
+                        onClick={() => { onDelete(fav.id); setConfirmDelete(null); }}
+                        className="rounded-full bg-destructive px-3 py-1 text-[13px] font-bold text-white active:opacity-80"
+                      >
+                        Remove
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setConfirmDelete(null)}
+                        className="rounded-full border border-border px-3 py-1 text-[13px] font-bold text-muted-foreground active:bg-muted"
+                      >
+                        Keep
+                      </button>
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+
+            {!isPro && (
+              <p className={cn("rounded-[22px] border border-dashed border-border px-4 py-3", CARD_SUB)}>
+                Free keeps {FREE_LIMIT} saved session. Pro keeps them all.
+              </p>
+            )}
+            {/* Always opens the builder. The free limit only shows on Save. */}
+            <button
+              type="button"
+              onClick={() => navigate({ to: "/custom-session" })}
+              className="flex h-14 w-full items-center justify-center gap-2 rounded-[14px] border border-border bg-card text-primary type-button active:bg-muted"
+            >
+              <Plus className="h-4 w-4" /> Build a new session
+            </button>
+            <LibraryLink />
+          </div>
+        ) : (
+          <div className="mt-5 space-y-2.5">
+            {recent.length === 0 && (
+              <p className="px-6 py-8 text-center text-[15px] text-muted-foreground">
+                Your last range sessions show up here after you run one.
+              </p>
+            )}
+            {recent.map((run, i) => (
+              <div key={i} className={cn("px-4 py-3", CARD_SURFACE)}>
+                <div className="flex items-center gap-2">
+                  <div className="min-w-0 flex-1">
+                    <p className="line-clamp-2 break-words type-card-sm">{run.label}</p>
+                    <p className={cn("mt-0.5 tabular-nums", CARD_SUB)}>{sizeLine(blocksToDrills(run.blocks))}</p>
+                    {run.at && <p className={cn("tabular-nums", CARD_SUB)}>{dayLabel(run.at)}</p>}
+                  </div>
+                  {isSaved(run) ? (
+                    <span className="flex shrink-0 items-center gap-1 px-1 text-muted-foreground type-chip">
+                      <BookmarkCheck className="h-4 w-4" /> Saved
+                    </span>
+                  ) : (
+                    <button
+                      type="button"
+                      aria-label={`Save ${run.label}`}
+                      disabled={!loaded}
+                      onClick={() => (!isPro && isAtFreeLimit(saved) ? setLimitAt(i) : setSaving(run))}
+                      className="shrink-0 rounded-full border border-border px-3.5 py-2 text-primary type-chip active:bg-muted disabled:opacity-50"
+                    >
+                      Save
+                    </button>
+                  )}
+                  <button type="button" aria-label={`Start ${run.label}`} onClick={() => onRunRecent(run)} className={START_PILL}>Start</button>
+                </div>
+                {limitAt === i && !isPro && !isSaved(run) && (
+                  <p className={cn("mt-2", CARD_SUB)}>
+                    Free keeps {FREE_LIMIT} saved session.{" "}
+                    <button type="button" onClick={() => setProOpen(true)} className="font-bold text-gold">Go Pro to save more</button>.
+                  </p>
                 )}
               </div>
-              <ScoreHistoryLine favId={fav.id} history={scoreHistory} />
-              {/* Delete keeps its confirm step, shown under the chips */}
-              {confirmDelete === fav.id && (
-                <div className="mt-2 flex items-center justify-end gap-2">
-                  <button
-                    type="button"
-                    onClick={() => { onDelete(fav.id); setConfirmDelete(null); }}
-                    className="rounded-full bg-destructive px-3 py-1 text-[13px] font-bold text-white active:opacity-80"
-                  >
-                    Remove
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setConfirmDelete(null)}
-                    className="rounded-full border border-border px-3 py-1 text-[13px] font-bold text-muted-foreground active:bg-muted"
-                  >
-                    Keep
-                  </button>
-                </div>
-              )}
-              <BlockPreview drills={fav.session} />
-              <StartButtons onStart={(mode) => setPreview(sessionPreview(fav, "Your session", mode, scoreHistory, () => onRun(fav)))} className="mt-3" />
-            </div>
-          );
-        })
+            ))}
+            {recent.length > 0 && <p className={cn("px-1", CARD_SUB)}>Your last range sessions on this phone.</p>}
+          </div>
+        )}
+      </div>
+
+      {saving && (
+        <SaveSessionDialog
+          open
+          onClose={() => setSaving(null)}
+          name={savedName(saving.label, saving.source, saving.at)}
+          blocks={saving.blocks}
+          onSaved={(fav) => { onSavedRun(saving, fav); toast.success("Saved to My sessions."); }}
+        />
       )}
-      <PreviewSheet data={preview} onClose={() => setPreview(null)} />
-    </div>
+      <ProModal open={proOpen} onClose={() => setProOpen(false)} reason="Go Pro to save as many sessions as you want." feature="Saved sessions" />
+      {children}
+    </AppShell>
+  );
+}
+
+// Name it, then save. Used after a run and on the Recent tab.
+function SaveSessionDialog({ open, onClose, name, blocks, onSaved }: {
+  open: boolean;
+  onClose: () => void;
+  name: string;
+  blocks: PracticeBlock[];
+  onSaved: (fav: Favorite) => void;
+}) {
+  const [text, setText] = useState(name);
+  const [saving, setSaving] = useState(false);
+
+  const save = async () => {
+    if (saving || !text.trim()) return;
+    setSaving(true);
+    try {
+      const fav = await saveCustomSessionAsync(text, blocksToDrills(blocks));
+      onSaved(fav);
+      onClose();
+    } catch {
+      toast.error("Couldn't save the session. Check your connection and try again.");
+    }
+    setSaving(false);
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={(o) => { if (!o) onClose(); }}>
+      <DialogContent className="mx-4 rounded-[28px]">
+        <DialogHeader>
+          <DialogTitle className="type-card">Save this session?</DialogTitle>
+        </DialogHeader>
+        <p className="text-[15px] text-muted-foreground -mt-1">Give it a nickname so you can run it again anytime.</p>
+        <input
+          autoFocus
+          aria-label="Session name"
+          value={text}
+          maxLength={80}
+          onChange={(e) => setText(e.target.value)}
+          onKeyDown={(e) => { if (e.key === "Enter") save(); }}
+          className="w-full rounded-[14px] border border-border bg-background px-4 py-3 text-[15px] font-semibold outline-none focus:border-primary"
+        />
+        <div className="flex gap-2 pt-1">
+          <button
+            type="button"
+            onClick={onClose}
+            className="type-button flex-1 rounded-[14px] border border-border py-3 text-muted-foreground active:bg-muted"
+          >
+            Cancel
+          </button>
+          <button
+            type="button"
+            onClick={save}
+            disabled={!text.trim() || saving}
+            className="type-button flex-1 rounded-[14px] bg-primary py-3 text-primary-foreground disabled:opacity-40 active:opacity-90"
+          >
+            Save
+          </button>
+        </div>
+      </DialogContent>
+    </Dialog>
   );
 }
 
 // ─── Card menu ────────────────────────────────────────────────────────────────
 
-// Three dot menu at the top right of a My Sessions card. Add to library only
+// Three dot menu on a saved session. Add to library only
 // shows for admins; its form lives outside the menu so it stays open.
 function SessionCardMenu({
   fav,
+  onRename,
   onEdit,
   onShare,
   onDelete,
 }: {
   fav: Favorite;
+  onRename: () => void;
   onEdit: () => void;
   onShare: () => void;
   onDelete: () => void;
@@ -2451,12 +2524,15 @@ function SessionCardMenu({
           <button
             type="button"
             aria-label="Session options"
-            className="-mr-2 -mt-1 shrink-0 rounded-full p-2 text-muted-foreground active:bg-muted"
+            className="shrink-0 rounded-full p-2.5 text-muted-foreground active:bg-muted"
           >
             <MoreHorizontal className="h-5 w-5" />
           </button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="min-w-[170px]">
+          <DropdownMenuItem onSelect={onRename} className="gap-2.5 py-2 text-[15px]">
+            <TextCursorInput className="h-4 w-4" /> Rename
+          </DropdownMenuItem>
           <DropdownMenuItem onSelect={onEdit} className="gap-2.5 py-2 text-[15px]">
             <Pencil className="h-4 w-4" /> Edit
           </DropdownMenuItem>
@@ -2481,10 +2557,9 @@ function SessionCardMenu({
 
 // ─── Rename ───────────────────────────────────────────────────────────────────
 
-// Tap a session's name to rename it. Only the name changes, so Last, Best and
-// past runs stay as they are. Save is off while the name is blank.
-function SessionName({ fav, onRenamed }: { fav: Favorite; onRenamed: (name: string) => void }) {
-  const [editing, setEditing] = useState(false);
+// Only the name changes, so Last, Best and past runs stay as they are. Save is
+// off while the name is blank.
+function RenameField({ fav, onRenamed, onDone }: { fav: Favorite; onRenamed: (name: string) => void; onDone: () => void }) {
   const [text, setText] = useState(fav.name);
   const [saving, setSaving] = useState(false);
   const blank = text.trim().length === 0;
@@ -2492,30 +2567,18 @@ function SessionName({ fav, onRenamed }: { fav: Favorite; onRenamed: (name: stri
   const save = async () => {
     const clean = text.trim();
     if (!clean || saving) return;
-    if (clean === fav.name) { setEditing(false); return; }
+    if (clean === fav.name) { onDone(); return; }
     setSaving(true);
     try {
       await renameFavoriteAsync(fav.id, clean);
       onRenamed(clean);
-      setEditing(false);
+      onDone();
     } catch {
       toast.error("Couldn't rename the session. Check your connection and try again.");
+      setSaving(false);
     }
-    setSaving(false);
   };
 
-  if (!editing) {
-    return (
-      <button
-        type="button"
-        onClick={() => { setText(fav.name); setEditing(true); }}
-        aria-label={`Rename ${fav.name}`}
-        className="block w-full text-left"
-      >
-        <span className="font-semibold leading-snug line-clamp-2 break-words">{fav.name}</span>
-      </button>
-    );
-  }
   return (
     <div>
       <input
@@ -2523,7 +2586,7 @@ function SessionName({ fav, onRenamed }: { fav: Favorite; onRenamed: (name: stri
         aria-label="Session name"
         value={text}
         onChange={(e) => setText(e.target.value)}
-        onKeyDown={(e) => { if (e.key === "Enter") save(); if (e.key === "Escape") setEditing(false); }}
+        onKeyDown={(e) => { if (e.key === "Enter") save(); if (e.key === "Escape") onDone(); }}
         maxLength={80}
         autoFocus
         className="h-10 w-full rounded-[10px] border-2 border-primary bg-background px-3 text-[15px] font-semibold outline-none"
@@ -2539,7 +2602,7 @@ function SessionName({ fav, onRenamed }: { fav: Favorite; onRenamed: (name: stri
         </button>
         <button
           type="button"
-          onClick={() => setEditing(false)}
+          onClick={onDone}
           disabled={saving}
           className="rounded-full border border-border px-3.5 py-1 text-[13px] font-bold text-muted-foreground active:bg-muted"
         >
@@ -2606,111 +2669,6 @@ function ScoreHistoryLine({ favId, history }: { favId: string; history: ScoreHis
       <span className="font-semibold text-foreground">Last ({date}):</span> {short(last.scores)}
       {runs.length > 1 && <> · <span className="font-semibold text-foreground">Best:</span> {short(best.scores)}</>}
     </p>
-  );
-}
-
-// ─── Saved Tab ────────────────────────────────────────────────────────────────
-
-function SavedTab({
-  favorites,
-  onDelete,
-  onRun,
-  onShare,
-  scoreHistory,
-}: {
-  favorites: Favorite[];
-  onDelete: (id: string) => void;
-  onRun: (fav: Favorite) => void;
-  onShare: (fav: Favorite) => void;
-  scoreHistory: ScoreHistory;
-}) {
-  const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
-  const [preview, setPreview] = useState<PreviewData | null>(null);
-
-  if (favorites.length === 0) {
-    return (
-      <div className="flex flex-col items-center py-12 text-center">
-        <div className="flex h-16 w-16 items-center justify-center rounded-full bg-muted">
-          <Star className="h-8 w-8 text-muted-foreground" />
-        </div>
-        <h2 className="mt-4 type-card">No saved sessions</h2>
-        <p className="mt-2 text-[15px] text-muted-foreground max-w-[240px]">
-          Complete a session and tap "Save Session" to bookmark it here.
-        </p>
-      </div>
-    );
-  }
-
-  return (
-    <div className="space-y-3">
-      {favorites.map((fav) => (
-        <div key={fav.id} className="rounded-2xl border border-border bg-card px-4 py-4">
-          <div className="flex items-start gap-3">
-            <div className="flex-1 min-w-0">
-              <p className="font-semibold leading-none truncate">{fav.name}</p>
-              <p className="mt-1 text-[13px] text-muted-foreground">
-                {new Date(fav.createdAt).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}
-              </p>
-              <div className="mt-2 flex flex-wrap gap-1.5">
-                <span className="rounded-full bg-muted px-2.5 py-0.5 text-muted-foreground type-chip">
-                  {fav.session.length} block{fav.session.length !== 1 ? "s" : ""}
-                </span>
-                <span className="rounded-full bg-muted px-2.5 py-0.5 text-muted-foreground type-chip">
-                  {fav.session.filter((d) => (d.unit ?? "balls") === "balls").reduce((n, d) => n + d.balls, 0)} balls
-                </span>
-                {fav.session.some((d) => d.score) && (
-                  <span className="rounded-full bg-gold-bg px-2.5 py-0.5 text-gold type-chip">
-                    Scored
-                  </span>
-                )}
-              </div>
-              <ScoreHistoryLine favId={fav.id} history={scoreHistory} />
-            </div>
-            <div className="flex items-center gap-1 shrink-0">
-              {confirmDelete === fav.id ? (
-                <>
-                  <button
-                    type="button"
-                    onClick={() => { onDelete(fav.id); setConfirmDelete(null); }}
-                    className="rounded-full bg-destructive px-3 py-1 text-[13px] font-bold text-white active:opacity-80"
-                  >
-                    Remove
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setConfirmDelete(null)}
-                    className="rounded-full border border-border px-3 py-1 text-[13px] font-bold text-muted-foreground active:bg-muted"
-                  >
-                    Keep
-                  </button>
-                </>
-              ) : (
-                <>
-                <button
-                  type="button"
-                  onClick={() => onShare(fav)}
-                  aria-label="Share session"
-                  className="rounded-full p-2 text-muted-foreground active:text-primary"
-                >
-                  <Share className="h-4 w-4" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setConfirmDelete(fav.id)}
-                  className="rounded-full p-2 text-muted-foreground active:text-destructive"
-                >
-                  <Trash2 className="h-4 w-4" />
-                </button>
-                </>
-              )}
-            </div>
-          </div>
-          <BlockPreview drills={fav.session} />
-          <StartButtons onStart={(mode) => setPreview(sessionPreview(fav, "Saved session", mode, scoreHistory, () => onRun(fav)))} className="mt-3" />
-        </div>
-      ))}
-      <PreviewSheet data={preview} onClose={() => setPreview(null)} />
-    </div>
   );
 }
 

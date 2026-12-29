@@ -75,7 +75,7 @@ function cleanFields(f: LibraryFields) {
   };
 }
 
-// Cached for the visit so every My Sessions card doesn't ask again.
+// Cached for the visit so every My sessions card doesn't ask again.
 let adminCache: Promise<boolean> | null = null;
 let adminCacheUser: string | null = null;
 
