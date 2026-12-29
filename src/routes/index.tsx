@@ -149,7 +149,7 @@ function Home() {
           {name ? `Hey, ${name}.` : "Hey."}
         </p>
         <h1 className="mt-2 type-title">
-          What are we doing today?
+          What are we doing?
         </h1>
       </section>
 
