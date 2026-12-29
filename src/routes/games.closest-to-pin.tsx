@@ -264,8 +264,8 @@ function SetupView({ onStart }: { onStart: (c: MatchConfig) => void }) {
   const valid = p1.trim().length > 0 && p2.trim().length > 0 && target >= 1;
 
   return (
-    <AppShell showBack headerAction={<HowToButton game="closest-to-pin" auto />}>
-      <GameIntro game="closest-to-pin" />
+    <AppShell showBack>
+      <GameIntro game="closest-to-pin" auto />
 
       <div className="mt-6 space-y-5">
         <div>

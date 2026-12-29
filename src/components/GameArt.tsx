@@ -310,10 +310,12 @@ export function GameIntroArt({ game }: { game: HowToGame }) {
       );
     case "grid":
       return (
-        <Frame play="still" h={H} label="A driving range with nine numbered windows floating in the air.">
+        // Extra sky on top, so the How to play pill clears window 3
+        <Frame play="still" h={H} top={-30} label="A driving range with nine numbered windows floating in the air.">
+          <rect y={-30} width={W} height={31} fill="#3f78ad" />
           <RangeView>
             <Windows />
-            <Ball x={150} y={140} r={6} />
+            <Ball x={150} y={110} r={6} />
           </RangeView>
         </Frame>
       );
@@ -323,18 +325,18 @@ export function GameIntroArt({ game }: { game: HowToGame }) {
       return (
         <Frame play="still" h={H} label="A shot card: 7 iron, mid draw, 145 yards.">
           <GreenViewPlain h={H} />
-          <ShotCardArt x={50} y={7} w={200} />
+          <ShotCardArt x={10} y={7} w={184} />
         </Frame>
       );
     case "random-game":
       return (
         <Frame play="still" h={H} label="One shot card for two players: 7 iron, mid draw, 145 yards.">
           <GreenViewPlain h={H} />
-          <g transform="translate(44 7) scale(0.72)">
+          <g transform="translate(16 7) scale(0.72)">
             <ShotCardArt x={47} y={0} w={200} />
           </g>
-          <Player x={100} y={113} name="YOU" />
-          <Player x={200} y={113} name="FRIEND" />
+          <Player x={72} y={113} name="YOU" />
+          <Player x={172} y={113} name="FRIEND" />
         </Frame>
       );
   }

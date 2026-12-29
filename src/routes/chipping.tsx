@@ -625,9 +625,9 @@ function UpDownSetup({ initialPlayers, onBack, onStart }: { initialPlayers: numb
   const [holes, setHoles] = useState<number | null>(9);
   const names = [me, ...friends.map((f, i) => f.trim() || `Player ${i + 2}`)];
   return (
-    <AppShell showBack onBack={onBack} headerAction={<HowToButton game="up-and-down" auto />}>
+    <AppShell showBack onBack={onBack}>
       <div className="pb-14">
-        <GameIntro game="up-and-down" />
+        <GameIntro game="up-and-down" auto />
 
         <p className="mt-6 mb-2 text-muted-foreground type-label">Holes</p>
         <div className="grid grid-cols-3 gap-2">
