@@ -68,6 +68,10 @@ export const HOW_TO: Record<HowToGame, { name: string; line: string; slides: [Ho
 
 const SEEN_KEY = "range-rat:howto-seen";
 
+// Also kept in memory, so a phone that refuses the save still opens each game's slides
+// only once until the app is reloaded.
+const seenNow = new Set<string>();
+
 function loadSeen(): string[] {
   try {
     const v = JSON.parse(localStorage.getItem(SEEN_KEY) ?? "[]");
@@ -78,12 +82,21 @@ function loadSeen(): string[] {
 }
 
 export function hasSeenHowTo(game: HowToGame): boolean {
-  return loadSeen().includes(game);
+  return seenNow.has(game) || loadSeen().includes(game);
 }
 
 export function markHowToSeen(game: HowToGame) {
+  seenNow.add(game);
   try {
     const seen = loadSeen();
     if (!seen.includes(game)) localStorage.setItem(SEEN_KEY, JSON.stringify([...seen, game]));
+  } catch {}
+}
+
+/** For testing: every game opens its slides by itself one more time on this phone. */
+export function resetHowToSeen() {
+  seenNow.clear();
+  try {
+    localStorage.removeItem(SEEN_KEY);
   } catch {}
 }

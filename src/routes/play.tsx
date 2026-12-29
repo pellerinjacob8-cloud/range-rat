@@ -34,7 +34,7 @@ function PlayPage() {
   return (
     <ProGate feature="Random Practice">
     <AppShell showBack backTo="/games">
-      <GameIntro game="random-solo" />
+      <GameIntro game="random-solo" auto />
 
       <RangePicker />
 

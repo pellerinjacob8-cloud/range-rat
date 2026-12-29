@@ -185,7 +185,7 @@ function SoloPage() {
         </button>
         <span className="text-white type-label">Range Rat</span>
         <div className="flex w-16 justify-end">
-          <HowToButton game="random-solo" auto className="text-white/70 active:bg-white/10" />
+          <HowToButton game="random-solo" className="text-white/70 active:bg-white/10" />
         </div>
       </header>
 
