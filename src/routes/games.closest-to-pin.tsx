@@ -110,7 +110,7 @@ function ClosestToPin() {
   const maxScore = Math.max(score[0], score[1]);
 
   return (
-    <AppShell showBack headerAction={<HowToButton game="closest-to-pin" />}>
+    <AppShell showBack backTo="/games" headerAction={<HowToButton game="closest-to-pin" />}>
       {/* Header */}
       <div className="py-2 flex items-end justify-between">
         <div>
@@ -264,7 +264,7 @@ function SetupView({ onStart }: { onStart: (c: MatchConfig) => void }) {
   const valid = p1.trim().length > 0 && p2.trim().length > 0 && target >= 1;
 
   return (
-    <AppShell showBack>
+    <AppShell showBack backTo="/games">
       <GameIntro game="closest-to-pin" auto />
 
       <div className="mt-6 space-y-5">
@@ -351,7 +351,7 @@ function WinnerView({
   useTrackOnce("game_completed", { game: "closest_to_pin", score_or_result: `${winnerScore}-${loserScore}` });
 
   return (
-    <AppShell showBack>
+    <AppShell showBack backTo="/games">
       <div className="flex flex-col items-center pt-8 text-center animate-[fade-in_0.4s_ease-out]">
         <div className="relative flex h-28 w-28 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-lg animate-[scale-in_0.35s_ease-out]">
           <Trophy className="h-14 w-14" />
