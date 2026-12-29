@@ -86,7 +86,7 @@ function SoloPage() {
   if (summary) {
     const name = loadProfileName();
     return (
-      <AppShell showBack>
+      <AppShell showBack backTo="/play">
         <div className="pt-2">
           <p className="text-muted-foreground type-label">
             Session Summary

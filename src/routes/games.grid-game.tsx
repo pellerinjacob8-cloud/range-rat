@@ -155,7 +155,7 @@ function GridGameInner() {
 
 
   return (
-    <AppShell showBack headerAction={<HowToButton game="grid" />}>
+    <AppShell showBack backTo="/games" headerAction={<HowToButton game="grid" />}>
       <div className="pt-2">
         <p className="text-muted-foreground type-label">
           Grid Game · {config.word}
@@ -332,7 +332,7 @@ function SetupView({ onStart }: { onStart: (c: MatchConfig) => void }) {
   const valid = p1.trim().length > 0 && p2.trim().length > 0;
 
   return (
-    <AppShell showBack>
+    <AppShell showBack backTo="/games">
       <GameIntro game="grid" auto />
 
       <div className="mt-6 space-y-5">
@@ -455,7 +455,7 @@ function WinnerView({
       .join(" ");
 
   return (
-    <AppShell showBack>
+    <AppShell showBack backTo="/games">
       <div className="flex flex-col items-center pt-8 text-center animate-[fade-in_0.4s_ease-out]">
         <div className="relative flex h-28 w-28 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-lg animate-[scale-in_0.35s_ease-out]">
           <Trophy className="h-14 w-14" />

@@ -1,0 +1,13 @@
+# Design
+
+Read before changing any screen, card, button, font or size.
+
+## Fonts and press feel (2026-12-12)
+
+- Two fonts, matching the TikTok brand: Barlow Condensed (headings in bold caps through `--font-display`, h1 to h3 and `.font-display`; numbers through `.font-stats`) and Inter Tight for everything else. Typed text in `.font-display` inputs keeps its case. Share images (Combine card, Share my month) use the same two. Instrument Serif and plain Inter are no longer loaded.
+- Type scale (2026-12-12, `styles.css` utilities): `type-hero` 56, `type-title` 40 (every page title, no period at the end), `type-card` 24 (card, sheet and dialog titles) in Barlow bold caps; `type-label` 12 caps (section labels), `type-tag` 10 caps (badges), `type-button` 15 caps (all buttons, also the shadcn `Button` default), `type-chip` 13 caps (small buttons and pills), `type-sentence` 17 (a cue or tip shown as a title, normal case). Body text is Inter Tight at 15, small text 13, tiny 11 (tab bar 11 caps). Numbers use `font-stats`. These classes sit after Tailwind's, so they win over any `text-[..]` on the same element. Use them instead of one-off sizes, weights or letter spacing. No italics.
+- `type-card-sm` (19, Barlow bold caps) is for small card titles: Tools tiles, list rows in the Start menu, card headers on Home (2026-12-13).
+- Card look (2026-12-13, `src/components/NavCard.tsx`): `NavCard`, `IconTile` (navy tile, sizes sm 36, md 44, lg 48), `CARD_SURFACE` and `CARD_SUB` (13 gray). Used by the Start menu, Practice area cards and Tools tiles, Test lobby rows, Home Practice and Play, Yardages and Get started. New big choice cards should use it.
+- Calmer rows (2026-12-13): `SOFT_TILE` (light navy tint) on small icon tiles and `NavCard compact` (sm soft tile, `type-card-sm`, 68 tall) for list style cards: Test lobby rows, Practice area cards, Start menu Practice rows, Home Yardages. One solid navy card per screen (Your sessions or Build a session on Practice, the Combine on Test). Practice Tools tiles are quieter (32 soft tile, Inter Tight 15 semibold title, short line).
+- One radius set (2026-12-14): cards and card-like rows 22 (`CARD_SURFACE`, `rounded-[22px]` or `rounded-2xl`), buttons, inputs and inner option tiles 14 (small 12), icon tiles by `IconTile` size (11/13/14), centered modals 28, bottom sheets `rounded-t-[28px]` with the soft dim and blur. Games tab rows use the Test tab row recipe (soft sm tile, `type-card-sm`, one gray line, gold Pro pill when locked).
+- Every button and link shrinks to 97% while pressed (base rule in `styles.css`, off with reduced motion). Don't add per-button `active:scale-*`; color tints like `active:bg-muted` are fine.

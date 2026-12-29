@@ -21,6 +21,8 @@ interface AppShellProps {
   children: React.ReactNode;
   showBack?: boolean;
   onBack?: () => void;
+  /** Where Back goes, instead of the page this one was opened from */
+  backTo?: "/games" | "/play";
   hideTabBar?: boolean;
   // Small extra button next to the avatar (a game's "?")
   headerAction?: React.ReactNode;
@@ -36,7 +38,7 @@ const tabs = [
   { href: "/stats", label: "Stats", Icon: BarChart3, also: [] },
 ] as const;
 
-export function AppShell({ children, showBack = false, onBack, hideTabBar = false, headerAction }: AppShellProps) {
+export function AppShell({ children, showBack = false, onBack, backTo, hideTabBar = false, headerAction }: AppShellProps) {
   const router = useRouter();
   const location = useLocation();
   const [startOpen, setStartOpen] = useState(false);
@@ -65,7 +67,7 @@ export function AppShell({ children, showBack = false, onBack, hideTabBar = fals
           <div className="flex items-center">
             {showBack ? (
               <button
-                onClick={() => onBack ? onBack() : router.history.back()}
+                onClick={() => onBack ? onBack() : backTo ? router.navigate({ to: backTo }) : router.history.back()}
                 aria-label="Back"
                 className="-ml-1 inline-flex h-9 w-9 items-center justify-center rounded-full text-primary active:bg-muted"
               >

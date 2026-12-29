@@ -153,7 +153,7 @@ function FairwayGame() {
   };
 
   return (
-    <AppShell showBack headerAction={<HowToButton game="fairway" />}>
+    <AppShell showBack backTo="/games" headerAction={<HowToButton game="fairway" />}>
       <div className="pt-2">
         {config.mode === "vs" && config.shotOrder === "alternating" ? (
           <>
@@ -263,7 +263,7 @@ function HandoffView({
   onContinue: () => void;
 }) {
   return (
-    <AppShell showBack>
+    <AppShell showBack backTo="/games">
       <div className="flex flex-col items-center pt-10 text-center">
         <div className="flex h-16 w-16 items-center justify-center rounded-full bg-primary text-primary-foreground">
           <ArrowRight className="h-8 w-8" />
@@ -373,7 +373,7 @@ function ResultsView({
     const misses = arr.length - hits;
     const pct = arr.length === 0 ? 0 : Math.round((hits / arr.length) * 100);
     return (
-      <AppShell showBack>
+      <AppShell showBack backTo="/games">
         <div className="flex flex-col items-center pt-8 text-center">
           <div className="relative">
             <Target className="h-16 w-16 text-primary" />
@@ -424,7 +424,7 @@ function ResultsView({
     winnerIdx === "tie" ? "Tie" : winnerIdx === 0 ? config.p1 : config.p2;
 
   return (
-    <AppShell showBack>
+    <AppShell showBack backTo="/games">
       <div className="flex flex-col items-center pt-8 text-center">
         <div className="relative">
           <Trophy className="h-16 w-16 text-primary" />
@@ -504,7 +504,7 @@ function ResultCard({
 // Opening screen: Solo or Two Players, each with its own setup
 function ModeChoice({ onPick }: { onPick: (m: Mode) => void }) {
   return (
-    <AppShell showBack>
+    <AppShell showBack backTo="/games">
       <GameIntro game="fairway" auto />
       <div className="mt-6 space-y-4">
         <NavCard Icon={User} title="Solo" sub="Track your fairway %" onClick={() => onPick("solo")} />
