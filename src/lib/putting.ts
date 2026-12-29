@@ -35,6 +35,7 @@ export const LONG_TARGET_FT = 3;
 // part that felt repetitive.
 export const SETS_PER_STATION = 2;
 const MINUTES_PER_SET = 2; // hit the set, retrieve, reset
+export const MINUTES_PER_STATION = SETS_PER_STATION * MINUTES_PER_SET;
 
 function shuffle<T>(arr: T[]): T[] {
   const out = [...arr];
@@ -120,15 +121,16 @@ export interface PuttingSessionConfig {
 }
 
 // Initial station queue. Fixed time gets a soft target (time / minutes-per-
-// station, minutes-per-station = SETS_PER_STATION * MINUTES_PER_SET) capped
-// to the ladder length. Unlimited gets the full ladder; the runner extends it
+// station, minutes-per-station = SETS_PER_STATION * MINUTES_PER_SET), filled
+// by going through the ladder again when there is time left. Unlimited gets the full ladder; the runner extends it
 // with another buildLadder() call once it's exhausted (see the UI layer).
 export function planStations(config: PuttingSessionConfig): PuttStation[] {
   const ladder = buildLadder(config.mode);
   if (config.time === "unlimited") return ladder;
-  const minutesPerStation = SETS_PER_STATION * MINUTES_PER_SET;
-  const target = Math.max(1, Math.round(config.time / minutesPerStation));
-  return target >= ladder.length ? ladder : ladder.slice(0, target);
+  const target = Math.max(1, Math.round(config.time / MINUTES_PER_STATION));
+  // More time than one pass through the putts: go around again.
+  while (ladder.length < target) ladder.push(...buildLadder(config.mode));
+  return ladder.slice(0, target);
 }
 
 export interface SetResult {

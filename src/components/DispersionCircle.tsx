@@ -20,14 +20,14 @@ function Flag({ cx, cy, size }: { cx: number; cy: number; size: number }) {
 
 // The drawn target: turf, a flag and the circle that counts. `maxYds` is the
 // radius the frame is drawn for; `rings` adds a dashed guide ring per size.
-function TargetArt({ radius, yards, maxYds = MAX_YDS, rings }: { radius?: number; yards?: number; maxYds?: number; rings?: readonly number[] }) {
+function TargetArt({ radius, yards, maxYds = MAX_YDS, rings, unit = "yds" }: { radius?: number; yards?: number; maxYds?: number; rings?: readonly number[]; unit?: "yds" | "ft" }) {
   const W = 300, H = 170, cx = W / 2, cy = H / 2;
   const maxR = 76; // px for maxYds
   const scale = radius ? Math.min(radius, maxYds) / maxYds : 0;
   const turf = `rr-turf-${useId().replace(/:/g, "")}`;
   return (
     <div className="overflow-hidden rounded-[14px] border border-border">
-      <svg viewBox={`0 0 ${W} ${H}`} className="block h-auto w-full" role="img" aria-label={radius ? `Circle of ${radius} yards around the target` : "Target"}>
+      <svg viewBox={`0 0 ${W} ${H}`} className="block h-auto w-full" role="img" aria-label={radius ? `Circle of ${radius} ${unit === "ft" ? "feet" : "yards"} around the target` : "Target"}>
         <defs>
           <radialGradient id={turf} cx="50%" cy="50%" r="65%">
             <stop offset="0%" stopColor="#7cc48f" />
@@ -76,7 +76,7 @@ function TargetArt({ radius, yards, maxYds = MAX_YDS, rings }: { radius?: number
             fontWeight={700}
             style={{ transition: "all 380ms ease-out" }}
           >
-            {radius} yds
+            {radius} {unit}
           </text>
         )}
       </svg>
@@ -90,6 +90,12 @@ function TargetArt({ radius, yards, maxYds = MAX_YDS, rings }: { radius?: number
 export function DispersionTarget({ radius, yards }: { radius: number; yards?: number }) {
   const wide = radius > MAX_YDS;
   return <TargetArt radius={radius} yards={yards} maxYds={wide ? 30 : MAX_YDS} rings={wide ? [MAX_YDS] : undefined} />;
+}
+
+// Putting and chipping: the same picture in feet, to scale up to 10 ft. No
+// radius (holed, up and down) draws only the hole.
+export function ShortTarget({ radius }: { radius?: number }) {
+  return <TargetArt radius={radius} maxYds={10} unit="ft" />;
 }
 
 // Big interactive version for the builder: the target plus size chips.

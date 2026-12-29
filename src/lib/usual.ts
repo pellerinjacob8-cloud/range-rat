@@ -73,7 +73,7 @@ export function pickRunAgain(
   const since = now - RUN_AGAIN_DAYS * 24 * 60 * 60 * 1000;
   const groups = new Map<string, SessionLike[]>();
   for (const s of sessions) {
-    if ((s.area ?? "range") !== "range" || !(Date.parse(s.completedAt) >= since)) continue;
+    if (!(Date.parse(s.completedAt) >= since)) continue;
     const label = s.filters?.goal ?? "";
     groups.set(label, [...(groups.get(label) ?? []), s]);
   }

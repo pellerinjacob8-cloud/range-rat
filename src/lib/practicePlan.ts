@@ -1,6 +1,6 @@
 import { CANONICAL_CLUBS, CIRCLE_SIZES, FINAL_TEST, FINAL_TEST_ID, MAX_FAIRWAY, MIN_FAIRWAY, type BlockScore, type CanonicalClub, type RandomSpec, type SessionDrill, type ShortSpec, type WedgeOption } from "./drills";
 import { cleanRandom, withoutSeed } from "./randomTargets";
-import { CHIP_CIRCLES_FT, cleanShort } from "./shortGame";
+import { CHIP_CIRCLES_FT, cleanSetSize, cleanShort } from "./shortGame";
 import { phaseOf } from "./phases";
 
 // Range practice plan: a short, fixed list of blocks built from how a real
@@ -37,6 +37,7 @@ export interface PracticeBlock {
   yards?: number;     // target carry in yards from a custom session
   random?: RandomSpec; // random block: a new target every ball
   short?: ShortSpec;   // putting or chipping block from a custom session
+  setSize?: number;    // putting and chipping: scored once per set of this many balls
   // Built in Sim mode before 2026-12-27. Range or Sim is now picked per run;
   // this is only the opening guess until a first choice (startSimMode).
   sim?: boolean;
@@ -965,6 +966,7 @@ export function blocksToDrills(blocks: PracticeBlock[]): SessionDrill[] {
     ...(b.yards ? { yards: b.yards } : {}),
     ...(b.random ? { random: withoutSeed(b.random) } : {}),
     ...(b.short ? { short: b.short } : {}),
+    ...(b.setSize ? { setSize: b.setSize } : {}),
     ...(b.sim ? { sim: true } : {}),
     ...(b.wedges?.length ? { wedges: b.wedges, ...(b.wedgeGroup ? { wedgeGroup: b.wedgeGroup } : {}) } : {}),
   }));
@@ -996,6 +998,7 @@ export function drillsToBlocks(drills: SessionDrill[]): PracticeBlock[] {
       ...(cleanYards(d.yards) ?? {}),
       ...(cleanRandom(d.random) ?? {}),
       ...(cleanShort(d.short) ?? {}),
+      ...(cleanSetSize(d.setSize, d.short) ?? {}),
       ...(d.sim === true ? { sim: true } : {}),
       ...(cleanWedges(d.wedges, d.wedgeGroup, club) ?? {}),
     };

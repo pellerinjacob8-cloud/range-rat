@@ -71,7 +71,7 @@ function sessionEvent(s: SavedSession): ActivityEvent {
     if (goal.startsWith("chipping-updown")) {
       return { at: s.completedAt, kind: "practice", label: "Up and Down", detail: s.attempts ? `${s.attempts} holes` : undefined };
     }
-    const detail = s.makes != null && s.attempts ? `${s.makes} of ${s.attempts} inside` : undefined;
+    const detail = s.makes != null && s.attempts ? `${s.makes} of ${s.attempts} inside` : s.totalBalls ? `${s.totalBalls} balls` : undefined;
     return { at: s.completedAt, kind: "practice", label: "Chipping", detail };
   }
   const balls = s.totalBalls ? `${s.totalBalls} balls` : "";

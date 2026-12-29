@@ -198,7 +198,7 @@ const SECTION: Record<QuizClubGroup, string> = {
 };
 const AREA: Record<Kind, PracticeAreaKey> = { wedge: "wedges", iron: "irons", long: "tee-shots" };
 
-function splitEven(total: number, parts: number): number[] {
+export function splitEven(total: number, parts: number): number[] {
   return Array.from({ length: parts }, (_, i) => Math.floor(total / parts) + (i < total % parts ? 1 : 0));
 }
 

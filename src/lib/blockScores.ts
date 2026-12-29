@@ -1,6 +1,7 @@
 import type { PracticeBlock } from "./practicePlan";
 import { FINAL_TEST, FINAL_TEST_ID } from "./drills";
-import { shortTitle } from "./shortGame";
+import { setsOf, shortTitle } from "./shortGame";
+import type { PracticeArea } from "./areas";
 import { alignShots, isSimBlock, parseSimShots, type BlockShots, type SimShot } from "./simShots";
 
 // Scored blocks in custom sessions. While a block runs, each tap is kept in
@@ -86,10 +87,13 @@ export function hitSoFar(
     const tally = tallyOf(b, t);
     const onScreen = current?.id === b.id;
     let finished = done.has(b.id);
-    let hit = tally ? t.length : b.random ? [...t].filter((c) => c === "s").length : 0;
+    const bySet = setsOf(b).length > 0;
+    let hit = tally ? t.length : b.random || bySet ? [...t].filter((c) => c === "s").length : 0;
     // Guided: every ball tapped finishes a block even before Next, and the
     // block on screen goes by its taps, also after a Back.
-    if (current && tally) finished = tally.done || (finished && !onScreen);
+    // A block scored by the set can be skipped, so only its sets count there.
+    if (bySet) finished = (finished && !current) || hit >= b.balls;
+    else if (current && tally) finished = tally.done || (finished && !onScreen);
     else if (onScreen && !b.random && b.unit === "balls") {
       hit = current?.balls ?? (finished ? b.balls : 0);
       finished = hit >= b.balls;
@@ -155,6 +159,14 @@ export interface SavedBlockScores {
 export interface ShortBalls {
   putt?: number;
   chip?: number;
+}
+
+// Where a session is saved: all putts is putting, all chips is chipping, and
+// anything with full swings (or a mix) stays with the range.
+export function areaOfBlocks(blocks: PracticeBlock[]): PracticeArea {
+  const kind = blocks[0]?.short?.kind;
+  if (!kind || blocks.some((b) => b.short?.kind !== kind)) return "range";
+  return kind === "putt" ? "putting" : "chipping";
 }
 
 // Putting and chipping balls in the blocks a golfer finished, or undefined.

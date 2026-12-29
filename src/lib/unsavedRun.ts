@@ -7,6 +7,8 @@ import type { SessionDrill } from "./drills";
 export interface UnsavedRun {
   name: string;
   drills: SessionDrill[];
+  goal?: string;   // usage event details, when a quiz built it
+  bucket?: string;
 }
 
 let pending: UnsavedRun | null = null;
