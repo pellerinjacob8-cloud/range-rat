@@ -4,7 +4,7 @@ import { fetchFavorites, insertCustomSession, removeFavorite, replaceFavorite, u
 import { supabase } from "./supabase";
 
 export const FAVORITES_KEY = "range-rat:favorites";
-// Saved sessions a free account can keep, in total. Pro is unlimited.
+// Favorites (saved sessions) a free account can keep, in total. Pro is unlimited.
 export const FREE_LIMIT = 1;
 
 export interface Favorite {
@@ -18,12 +18,13 @@ export interface Favorite {
 export { fetchFavorites as loadFavoritesAsync };
 
 // Waits for the save and throws if it fails, so a screen can stay open and
-// keep the golfer's work.
-export async function saveCustomSessionAsync(name: string, drills: SessionDrill[]): Promise<Favorite> {
+// keep the golfer's work. `id` puts back a session that was a favorite before,
+// so its Last and Best carry on.
+export async function saveCustomSessionAsync(name: string, drills: SessionDrill[], id = newCustomId()): Promise<Favorite> {
   const { data: { session } } = await supabase.auth.getSession();
   if (!session) throw new Error("Not signed in");
   const fav: Favorite = {
-    id: `custom-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+    id,
     name: name.trim(),
     sessionInput: null,
     session: drills,
@@ -53,8 +54,17 @@ export async function replaceCustomSessionAsync(old: Favorite, name: string, dri
   return fav;
 }
 
-export function deleteFavorite(id: string): Promise<void> {
-  return removeFavorite(id).catch(() => { toast.error("Couldn't remove the session. Check your connection and try again."); });
+// True when it's gone. A failure shows its own message.
+export function deleteFavorite(id: string): Promise<boolean> {
+  return removeFavorite(id).then(() => true, () => {
+    toast.error("Couldn't remove the session. Check your connection and try again.");
+    return false;
+  });
+}
+
+// Undo for a star that was just taken off: the same session, exactly as it was.
+export function restoreFavorite(fav: Favorite): Promise<void> {
+  return insertCustomSession(fav);
 }
 
 export function isAtFreeLimit(favorites: Favorite[]): boolean {
