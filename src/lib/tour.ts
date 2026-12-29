@@ -45,7 +45,7 @@ export const TOUR_STOPS: TourStop[] = [
   {
     feature: "range-quiz",
     title: "Range sessions built for you",
-    body: "Tap Driving Range, then Build. Pick your time, clubs and focus, and your session is ready.",
+    body: "Tap Build my session. Pick your time, clubs and focus, and your session is ready.",
     route: "/practice",
     target: "range-quiz",
     whileActive: { route: "/", target: "tab-practice" },
