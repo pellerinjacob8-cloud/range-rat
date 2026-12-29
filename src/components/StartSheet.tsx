@@ -1,9 +1,9 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
-import { ChevronLeft, ChevronRight, ClipboardPen, Crosshair, Flag, Monitor, Plus, RotateCcw, Star, Target, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, ClipboardPen, Crosshair, Flag, Monitor, RotateCcw, Star, Target, X } from "lucide-react";
 import { useUsual } from "@/lib/usual";
 import { loadFavoritesAsync } from "@/lib/favorites";
-import { BUILD_SESSION, PRACTICE_AREAS, RUN_AGAIN_LABEL, TEST_YOUR_GAME, YOUR_SESSIONS, loadSessionCount, rememberSessionCount } from "@/components/PracticeAreas";
+import { BUILD_FOR_ME, BUILD_MYSELF, PRACTICE_AREAS, RUN_AGAIN_LABEL, TEST_YOUR_GAME, YOUR_SESSIONS, loadSessionCount, rememberSessionCount } from "@/components/PracticeAreas";
 import { track } from "@/lib/trackEvent";
 import { cn } from "@/lib/utils";
 import { CARD_SUB, IconTile, NavCard, SOFT_TILE } from "@/components/NavCard";
@@ -25,7 +25,6 @@ export function StartSheet({ open, step: initial = "root", fromRight = false, on
   const [step, setStep] = useState<StartStep>(initial);
   const usual = useUsual(open);
   const [sessionCount, setSessionCount] = useState(loadSessionCount);
-  const [countLoaded, setCountLoaded] = useState(false);
   // Stays mounted for the fold-back on close; `shown` drives the animation.
   const [mounted, setMounted] = useState(open);
   const [shown, setShown] = useState(false);
@@ -33,7 +32,7 @@ export function StartSheet({ open, step: initial = "root", fromRight = false, on
   useEffect(() => {
     if (!open) return;
     setStep(initial);
-    loadFavoritesAsync().then((f) => { setSessionCount(f.length); setCountLoaded(true); rememberSessionCount(f.length); }).catch(() => {});
+    loadFavoritesAsync().then((f) => { setSessionCount(f.length); rememberSessionCount(f.length); }).catch(() => {});
   }, [open, initial]);
 
   useEffect(() => {
@@ -100,6 +99,18 @@ export function StartSheet({ open, step: initial = "root", fromRight = false, on
 
         {step === "practice" && (
           <div key="practice" className="rr-step-in">
+            {/* Side by side, like the Practice tab, so the test row stays in view */}
+            <div className="mb-2.5 grid grid-cols-2 gap-2.5">
+              {[
+                { ...BUILD_FOR_ME, onClick: () => go("build_for_me", () => navigate({ to: "/practice", search: { open: "quiz" } })) },
+                { ...BUILD_MYSELF, onClick: () => go("build_session", () => navigate({ to: "/custom-session" })) },
+              ].map(({ label, sub, onClick }) => (
+                <button key={label} type="button" onClick={onClick} className="min-w-0 rounded-[22px] bg-primary px-4 py-3 text-left">
+                  <span className="block type-card-sm text-white">{label}</span>
+                  <span className="mt-0.5 block text-[13px] leading-snug text-white/70">{sub}</span>
+                </button>
+              ))}
+            </div>
             <div className="overflow-hidden rounded-[22px] border border-border bg-card">
               {sessionCount > 0 && (
                 <Row
@@ -130,15 +141,6 @@ export function StartSheet({ open, step: initial = "root", fromRight = false, on
                     : navigate({ to: "/practice", search: { open: key } }))}
                 />
               ))}
-              {countLoaded && sessionCount === 0 && (
-                <Row
-                  Icon={Plus}
-                  title={BUILD_SESSION.label}
-                  sub={BUILD_SESSION.sub}
-                  first={false}
-                  onClick={() => go("build_session", () => navigate({ to: "/custom-session" }))}
-                />
-              )}
             </div>
 
             <p className="mt-5 mb-2 pl-1 text-muted-foreground type-label">{TEST_YOUR_GAME.label}</p>
