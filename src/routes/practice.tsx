@@ -80,7 +80,7 @@ import { loadProfileName } from "@/lib/profile";
 import { cn } from "@/lib/utils";
 import { VerifyEmailCard } from "@/components/VerifyEmail";
 import { loadSharedSession, shareSession, SHARE_CODE_RE } from "@/lib/sessionShare";
-import { FOR_YOU_BUCKET, freePlanThisWeek, usedForYouThisWeek } from "@/lib/freeTaste";
+import { FOR_YOU_BUCKET, canRunAgain, freePlanThisWeek, usedForYouThisWeek } from "@/lib/freeTaste";
 import { loadUsual, type Usual } from "@/lib/usual";
 import { putBuilderDraft, takeUnsavedRun } from "@/lib/unsavedRun";
 import { BUILD_FOR_ME, BUILD_MYSELF, MOST_RUN, MY_SESSIONS, PRACTICE_CARDS, loadSessionCount, rememberSessionCount, type PracticeCardKey } from "@/components/PracticeAreas";
@@ -109,6 +109,8 @@ export const Route = createFileRoute("/practice")({
       : undefined,
     // With open=range: the plan to pick (from the Pro welcome screen)
     plan: PLANS.find((p) => p.value === search.plan)?.value,
+    // From Home's Run it again row: the last range run kept on this phone
+    last: search.last === "1" || search.last === 1 || search.last === true ? true : undefined,
     // From the Start button or the Practice picker: the most repeated session (src/lib/usual.ts)
     usual: search.usual === "1" || search.usual === 1 || search.usual === true ? true : undefined,
   }),
@@ -338,7 +340,7 @@ const FOCUS_LABEL: Record<PlanFocus, string> = {
 // ─── Page ────────────────────────────────────────────────────────────────────
 
 function PracticePage() {
-  const { start, shared, run: runId, once, end, open, plan: planFromLink, usual } = Route.useSearch();
+  const { start, shared, run: runId, once, end, open, plan: planFromLink, usual, last: runLast } = Route.useSearch();
   const { isPro, user } = useAuth();
   const navigate = useNavigate();
   const [proOpen, setProOpen] = useState(false);
@@ -500,9 +502,9 @@ function PracticePage() {
   // My sessions: which tab, and the screen Back returns to
   const [sessionsTab, setSessionsTab] = useState<SessionsTab>("saved");
   const [sessionsFrom, setSessionsFrom] = useState<"picker" | "range">("picker");
-  const openSessions = (from: "picker" | "range") => {
+  const openSessions = (from: "picker" | "range", tab: SessionsTab = "saved") => {
     setSessionsFrom(from);
-    setSessionsTab("saved");
+    setSessionsTab(tab);
     setAreaView("sessions");
     window.scrollTo(0, 0);
   };
@@ -531,8 +533,7 @@ function PracticePage() {
     return () => window.removeEventListener("focus", reloadFavorites);
   }, []);
 
-  // The last known count puts the My sessions rows in its spot right away, so the
-  // cards don't jump under a thumb when the sessions finish loading.
+  // The last known count fills the My sessions bar until the sessions finish loading.
   const [rememberedCount] = useState(loadSessionCount);
   useEffect(() => {
     if (!favoritesLoaded) return;
@@ -663,11 +664,7 @@ function PracticePage() {
   // The last range session, when this golfer can still run it: not a Pro plan
   // or Built for you session that's locked right now. Phones with nothing kept
   // yet fall back to the newest finished session, if its blocks can be found.
-  const canRunKept = (kept: LastSession): boolean => {
-    const proPlan = PLANS.some((p) => p.pro && p.value === kept.goal);
-    if (proPlan && !isPro && kept.goal !== freePlan) return false;
-    return !kept.blocks.some((b) => b.forYou) || canForYou;
-  };
+  const canRunKept = (kept: LastSession): boolean => canRunAgain(kept, isPro, canForYou);
   const lastSession = (): LastSession | null => {
     const kept = loadLastSession(user?.id);
     if (kept) return canRunKept(kept) ? kept : null;
@@ -687,6 +684,22 @@ function PracticePage() {
     setRun({ blocks: freshBlocks(l.blocks), index: 0, label: l.label, source: l.source, goal: l.goal, bucket: l.bucket, sourceId: l.sourceId, quiz: l.quiz });
     track("session_started", { area: "range", goal: l.goal, bucket: l.bucket ?? null, run_last: true });
   };
+
+  // ?last=1 (Home's Run it again row): start the last run, one time. A session
+  // in progress stays on screen instead.
+  const lastHandled = useRef(false);
+  useEffect(() => {
+    if (!runLast) { lastHandled.current = false; return; }
+    if (lastHandled.current) return;
+    const kept = loadLastSession(user?.id);
+    // Built for you on a free account: wait to know if this week's is used
+    if (kept?.blocks.some((b) => b.forYou) && !isPro && forYouUsed === null) return;
+    lastHandled.current = true;
+    if (run || (puttingConfig && puttingStations.length > 0)) toast("Finish or end the session you're in first.");
+    else if (kept && canRunKept(kept)) startLast(kept);
+    navigate({ to: "/practice", search: {}, replace: true });
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [runLast, user?.id, isPro, forYouUsed]);
 
   // Quick start (?start=quick): once the bag and level are known, start a
   // Standard Quick session one time. A session already in progress resumes
@@ -1158,17 +1171,17 @@ function PracticePage() {
 
   // ── Practice tab
   if (areaView === "picker") {
+    const savedCount = favoritesLoaded ? favorites.length : rememberedCount;
+    // Runs kept on this phone before 2026-12-29 have no date, so the saved results fill in
+    const newestRun = history.reduce<string | undefined>((at, h) => (!at || h.completedAt > at ? h.completedAt : at), undefined);
+    const lastRunAt = savedCount > 0 || last ? last?.at ?? newestRun : undefined;
     return (
       <AreaPickerView
         onPick={setAreaView}
         onBuild={() => setQuizOpen(true)}
-        sessions={favorites}
-        loaded={favoritesLoaded}
-        expectSessions={rememberedCount > 0}
-        last={last}
-        onRunLast={() => setLastPreview(last)}
-        onRun={(fav) => setUsualPreview({ kind: "favorite", id: fav.id, label: fav.name })}
-        onSeeAll={() => openSessions("picker")}
+        savedCount={savedCount}
+        lastRunAt={lastRunAt}
+        onMySessions={() => openSessions("picker", savedCount === 0 && last ? "recent" : "saved")}
       >
         {sheets}
       </AreaPickerView>
@@ -1726,19 +1739,12 @@ function RangeCompletionView({
 
 // ─── Practice tab ────────────────────────────────────────────────────────────
 
-// Rows under My sessions; See all has the rest.
-const MY_SESSION_ROWS = 2;
-
-function AreaPickerView({ onPick, onBuild, sessions, loaded, expectSessions, last, onRun, onRunLast, onSeeAll, children }: {
+function AreaPickerView({ onPick, onBuild, savedCount, lastRunAt, onMySessions, children }: {
   onPick: (area: "range" | "putting") => void;
   onBuild: () => void; // opens the range quiz
-  sessions: Favorite[];
-  loaded: boolean;
-  expectSessions: boolean; // there were saved sessions last time, so hold their spot
-  last: LastSession | null; // newest range run, kept on this phone
-  onRun: (fav: Favorite) => void;
-  onRunLast: () => void;
-  onSeeAll: () => void;
+  savedCount: number;
+  lastRunAt?: string; // when the newest range run was finished
+  onMySessions: () => void;
   children: React.ReactNode; // the quiz and preview sheets
 }) {
   const navigate = useNavigate();
@@ -1746,18 +1752,11 @@ function AreaPickerView({ onPick, onBuild, sessions, loaded, expectSessions, las
   const [randomLocked, setRandomLocked] = useState(false);
   const buildMyself = () => navigate({ to: "/custom-session" });
 
-  // The newest saved session, then the newest run. A run of a saved session
-  // shows as that saved session, so nothing is listed twice.
-  const newest = [...sessions].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
-  const lastSaved = last && newest.find((f) => (last.sourceId ? f.id === last.sourceId : f.name === last.label));
-  const favRow = (fav: Favorite) => ({ id: fav.id, name: fav.name, tag: "Saved", drills: fav.session, run: () => onRun(fav) });
-  const rows = [
-    ...newest.slice(0, 1).map(favRow),
-    ...(lastSaved ? [favRow(lastSaved)]
-      : last ? [{ id: "last-run", name: last.label, tag: last.at ? dayLabel(last.at) : "Last run", drills: blocksToDrills(last.blocks), run: onRunLast }]
-      : []),
-    ...newest.slice(1).map(favRow),
-  ].filter((row, i, all) => all.findIndex((o) => o.id === row.id) === i).slice(0, MY_SESSION_ROWS);
+  // "3 saved, last run yesterday", with whichever part there is
+  const lastRun = lastRunAt && `last run ${dayInLine(lastRunAt)}`;
+  const mineLine = savedCount > 0
+    ? `${savedCount} saved${lastRun ? `, ${lastRun}` : ""}`
+    : lastRun ? `L${lastRun.slice(1)}` : "Your saved and recent sessions";
 
   const openArea: Record<PracticeCardKey, () => void> = {
     range: () => onPick("range"),
@@ -1793,41 +1792,19 @@ function AreaPickerView({ onPick, onBuild, sessions, loaded, expectSessions, las
           ))}
         </div>
 
-        <div className="mt-7 flex items-baseline justify-between">
-          <h2 className="text-muted-foreground type-label">{MY_SESSIONS.label}</h2>
-          {loaded && rows.length > 0 && (
-            <button type="button" onClick={onSeeAll} className="-my-3 -mr-2 px-2 py-3 text-[13px] font-semibold text-primary">
-              See all
-            </button>
-          )}
-        </div>
-        <div className="mt-2.5 space-y-2.5">
-          {!loaded ? (
-            <div aria-hidden className={cn(expectSessions ? "h-[146px]" : "h-[68px]", CARD_SURFACE)} />
-          ) : rows.length > 0 ? rows.map((row) => (
-            <button
-              key={row.id}
-              type="button"
-              onClick={row.run}
-              className={cn("flex min-h-[68px] w-full items-center gap-3 px-4 py-3 text-left active:bg-muted", CARD_SURFACE)}
-            >
-              <span className="min-w-0 flex-1">
-                <span className="block truncate type-card-sm">{row.name}</span>
-                <span className={cn("mt-0.5 block truncate tabular-nums", CARD_SUB)}>
-                  {row.tag} · {sizeLine(row.drills)}
-                </span>
-              </span>
-              <span className={START_PILL}>Start</span>
-            </button>
-          )) : (
-            <div className={cn("px-4 py-3.5", CARD_SURFACE)}>
-              <p className={CARD_SUB}>Your sessions show up here after your first one.</p>
-              <button type="button" onClick={buildMyself} className="-mb-2 flex items-center gap-0.5 py-2 type-chip text-primary">
-                {BUILD_MYSELF.label} <ChevronRight className="h-4 w-4" />
-              </button>
-            </div>
-          )}
-        </div>
+        {/* One slim bar: saved and recent sessions live on their own screen */}
+        <button
+          type="button"
+          onClick={onMySessions}
+          className={cn("mt-2.5 flex min-h-[68px] w-full items-center gap-3 px-4 py-3 text-left active:bg-muted", CARD_SURFACE)}
+        >
+          <IconTile Icon={Star} size="sm" />
+          <span className="min-w-0 flex-1">
+            <span className="block type-card-sm">{MY_SESSIONS.label}</span>
+            <span className={cn("mt-0.5 block truncate tabular-nums", CARD_SUB)}>{mineLine}</span>
+          </span>
+          <ChevronRight className="h-5 w-5 shrink-0 text-muted-foreground" />
+        </button>
 
         <h2 className="mt-7 text-muted-foreground type-label">Practice areas</h2>
         <div className="mt-2.5 grid auto-rows-fr grid-cols-2 gap-2.5">
@@ -2248,6 +2225,9 @@ function dayLabel(iso: string): string {
   return d.toLocaleDateString("en-US", { month: "short", day: "numeric" });
 }
 
+// The same, inside a sentence: today, yesterday, or "Dec 20"
+const dayInLine = (iso: string) => dayLabel(iso).replace(/^(Today|Yesterday)$/, (d) => d.toLowerCase());
+
 // Sessions from the builder or a link already have a real name; the rest get
 // the day they were run.
 function savedName(label: string, source: RunSource, at = new Date().toISOString()): string {
@@ -2327,7 +2307,7 @@ function MySessionsView({ tab, onTab, onBack, saved, loaded, recent, scoreHistor
                       <div className="min-w-0 flex-1">
                         <p className="line-clamp-2 break-words type-card-sm">{fav.name}</p>
                         <p className={cn("mt-0.5 tabular-nums", CARD_SUB)}>{sizeLine(fav.session)}</p>
-                        {ran && <p className={cn("tabular-nums", CARD_SUB)}>Last run {dayLabel(ran).replace(/^(Today|Yesterday)$/, (d) => d.toLowerCase())}</p>}
+                        {ran && <p className={cn("tabular-nums", CARD_SUB)}>Last run {dayInLine(ran)}</p>}
                       </div>
                       <SessionCardMenu
                         fav={fav}
