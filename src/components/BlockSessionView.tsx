@@ -47,6 +47,8 @@ interface BlockSessionViewProps {
   onPickWedge?: (index: number, club: string) => void; // "Wedge" blocks: which wedge from the bag
   // Final test on Standard sessions: last and best, null before the first one
   finalHistory?: { last: number; best: number } | null;
+  startMode?: RunMode;   // this run only, else the last mode used on this phone
+  onModeChange?: (m: RunMode) => void;
   startEnding?: boolean; // open on the End pop up (the X on Home's Resume card)
   // How many blocks were finished. Ending early and Checklist also pass which
   // ones, plus the balls already hit in unfinished blocks (by block id).
@@ -107,9 +109,9 @@ function finalLine(h: { last: number; best: number } | null | undefined, balls: 
   return h ? `Last ${h.last} of ${balls} · Best ${h.best} of ${balls}` : "No score yet. This is the one to beat.";
 }
 
-export function BlockSessionView({ blocks, index, onIndexChange, taps, onTapsChange, sim: simMode = false, onSimChange, shots, onShotsChange, checked, onCheckedChange, onPickWedge, finalHistory, startEnding = false, onFinish, onDiscard }: BlockSessionViewProps) {
+export function BlockSessionView({ blocks, index, onIndexChange, taps, onTapsChange, sim: simMode = false, onSimChange, shots, onShotsChange, checked, onCheckedChange, onPickWedge, finalHistory, startMode, onModeChange, startEnding = false, onFinish, onDiscard }: BlockSessionViewProps) {
   useWakeLock();
-  const [mode, setMode] = useState<RunMode>(loadRunMode);
+  const [mode, setMode] = useState<RunMode>(() => startMode ?? loadRunMode());
   const [tipOpen, setTipOpen] = useState(false);
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [endOpen, setEndOpen] = useState(startEnding);
@@ -130,7 +132,9 @@ export function BlockSessionView({ blocks, index, onIndexChange, taps, onTapsCha
   const isLast = safeIndex === total - 1;
   // Blocks moved past stay done after a Back, so ending there keeps their balls.
   const checkedIds = checked ?? [];
-  const doneSet = new Set([...checkedIds, ...blocks.slice(0, safeIndex).map((b) => b.id)]);
+  // A block with sets can be skipped, so passing it isn't enough: its sets must be in.
+  const setsIn = (b: PracticeBlock) => !setsOf(b).length || (taps?.[b.id] ?? "").length >= b.balls;
+  const doneSet = new Set([...checkedIds, ...blocks.slice(0, safeIndex).filter(setsIn).map((b) => b.id)]);
   // Blocks with no taps to read ask for the balls hit in the End pop up.
   const asksBalls = !!block && !block.score && !block.random && sets.length === 0 && block.unit === "balls" && block.balls > 0;
   const [typedBalls, setTypedBalls] = useState<{ id: string; balls: number } | null>(null);
@@ -251,6 +255,7 @@ export function BlockSessionView({ blocks, index, onIndexChange, taps, onTapsCha
     cancelAdvance();
     if (sets.length > 0) {
       onTapsChange?.(block.id, blockTaps.slice(0, (setsDone - 1) * setSize));
+      if (checkedIds.includes(block.id)) onCheckedChange?.(checkedIds.filter((id) => id !== block.id));
       setOpenSet(null);
       return;
     }
@@ -264,6 +269,7 @@ export function BlockSessionView({ blocks, index, onIndexChange, taps, onTapsCha
     if (m === mode) return;
     cancelAdvance();
     saveRunMode(m);
+    onModeChange?.(m);
     setMode(m);
     if (m === "checklist") {
       // Blocks already walked through in Guided count as checked.
@@ -295,15 +301,23 @@ export function BlockSessionView({ blocks, index, onIndexChange, taps, onTapsCha
     // Blocks scored by the set can be skipped, so only what was hit is saved.
     else if (isLast && setsTotal > 0) {
       const ids = new Set(soFar.doneIds);
-      if (sets.length > 0) ids.add(block.id);
-      const { [block.id]: here, ...partial } = soFar.partial;
-      onFinish(ids.size, blocks.filter((b) => ids.has(b.id)).map((b) => b.id), sets.length > 0 || !here ? partial : soFar.partial);
+      // Finish on a block with nothing to tap means it was hit
+      if (sets.length > 0 || !tally) ids.add(block.id);
+      const partial = Object.fromEntries(Object.entries(soFar.partial).filter(([id]) => !ids.has(id)));
+      onFinish(ids.size, blocks.filter((b) => ids.has(b.id)).map((b) => b.id), partial);
     }
     else if (isLast) onFinish(total);
     else {
       onCheckedChange?.(blocks.filter((b) => doneSet.has(b.id) || b.id === block.id).map((b) => b.id));
       onIndexChange(safeIndex + 1);
     }
+  };
+
+  // Skip this spot: move on without counting it.
+  const skip = () => {
+    setTipOpen(false);
+    onCheckedChange?.(blocks.filter((b) => doneSet.has(b.id) && b.id !== block.id).map((b) => b.id));
+    onIndexChange(safeIndex + 1);
   };
 
   const back = () => {
@@ -686,7 +700,7 @@ export function BlockSessionView({ blocks, index, onIndexChange, taps, onTapsCha
             {sets.length > 0 && !blockTaps && !isLast ? (
               <button
                 type="button"
-                onClick={next}
+                onClick={skip}
                 className="inline-flex h-12 items-center px-3 text-[15px] font-bold text-muted-foreground active:text-foreground"
               >
                 Skip this spot
@@ -875,7 +889,7 @@ function ChecklistView({
             const isDone = done.has(b.id);
             const t = b.score ? taps?.[b.id] ?? "" : "";
             const tally = tallyOf(b, t);
-            const typed = tally && t.length > 0 ? String(tally.hits) : "";
+            const typed = tally && t.length > 0 ? String(tally.best ?? tally.hits) : "";
             return (
               <li
                 key={b.id}

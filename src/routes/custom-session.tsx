@@ -305,7 +305,7 @@ function toDrills(blocks: BuilderBlock[], clubs: ClubOption[]): SessionDrill[] {
         ...base,
         club: kind === "putt" ? "Putter" : b.club || ANY_CLUB,
         short: { kind, dist: clampShort(kind, b.dist), ...(kind === "putt" ? { brk: b.brk } : b.lie ? { lie: b.lie } : {}) },
-        ...(b.setSize && !(b.scored && isStreak(b)) ? { setSize: b.setSize } : {}),
+        ...(b.setSize && !(b.scored && (b.oneShot || isStreak(b))) ? { setSize: b.setSize } : {}),
         ...(b.scored
           ? { score: { need: needFor(b), ...target, ...(radius ? { radius } : {}), ...(kind === "chip" && b.updown ? { updown: true } : {}), ...(isStreak(b) ? { streak: true } : {}) } }
           : {}),

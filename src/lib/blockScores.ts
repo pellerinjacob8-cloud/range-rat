@@ -64,6 +64,11 @@ export function tallyOf(block: PracticeBlock, taps: string | undefined): BlockTa
   return { hits, misses, balls, need, status, done };
 }
 
+// Balls a finished block took. In a row can take more than its count.
+export function ballsIn(b: PracticeBlock, taps: BlockTaps | undefined): number {
+  return (b.score?.streak && taps?.[b.id]?.length) || b.balls;
+}
+
 // What was hit when a session stops, finished blocks or not.
 export interface HitSoFar {
   doneIds: string[];               // finished blocks
@@ -91,8 +96,9 @@ export function hitSoFar(
     let hit = tally ? t.length : b.random || bySet ? [...t].filter((c) => c === "s").length : 0;
     // Guided: every ball tapped finishes a block even before Next, and the
     // block on screen goes by its taps, also after a Back.
-    // A block scored by the set can be skipped, so only its sets count there.
-    if (bySet) finished = (finished && !current) || hit >= b.balls;
+    // A block with sets is done once every set is in, or when it was checked
+    // off. One that was skipped is in neither.
+    if (bySet) finished = finished || (!!current && hit >= b.balls);
     else if (current && tally) finished = tally.done || (finished && !onScreen);
     else if (onScreen && !b.random && b.unit === "balls") {
       hit = current?.balls ?? (finished ? b.balls : 0);
@@ -100,8 +106,8 @@ export function hitSoFar(
     }
     if (finished) {
       out.doneIds.push(b.id);
-      if (b.unit === "balls") out.balls += b.balls;
-    } else if (hit > 0 && b.unit === "balls" && !(tally?.done)) {
+      if (b.unit === "balls") out.balls += ballsIn(b, taps);
+    } else if (hit > 0 && b.unit === "balls" && !(tally?.done) && !(bySet && hit >= b.balls)) {
       out.partial[b.id] = hit;
       out.balls += hit;
     }

@@ -9,6 +9,7 @@ export interface UnsavedRun {
   drills: SessionDrill[];
   goal?: string;   // usage event details, when a quiz built it
   bucket?: string;
+  guided?: boolean; // open in Guided this once, whatever was used last
 }
 
 let pending: UnsavedRun | null = null;

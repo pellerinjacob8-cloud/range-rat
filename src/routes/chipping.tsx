@@ -11,7 +11,6 @@ import { CARD_SUB, NavCard } from "@/components/NavCard";
 import { shortQuizRun, type ShortQuizAnswers, type ShortQuizSession } from "@/lib/shortQuiz";
 import { practiceInProgress, putBuilderDraft, putUnsavedRun } from "@/lib/unsavedRun";
 import { blocksToDrills } from "@/lib/practicePlan";
-import { saveRunMode } from "@/lib/runMode";
 import { cn } from "@/lib/utils";
 import { track } from "@/lib/trackEvent";
 import { loadProfileName } from "@/lib/profile";
@@ -240,8 +239,7 @@ function ChippingHome({ history, loaded, onStart, onUpDown }: {
       toast("Finish or end the session you're in first. It's on the Practice tab.");
       return;
     }
-    saveRunMode("guided"); // the set by set screen
-    putUnsavedRun({ name: session.label, drills: blocksToDrills(session.blocks), ...shortQuizRun("chip", answers) });
+    putUnsavedRun({ name: session.label, drills: blocksToDrills(session.blocks), ...shortQuizRun("chip", answers), guided: true });
     navigate({ to: "/practice", search: { once: true } });
   };
   const editQuiz = (session: ShortQuizSession) => {

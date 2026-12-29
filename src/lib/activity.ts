@@ -63,20 +63,21 @@ function sessionCounts(s: SavedSession): boolean {
 
 function sessionEvent(s: SavedSession): ActivityEvent {
   const goal = s.filters?.goal ?? "";
+  const scored = s.blockScores?.blocks.length ? passLine(s.blockScores.blocks).toLowerCase() : "";
+  const withScore = (balls: string) => [balls, scored].filter(Boolean).join(", ") || undefined;
   if (s.area === "putting") {
-    const detail = s.makes != null && s.attempts ? `${s.makes} of ${s.attempts} made` : `${s.totalBalls} putts`;
+    const detail = s.makes != null && s.attempts ? `${s.makes} of ${s.attempts} made` : withScore(`${s.totalBalls} putts`);
     return { at: s.completedAt, kind: "practice", label: "Putting", detail };
   }
   if (s.area === "chipping") {
     if (goal.startsWith("chipping-updown")) {
       return { at: s.completedAt, kind: "practice", label: "Up and Down", detail: s.attempts ? `${s.attempts} holes` : undefined };
     }
-    const detail = s.makes != null && s.attempts ? `${s.makes} of ${s.attempts} inside` : s.totalBalls ? `${s.totalBalls} balls` : undefined;
+    const detail = s.makes != null && s.attempts ? `${s.makes} of ${s.attempts} inside` : withScore(s.totalBalls ? `${s.totalBalls} balls` : "");
     return { at: s.completedAt, kind: "practice", label: "Chipping", detail };
   }
   const balls = s.totalBalls ? `${s.totalBalls} balls` : "";
-  const scored = s.blockScores?.blocks.length ? passLine(s.blockScores.blocks).toLowerCase() : "";
-  return { at: s.completedAt, kind: "practice", label: "Range session", detail: [balls, scored].filter(Boolean).join(", ") || undefined };
+  return { at: s.completedAt, kind: "practice", label: "Range session", detail: withScore(balls) };
 }
 
 /** Every activity as one list, oldest first. */

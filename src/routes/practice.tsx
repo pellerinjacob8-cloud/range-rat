@@ -5,7 +5,7 @@ import { ProModal } from "@/components/ProModal";
 import { useMemo, useState, useEffect, useRef } from "react";
 import { BlockSessionView } from "@/components/BlockSessionView";
 import { PreviewSheet, minutesLabel, roughMinutes, type PreviewData } from "@/components/PreviewSheet";
-import { loadRunMode, saveRunMode, type RunMode } from "@/lib/runMode";
+import { loadRunMode, type RunMode } from "@/lib/runMode";
 import { SimReport } from "@/components/SimEntry";
 import { allSimShots, simReady, type BlockShots } from "@/lib/simShots";
 import { saveSimMode, startSimMode } from "@/lib/simMode";
@@ -95,7 +95,7 @@ import { ShareCard } from "@/components/ShareCard";
 import { shareMoment, type ShareMoment } from "@/lib/shareMoment";
 import { LibraryLink, useLibrarySave } from "@/components/library/LibraryButtons";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { areaOfBlocks, ballsPlayed, ballsScored, endedEarly, holedLine, passed, finalTestHistory, passLine, scoredShotsLine, scoredResults, shortBallsOf, type BlockTaps, type SavedBlockScore, type SavedBlockScores } from "@/lib/blockScores";
+import { areaOfBlocks, ballsIn, ballsPlayed, ballsScored, endedEarly, holedLine, passed, finalTestHistory, passLine, scoredShotsLine, scoredResults, shortBallsOf, type BlockTaps, type SavedBlockScore, type SavedBlockScores } from "@/lib/blockScores";
 
 export const Route = createFileRoute("/practice")({
   validateSearch: (search: Record<string, unknown>) => ({
@@ -154,6 +154,7 @@ interface RunState {
   sourceId?: string;  // saved session (favorite) id, so scored results can show on its card
   taps?: BlockTaps;   // scored blocks: Hit / Miss taps per block id
   quiz?: QuizAnswers; // what the golfer picked, when the quiz built it
+  mode?: RunMode;     // this run only: Putting and Chipping quizzes open in Guided
   sim?: boolean;      // Range (off) or Sim for the next balls, flipped any time
   shots?: BlockShots; // Sim mode: carry and offline per ball, per block id
   checked?: string[]; // Checklist mode: blocks checked off
@@ -447,7 +448,9 @@ function PracticePage() {
         priorSessions.current = all.length;
         const range = all.filter((x) => (x.area ?? "range") === "range");
         setHistory(range);
-        setLastRangeName([...range].sort((a, b) => b.completedAt.localeCompare(a.completedAt))[0]?.filters?.goal ?? null);
+        // Putting Green and Chipping page runs have no saved session to go back to
+        const builder = all.filter((x) => !/^(putting|chipping)-/.test(x.filters?.goal ?? ""));
+        setLastRangeName([...builder].sort((a, b) => b.completedAt.localeCompare(a.completedAt))[0]?.filters?.goal ?? null);
         setScoreHistory(all.flatMap((x) => (x.blockScores?.blocks.length ? [{ completedAt: x.completedAt, scores: x.blockScores }] : [])));
         setPuttHistory(all.flatMap((x): PuttRun[] => {
           const goal = x.filters?.goal ?? "";
@@ -605,7 +608,7 @@ function PracticePage() {
       setDone(null);
       const blocks = drillsToBlocks(built.drills);
       const goal = built.goal ?? "custom";
-      setRun({ blocks, index: 0, label: built.name, source: "unsaved", goal, bucket: built.bucket, sim: startSimMode(built.drills) });
+      setRun({ blocks, index: 0, label: built.name, source: "unsaved", goal, bucket: built.bucket, ...(built.guided ? { mode: "guided" as const } : {}), sim: startSimMode(built.drills) });
       // In My sessions right away, even if this run is never finished
       addRecentSession(user?.id, { label: built.name, blocks, goal, bucket: built.bucket, source: "unsaved", at: new Date().toISOString() });
       track("session_started", { area: areaOfBlocks(blocks), goal, bucket: built.bucket ?? null });
@@ -667,8 +670,7 @@ function PracticePage() {
     setQuizOpen(false);
     setDone(null);
     const { goal, bucket } = shortQuizRun("putt", answers);
-    saveRunMode("guided"); // the set by set screen
-    setRun({ blocks: session.blocks, index: 0, label: session.label, source: "unsaved", goal, bucket });
+    setRun({ blocks: session.blocks, index: 0, label: session.label, source: "unsaved", goal, bucket, mode: "guided" });
     track("session_started", { area: "putting", goal, bucket, balls: session.balls });
   };
 
@@ -831,7 +833,7 @@ function PracticePage() {
     const finished = doneIds ? run.blocks.filter((b) => doneIds.includes(b.id)) : run.blocks.slice(0, blocksDone);
     // Balls hit in blocks ended early count too, along with their scores.
     const played = run.blocks.filter((b) => finished.includes(b) || partial[b.id] > 0);
-    const hit = played.map((b) => (finished.includes(b) ? b : { ...b, balls: partial[b.id] }));
+    const hit = played.map((b) => (finished.includes(b) ? { ...b, balls: ballsIn(b, run.taps) } : { ...b, balls: partial[b.id] }));
     const balls = totalBalls(hit);
     const scores = scoredResults(played, run.taps, run.shots);
     const simRun = scores.some((b) => b.sim);
@@ -975,6 +977,8 @@ function PracticePage() {
         onCheckedChange={(ids) => setRun((r) => (r ? { ...r, checked: ids } : r))}
         onPickWedge={(i, club) => setRun((r) => (r ? { ...r, blocks: pickWedge(r.blocks, i, club) } : r))}
         finalHistory={runTest ? finalTestHistory(scoreHistory, runTest.club) : null}
+        startMode={run.mode}
+        onModeChange={(mode) => setRun((r) => (r?.mode ? { ...r, mode } : r))}
         startEnding={startEnding}
         onFinish={finishRun}
         onDiscard={discardRun}
