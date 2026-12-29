@@ -1,7 +1,7 @@
 import type { SessionDrill } from "./drills";
 
-// A session built in My Sessions and started without saving it (free accounts
-// that already keep their one custom session). The builder puts it here and
+// A session built block by block and started without saving it (free accounts
+// that already keep their one saved session). The builder puts it here and
 // opens /practice?once=1, which picks it up and starts it. Only in memory:
 // once started, the active run is what's stored on the phone.
 export interface UnsavedRun {

@@ -6,10 +6,10 @@ import type { Favorite } from "@/lib/favorites";
 import { addToLibrary, ballsIn, fetchLibrary, suggestedSkills, useIsAdmin } from "@/lib/library";
 import { LibraryForm } from "./LibraryForm";
 
-// Admin-only library controls for My Sessions. Both render nothing for
+// Admin-only library controls for My sessions. Both render nothing for
 // everyone else (and before supabase-migration-library.sql has run).
 
-// Which My Sessions entries are already in the library, shared by every card.
+// Which My sessions entries are already in the library, shared by every card.
 let savedIds: Promise<Set<string>> | null = null;
 function loadSavedIds(): Promise<Set<string>> {
   if (!savedIds) {

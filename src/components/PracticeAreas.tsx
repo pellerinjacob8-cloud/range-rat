@@ -19,17 +19,17 @@ export type PracticeCardKey = (typeof PRACTICE_CARDS)[number]["key"];
 
 export type PracticeAreaKey = (typeof PRACTICE_AREAS)[number]["key"];
 
-export const YOUR_SESSIONS = {
-  label: "Your sessions",
-  sub: (count: number) => `Saved and My Sessions · ${count}`,
-};
+// Saved sessions and recent runs: the row on the Practice tab, its See all
+// screen, the Start sheet and Home all use this name.
+export const MY_SESSIONS = { label: "My sessions", sub: "Saved and recent" };
 
 // The two ways to build a session, same names on the Practice tab and in the
 // Start sheet: the range quiz, and the block by block builder.
 export const BUILD_FOR_ME = { label: "Build it for me", sub: "Four questions, done" };
 export const BUILD_MYSELF = { label: "Build it myself", sub: "Choose every block" };
 
-export const RUN_AGAIN_LABEL = "Run it again";
+// The session finished most often lately (src/lib/usual.ts)
+export const MOST_RUN = "The one you run most";
 
 export const TEST_YOUR_GAME = { label: "Test your game", sub: "Stock tests, putting tests and the Combine" };
 

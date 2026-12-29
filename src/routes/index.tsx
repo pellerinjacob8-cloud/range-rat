@@ -64,11 +64,11 @@ function Home() {
   const [activeSession, setActiveSession] = useState(() => loadActiveMarker());
   const { isPro } = useAuth();
   const [startStep, setStartStep] = useState<StartStep | null>(null);
-  // Custom sessions (My Sessions) for the Your sessions card
-  const [customSessions, setCustomSessions] = useState<Favorite[]>([]);
+  // Saved sessions for the My sessions card
+  const [savedSessions, setSavedSessions] = useState<Favorite[]>([]);
   useEffect(() => {
     loadFavoritesAsync()
-      .then((all) => setCustomSessions(all.filter((f) => f.sessionInput === null)))
+      .then(setSavedSessions)
       .catch(() => {});
   }, []);
   const [proOpen, setProOpen] = useState(false);
@@ -228,8 +228,8 @@ function Home() {
         </div>
       )}
 
-      {/* Your sessions: the two newest custom sessions */}
-      {statsStatus === "ready" && <YourSessionsCard sessions={customSessions} />}
+      {/* My sessions: the two newest saved sessions */}
+      {statsStatus === "ready" && <MySessionsCard sessions={savedSessions} />}
 
       {/* First session card: hidden while a Resume card is showing */}
       {statsStatus === "ready" && !hasHistory && !activeSession && (
@@ -329,14 +329,14 @@ function Home() {
   );
 }
 
-// ─── Your sessions ───────────────────────────────────────────────────────────
+// ─── My sessions ─────────────────────────────────────────────────────────────
 
-// Small Home card: the two newest custom sessions and See all. Shows only when
+// Small Home card: the two newest saved sessions and See all. Shows only when
 // there is something to start.
-function YourSessionsCard({ sessions }: { sessions: Favorite[] }) {
+function MySessionsCard({ sessions }: { sessions: Favorite[] }) {
   const navigate = useNavigate();
   const recent = sessions
-    .filter((f) => /^custom-[\w-]{1,40}$/.test(f.id))
+    .filter((f) => /^(custom|fav)-[\w-]{1,40}$/.test(f.id))
     .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
     .slice(0, 2);
   if (recent.length === 0) return null;
@@ -345,7 +345,7 @@ function YourSessionsCard({ sessions }: { sessions: Favorite[] }) {
   return (
     <div className="mt-4 rounded-[22px] border border-border bg-card overflow-hidden">
       <div className="flex items-baseline justify-between px-4 pt-3.5 pb-2">
-        <p className="type-card-sm">Your sessions</p>
+        <p className="type-card-sm">My sessions</p>
         <Link
           to="/practice"
           search={{ open: "sessions" }}

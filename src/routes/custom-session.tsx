@@ -3,7 +3,7 @@ import { createContext, useContext, useEffect, useMemo, useRef, useState } from 
 import { toast } from "sonner";
 import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Copy, GripVertical, Minus, Pencil, Plus, Search, Shuffle, Target, Trash2, X } from "lucide-react";
 import {
-  FREE_CUSTOM_LIMIT, isAtCustomFreeLimit, loadFavoritesAsync, renameFavoriteAsync, replaceCustomSessionAsync, saveCustomSessionAsync,
+  FREE_LIMIT, isAtFreeLimit, loadFavoritesAsync, renameFavoriteAsync, replaceCustomSessionAsync, saveCustomSessionAsync,
   type Favorite,
 } from "@/lib/favorites";
 import { useAuth } from "@/context/AuthContext";
@@ -36,8 +36,8 @@ export const Route = createFileRoute("/custom-session")({
   // ?mode=test builds a test for the Test tab: every block is scored.
   validateSearch: (search: Record<string, unknown>) => ({
     mode: search.mode === "test" ? ("test" as const) : undefined,
-    // ?edit=<id> opens a saved custom session with all its blocks loaded.
-    edit: typeof search.edit === "string" && /^custom-[\w-]{1,40}$/.test(search.edit) ? search.edit : undefined,
+    // ?edit=<id> opens a saved session with all its blocks loaded.
+    edit: typeof search.edit === "string" && /^(custom|fav)-[\w-]{1,40}$/.test(search.edit) ? search.edit : undefined,
     // ?draft=1 opens the session the Driving Range quiz just built, not saved yet.
     draft: search.draft === "1" || search.draft === 1 || search.draft === true ? true : undefined,
   }),
@@ -473,10 +473,10 @@ function CustomSessionBuilderPage() {
     loadFavoritesAsync()
       .then((favs) => {
         if (!live) return;
-        const fav = favs.find((f) => f.id === editId && f.sessionInput === null);
+        const fav = favs.find((f) => f.id === editId);
         if (!fav) {
           toast.error("Couldn't find that session.");
-          navigate({ to: "/practice", search: { open: "mine" } });
+          navigate({ to: "/practice", search: { open: "sessions" } });
           return;
         }
         const seen = new Set<string>();
@@ -494,7 +494,7 @@ function CustomSessionBuilderPage() {
       .catch(() => {
         if (!live) return;
         toast.error("Couldn't load that session. Check your connection and try again.");
-        navigate({ to: "/practice", search: { open: "mine" } });
+        navigate({ to: "/practice", search: { open: "sessions" } });
       });
     return () => { live = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -600,7 +600,7 @@ function CustomSessionBuilderPage() {
     });
 
   // Save and Start both end on the Name your session step. Save lands on My
-  // Sessions with the session there; Start runs it. A free account already
+  // sessions with the session there; Start runs it. A free account already
   // keeping its one session skips the step: Start runs it unsaved.
   const save = async (andRun: boolean) => {
     if (blocks.length === 0 || saving) return;
@@ -610,9 +610,9 @@ function CustomSessionBuilderPage() {
       return;
     }
     try {
-      // Free accounts keep FREE_CUSTOM_LIMIT custom sessions. Practice itself
+      // Free accounts keep FREE_LIMIT saved sessions. Practice itself
       // is never capped: at the limit, Start runs the session without saving.
-      const atLimit = !isPro && isAtCustomFreeLimit(await loadFavoritesAsync());
+      const atLimit = !isPro && isAtFreeLimit(await loadFavoritesAsync());
       if (editing) {
         const changed = JSON.stringify(toDrills(blocks, clubs)) !== JSON.stringify(editing.session);
         setNameStep({ andRun, changed, canSaveNew: !atLimit });
@@ -656,8 +656,8 @@ function CustomSessionBuilderPage() {
       if (nameStep.andRun) {
         navigate({ to: "/practice", search: { run: id } });
       } else {
-        toast.success(editing ? "Session saved." : "Session saved to My Sessions.");
-        navigate({ to: "/practice", search: { open: "mine" } });
+        toast.success(editing ? "Session saved." : "Session saved to My sessions.");
+        navigate({ to: "/practice", search: { open: "sessions" } });
       }
     } catch {
       toast.error("Couldn't save the session. Your blocks are still here, so try again.");
@@ -665,7 +665,7 @@ function CustomSessionBuilderPage() {
     }
   };
 
-  // Tests go to the Test tab (custom_tests), never My Sessions. Every block
+  // Tests go to the Test tab (custom_tests), never My sessions. Every block
   // is scored. Free accounts build FREE_TEST_LIMIT; Pro is unlimited.
   const saveTest = async (andRun: boolean) => {
     try {
@@ -709,7 +709,7 @@ function CustomSessionBuilderPage() {
         <div className="flex items-center justify-between px-4 pt-[max(1rem,env(safe-area-inset-top))] pb-2">
           <button
             type="button"
-            onClick={() => (editId ? navigate({ to: "/practice", search: { open: "mine" } }) : navigate({ to: backTo }))}
+            onClick={() => (editId ? navigate({ to: "/practice", search: { open: "sessions" } }) : navigate({ to: backTo }))}
             className="flex items-center gap-1 text-muted-foreground -ml-1 p-1"
           >
             <ChevronLeft className="h-5 w-5" />
@@ -798,7 +798,7 @@ function CustomSessionBuilderPage() {
         </button>
         {limitNote && !isPro && blocks.length > 0 && (
           <p className="mt-2 text-center text-[13px] leading-snug text-muted-foreground">
-            Free accounts keep {FREE_CUSTOM_LIMIT} saved session. Start this one without saving, or{" "}
+            Free accounts keep {FREE_LIMIT} saved session. Start this one without saving, or{" "}
             <button type="button" onClick={() => setProOpen(true)} className="font-bold text-gold">go Pro to save more</button>.
           </p>
         )}
@@ -862,7 +862,7 @@ function CustomSessionBuilderPage() {
         onClose={() => setProOpen(false)}
         reason={isTest
           ? `Free accounts can build ${FREE_TEST_LIMIT} test. Go Pro to build as many as you want, or remove your test on the Test tab.`
-          : `Free accounts can keep ${FREE_CUSTOM_LIMIT} custom session. Go Pro to save as many as you want, or remove your saved one in My Sessions.`}
+          : `Free accounts can keep ${FREE_LIMIT} saved session. Go Pro to save as many as you want, or remove your saved one in My sessions.`}
         feature={isTest ? "Custom tests" : "Custom sessions"}
       />
     </div>
@@ -969,7 +969,7 @@ function NameStepSheet({
       <SheetContent side="bottom" overlayClassName="bg-black/40 backdrop-blur-[6px]" className="mx-auto max-w-[430px] rounded-t-[28px] border-0 px-4 pt-5 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
         <SheetTitle className="type-card">Name your session</SheetTitle>
         <SheetDescription className="mt-1 text-[13px] text-muted-foreground">
-          This is how it shows in My Sessions. You can rename it any time.
+          This is how it shows in My sessions. You can rename it any time.
         </SheetDescription>
         <input
           type="text"
@@ -1001,7 +1001,7 @@ function NameStepSheet({
           ) : (
             <>
               <p className="px-1 text-[13px] text-muted-foreground">
-                Free accounts keep {FREE_CUSTOM_LIMIT} custom session, so your changes replace this one. Go Pro to keep both.
+                Free accounts keep {FREE_LIMIT} saved session, so your changes replace this one. Go Pro to keep both.
               </p>
               <button type="button" disabled={blank || saving} onClick={() => onSave(text, "replace")} className={primary}>
                 {saving ? spinner : `Replace ${verb}`.trim()}

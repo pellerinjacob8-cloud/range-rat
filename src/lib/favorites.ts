@@ -1,12 +1,11 @@
 import { toast } from "sonner";
 import type { GenerateInput, SessionDrill } from "./drills";
-import { fetchFavorites, insertFavorite, insertCustomSession, removeFavorite, replaceFavorite, updateFavoriteName } from "./db";
+import { fetchFavorites, insertCustomSession, removeFavorite, replaceFavorite, updateFavoriteName } from "./db";
 import { supabase } from "./supabase";
 
 export const FAVORITES_KEY = "range-rat:favorites";
+// Saved sessions a free account can keep, in total. Pro is unlimited.
 export const FREE_LIMIT = 1;
-// Custom sessions (My Sessions builder) a free account can keep. Pro is unlimited.
-export const FREE_CUSTOM_LIMIT = 1;
 
 export interface Favorite {
   id: string;
@@ -18,32 +17,8 @@ export interface Favorite {
 
 export { fetchFavorites as loadFavoritesAsync };
 
-export function saveFavorite(name: string, sessionInput: GenerateInput, session: SessionDrill[]): Favorite {
-  const fav: Favorite = {
-    id: `fav-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-    name: name.trim(),
-    sessionInput,
-    session,
-    createdAt: Date.now(),
-  };
-  insertFavorite(fav).catch(() => toast.error("Couldn't save favorite. Check your connection and try again."));
-  return fav;
-}
-
-export function saveCustomSession(name: string, drills: SessionDrill[]): Favorite {
-  const fav: Favorite = {
-    id: `custom-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-    name: name.trim(),
-    sessionInput: null,
-    session: drills,
-    createdAt: Date.now(),
-  };
-  insertCustomSession(fav).catch(() => toast.error("Couldn't save session. Check your connection and try again."));
-  return fav;
-}
-
-// Same as saveCustomSession, but waits for the save and throws if it fails,
-// so the builder can stay open and keep the user's work.
+// Waits for the save and throws if it fails, so a screen can stay open and
+// keep the golfer's work.
 export async function saveCustomSessionAsync(name: string, drills: SessionDrill[]): Promise<Favorite> {
   const { data: { session } } = await supabase.auth.getSession();
   if (!session) throw new Error("Not signed in");
@@ -78,16 +53,12 @@ export async function replaceCustomSessionAsync(old: Favorite, name: string, dri
   return fav;
 }
 
-export function deleteFavorite(id: string) {
-  removeFavorite(id).catch(() => toast.error("Couldn't delete favorite. Check your connection and try again."));
+export function deleteFavorite(id: string): Promise<void> {
+  return removeFavorite(id).catch(() => { toast.error("Couldn't remove the session. Check your connection and try again."); });
 }
 
 export function isAtFreeLimit(favorites: Favorite[]): boolean {
-  return favorites.filter((f) => f.sessionInput !== null).length >= FREE_LIMIT;
-}
-
-export function isAtCustomFreeLimit(favorites: Favorite[]): boolean {
-  return favorites.filter((f) => f.sessionInput === null).length >= FREE_CUSTOM_LIMIT;
+  return favorites.length >= FREE_LIMIT;
 }
 
 /** Generate a default name for a session based on its config and today's date */
