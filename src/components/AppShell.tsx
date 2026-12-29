@@ -22,6 +22,8 @@ interface AppShellProps {
   showBack?: boolean;
   onBack?: () => void;
   hideTabBar?: boolean;
+  // Small extra button next to the avatar (a game's "?")
+  headerAction?: React.ReactNode;
 }
 
 // `also`: other screens that belong to the tab (the Combine lives under Test;
@@ -34,7 +36,7 @@ const tabs = [
   { href: "/stats", label: "Stats", Icon: BarChart3, also: [] },
 ] as const;
 
-export function AppShell({ children, showBack = false, onBack, hideTabBar = false }: AppShellProps) {
+export function AppShell({ children, showBack = false, onBack, hideTabBar = false, headerAction }: AppShellProps) {
   const router = useRouter();
   const location = useLocation();
   const [startOpen, setStartOpen] = useState(false);
@@ -86,6 +88,7 @@ export function AppShell({ children, showBack = false, onBack, hideTabBar = fals
                 <CircleHelp className="h-5 w-5" />
               </button>
             )}
+            {headerAction}
             <Link
               to="/profile"
               aria-label="Profile"

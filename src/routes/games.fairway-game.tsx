@@ -3,8 +3,10 @@ import { track, useTrackOnce } from "@/lib/trackEvent";
 import { ProGate } from "@/components/ProGate";
 import { useState, useEffect } from "react";
 import { saveActiveMarker } from "@/lib/active-session";
-import { ArrowRight, Check, Sparkles, Target, Trophy, X } from "lucide-react";
+import { ArrowRight, Check, Sparkles, Target, Trophy, User, Users, X } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
+import { GameIntro, HowToButton } from "@/components/HowTo";
+import { NavCard } from "@/components/NavCard";
 import { QuitGameButton } from "@/components/QuitGameButton";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -45,6 +47,8 @@ const SHOT_PRESETS = [9, 18];
 
 function FairwayGame() {
   const [config, setConfig] = useState<MatchConfig | null>(null);
+  // Picked on the opening screen; null shows the choice
+  const [mode, setMode] = useState<Mode | null>(null);
   // Per-player results. In solo mode only index 0 is used.
   const [results, setResults] = useState<[boolean[], boolean[]]>([[], []]);
   // Transition card shown between Player 1's last shot and Player 2's first shot.
@@ -62,8 +66,11 @@ function FairwayGame() {
   }, [config]);
 
   if (!config) {
+    if (!mode) return <ModeChoice onPick={(m) => { setMode(m); window.scrollTo(0, 0); }} />;
     return (
       <SetupView
+        mode={mode}
+        onBack={() => setMode(null)}
         onStart={(c) => {
           track("game_started", { game: "fairway", mode: c.mode });
           setConfig(c);
@@ -146,7 +153,7 @@ function FairwayGame() {
   };
 
   return (
-    <AppShell showBack>
+    <AppShell showBack headerAction={<HowToButton game="fairway" />}>
       <div className="pt-2">
         {config.mode === "vs" && config.shotOrder === "alternating" ? (
           <>
@@ -494,8 +501,20 @@ function ResultCard({
   );
 }
 
-function SetupView({ onStart }: { onStart: (c: MatchConfig) => void }) {
-  const [mode, setMode] = useState<Mode>("vs");
+// Opening screen: Solo or Two Players, each with its own setup
+function ModeChoice({ onPick }: { onPick: (m: Mode) => void }) {
+  return (
+    <AppShell showBack headerAction={<HowToButton game="fairway" auto />}>
+      <GameIntro game="fairway" />
+      <div className="mt-6 space-y-4">
+        <NavCard Icon={User} title="Solo" sub="Track your fairway %" onClick={() => onPick("solo")} />
+        <NavCard Icon={Users} title="Two Players" sub="Most hits wins" onClick={() => onPick("vs")} />
+      </div>
+    </AppShell>
+  );
+}
+
+function SetupView({ mode, onBack, onStart }: { mode: Mode; onBack: () => void; onStart: (c: MatchConfig) => void }) {
   const [shotOrder, setShotOrder] = useState<ShotOrder>("sequential");
   const [p1, setP1] = useState(() => loadProfileName() || "Player 1");
   const [p2, setP2] = useState("Player 2");
@@ -521,30 +540,13 @@ function SetupView({ onStart }: { onStart: (c: MatchConfig) => void }) {
   };
 
   return (
-    <AppShell showBack>
+    <AppShell showBack onBack={onBack} headerAction={<HowToButton game="fairway" />}>
       <div className="pt-2">
-        <div className="flex items-center gap-3">
-          <div className="flex h-12 w-12 items-center justify-center rounded-[14px] bg-primary text-primary-foreground">
-            <Target className="h-6 w-6" />
-          </div>
-          <div>
-            <h1 className="type-title">Fairway Game</h1>
-            <p className="mt-1 text-[15px] text-muted-foreground">Pick your fairway. Track your %.</p>
-          </div>
-        </div>
+        <p className="text-muted-foreground type-label">Fairway Game</p>
+        <h1 className="mt-1.5 type-title">{mode === "solo" ? "Solo" : "Two Players"}</h1>
       </div>
 
       <div className="mt-6 space-y-5">
-        <div>
-          <p className="text-muted-foreground type-label">
-            Mode
-          </p>
-          <div className="mt-2 grid grid-cols-2 gap-2">
-            <ModePill label="Two Players" active={mode === "vs"} onClick={() => setMode("vs")} />
-            <ModePill label="Solo" active={mode === "solo"} onClick={() => setMode("solo")} />
-          </div>
-        </div>
-
         {mode === "vs" && (
           <div>
             <p className="text-muted-foreground type-label">

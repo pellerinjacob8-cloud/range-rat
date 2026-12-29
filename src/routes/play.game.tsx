@@ -3,6 +3,7 @@ import { track, useTrackOnce } from "@/lib/trackEvent";
 import { useEffect, useRef, useState } from "react";
 import { Check, Minus, Plus, Trophy, X } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
+import { GameIntro, HowToButton } from "@/components/HowTo";
 import { QuitGameButton } from "@/components/QuitGameButton";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -138,7 +139,7 @@ function GamePage() {
   };
 
   return (
-    <AppShell showBack>
+    <AppShell showBack headerAction={<HowToButton game="random-game" />}>
       <div className="grid grid-cols-2 gap-3 pt-2">
         <ScoreHeader name={config.p1} score={score[0]} leading={score[0] > score[1]} />
         <ScoreHeader name={config.p2} score={score[1]} leading={score[1] > score[0]} />
@@ -255,13 +256,8 @@ function SetupView({ onStart }: { onStart: (c: MatchConfig) => void }) {
   const valid = p1.trim().length > 0 && p2.trim().length > 0 && target >= 1;
 
   return (
-    <AppShell showBack>
-      <div className="pt-2">
-        <h1 className="type-title">Game Mode</h1>
-        <p className="mt-2 text-[15px] text-muted-foreground">
-          Same shot, both players. First to the target wins.
-        </p>
-      </div>
+    <AppShell showBack headerAction={<HowToButton game="random-game" auto />}>
+      <GameIntro game="random-game" />
 
       <div className="mt-6 space-y-5">
         <div>

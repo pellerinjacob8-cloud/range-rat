@@ -5,6 +5,7 @@ import { useState, useEffect } from "react";
 import { saveActiveMarker } from "@/lib/active-session";
 import { Check, Sparkles, Star, Trophy, X } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
+import { GameIntro, HowToButton } from "@/components/HowTo";
 import { QuitGameButton } from "@/components/QuitGameButton";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -154,7 +155,7 @@ function GridGameInner() {
 
 
   return (
-    <AppShell showBack>
+    <AppShell showBack headerAction={<HowToButton game="grid" />}>
       <div className="pt-2">
         <p className="text-muted-foreground type-label">
           Grid Game · {config.word}
@@ -331,13 +332,8 @@ function SetupView({ onStart }: { onStart: (c: MatchConfig) => void }) {
   const valid = p1.trim().length > 0 && p2.trim().length > 0;
 
   return (
-    <AppShell showBack>
-      <div className="pt-2">
-        <h1 className="type-title">Grid Game</h1>
-        <p className="mt-2 text-[15px] text-muted-foreground">
-          Call your square. Don't get spelled out.
-        </p>
-      </div>
+    <AppShell showBack headerAction={<HowToButton game="grid" auto />}>
+      <GameIntro game="grid" />
 
       <div className="mt-6 space-y-5">
         <div>

@@ -345,6 +345,40 @@
   .rr-swing-ball { animation: none; opacity: 0; }
 }
 
+/* Game pictures (GameArt.tsx). Moving parts are hidden while they wait, play
+   once and hold. `--d` is the delay. With no data-play or "still" it is just
+   the finished picture. */
+@keyframes rr-art-draw {
+  0% { stroke-dashoffset: 1; opacity: 0; }
+  4% { opacity: 1; }
+  100% { stroke-dashoffset: 0; opacity: 1; }
+}
+@keyframes rr-art-pop {
+  0% { opacity: 0; transform: scale(0.4); }
+  60% { opacity: 1; transform: scale(1.12); }
+  100% { opacity: 1; transform: scale(1); }
+}
+@keyframes rr-art-fall {
+  0% { opacity: 0; transform: translateY(-110px); }
+  15% { opacity: 1; }
+  60% { transform: translateY(0); }
+  78% { transform: translateY(-14px); }
+  100% { opacity: 1; transform: translateY(0); }
+}
+@keyframes rr-art-grow {
+  0% { transform: scaleX(0); }
+  100% { transform: scaleX(1); }
+}
+.rr-art-pop { transform-box: fill-box; transform-origin: center; }
+.rr-art-grow { transform-box: fill-box; transform-origin: left center; }
+@media (prefers-reduced-motion: no-preference) {
+  .rr-art[data-play="wait"] :is(.rr-art-draw, .rr-art-pop, .rr-art-fall, .rr-art-grow) { opacity: 0; }
+  .rr-art[data-play="play"] .rr-art-draw { stroke-dasharray: 1; animation: rr-art-draw 900ms cubic-bezier(0.3, 0.6, 0.5, 1) var(--d, 0ms) both; }
+  .rr-art[data-play="play"] .rr-art-pop { animation: rr-art-pop 420ms ease-out var(--d, 0ms) both; }
+  .rr-art[data-play="play"] .rr-art-fall { animation: rr-art-fall 750ms ease-in-out var(--d, 0ms) both; }
+  .rr-art[data-play="play"] .rr-art-grow { animation: rr-art-grow 600ms ease-out var(--d, 0ms) both; }
+}
+
 /* Start menu: the cards pop out of the Start button with a quick spring and
    fold back on close. Each step change slides its content in. */
 .rr-start-panel {
