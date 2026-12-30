@@ -7,7 +7,7 @@ import { loadSharedSession, type SharedSession } from "@/lib/sessionShare";
 import { clubTitle, totalBalls } from "@/lib/practicePlan";
 import { parseChallengeScore } from "@/lib/customTests";
 import { useYardRounding } from "@/lib/yardRounding";
-import { ruleTag, shortTag } from "@/lib/shortGame";
+import { passBalls, ruleTag, shortName, shortTag } from "@/lib/shortGame";
 import { simReady } from "@/lib/simShots";
 import { saveSimMode, startSimMode } from "@/lib/simMode";
 import { SimSwitch } from "@/components/SimSwitch";
@@ -114,7 +114,7 @@ function SharedSessionPage() {
                   <div className="min-w-0 flex-1">
                     <div className="flex items-baseline justify-between gap-3">
                       <p className="type-item truncate">
-                        {b.short ? (b.short.kind === "putt" ? "Putt" : b.club) : clubTitle(b)}
+                        {b.short ? shortName({ club: b.club, short: b.short }) : clubTitle(b)}
                         {b.short
                           ? <span className="ml-1.5 font-semibold text-muted-foreground tabular-nums">{shortTag(b.short)}</span>
                           : b.random
@@ -129,7 +129,7 @@ function SharedSessionPage() {
                     {b.aid && <p className="mt-0.5 text-[13px] font-semibold text-primary">Aid: {b.aid}</p>}
                     {b.score && (
                       <p className="mt-0.5 text-[13px] font-bold text-gold">
-                        {b.balls === 1 ? "Scored: one shot" : `Scored: pass ${b.score.need} of ${b.balls}`}{ruleTag(b.score, b.short) ? `, ${ruleTag(b.score, b.short)}` : ""}{b.score.target ? `, ${b.score.target}` : ""}
+                        {b.balls === 1 ? "Scored: one shot" : `Scored: pass ${b.score.need} of ${passBalls(b)}`}{ruleTag(b.score, b.short) ? `, ${ruleTag(b.score, b.short)}` : ""}{b.score.target ? `, ${b.score.target}` : ""}
                       </p>
                     )}
                   </div>

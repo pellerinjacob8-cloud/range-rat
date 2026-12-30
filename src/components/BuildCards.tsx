@@ -5,10 +5,10 @@ import { BUILD_FOR_ME, BUILD_MYSELF } from "@/components/PracticeAreas";
 
 // Top of the Putting Green and Chipping screens: the same two ways to build a
 // session as the Practice tab.
-export function BuildCards({ onForMe, onMyself }: { onForMe: () => void; onMyself: () => void }) {
+export function BuildCards({ onForMe, onMyself, forMeSub }: { onForMe: () => void; onMyself: () => void; forMeSub?: string }) {
   return (
     <div className="grid grid-cols-2 gap-2.5">
-      {[{ ...BUILD_FOR_ME, onClick: onForMe }, { ...BUILD_MYSELF, onClick: onMyself }].map(({ label, sub, onClick }) => (
+      {[{ ...BUILD_FOR_ME, ...(forMeSub ? { sub: forMeSub } : {}), onClick: onForMe }, { ...BUILD_MYSELF, onClick: onMyself }].map(({ label, sub, onClick }) => (
         <button
           key={label}
           type="button"

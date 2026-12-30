@@ -6,22 +6,21 @@ import { ClubTile, OFF, ON, OPTION, QuizFrame, QuizTop } from "@/components/Quiz
 import { ShortTarget } from "@/components/DispersionCircle";
 import { Switch } from "@/components/ui/switch";
 import type { ChipLie } from "@/lib/drills";
-import { CHIP_CIRCLES_FT, LAG_CIRCLE_FT, LIES, MAX_SET_SIZE, ruleTag, shortTag } from "@/lib/shortGame";
+import { CHIP_CIRCLES_FT, LIES, MAX_SET_SIZE, ruleTag, shortTag } from "@/lib/shortGame";
 import {
-  DEFAULT_CIRCLE, IN_HAND, MISSES, SHORT_BALLS, SHORT_GOALS, SHORT_MINUTES, ZONES,
-  buildShortQuiz, goalInfo, loadShortQuiz, saveShortQuiz, setLabels, setsLine, shortQuizBalls, tapEachBall,
-  type PuttMiss, type ShortQuizAnswers, type ShortQuizKind, type ShortQuizSession, type ShortZone,
+  DEFAULT_CIRCLE, IN_HAND, SHORT_GOALS, SHORT_SIZES, ZONES,
+  buildShortQuiz, goalInfo, loadShortQuiz, puttParts, saveShortQuiz, setLabels, setsLine, shortQuizBalls, tapEachBall,
+  type ShortQuizAnswers, type ShortQuizKind, type ShortQuizSession, type ShortZone,
 } from "@/lib/shortQuiz";
 
 // The Putting and Chipping quiz: same pop up and steps as the Driving Range
 // quiz. It opens on the golfer's last answers.
 
 type Unit = "minutes" | "balls";
-const SIZES = { minutes: SHORT_MINUTES, balls: SHORT_BALLS };
-type Step = "size" | "lie" | "zone" | "goal" | "miss" | "result";
+type Step = "size" | "lie" | "zone" | "goal" | "result";
 const STEPS: Record<ShortQuizKind, Step[]> = {
   chip: ["size", "lie", "zone", "goal", "result"],
-  putt: ["size", "zone", "goal", "miss", "result"],
+  putt: ["size", "goal", "result"],
 };
 
 interface ShortQuizSheetProps {
@@ -93,7 +92,6 @@ function ShortQuiz({ kind, onClose, bag, handicap, onEdit, onStart }: ShortQuizS
   const [lies, setLies] = useState<ChipLie[]>(last.lies ?? []);
   const [zones, setZones] = useState<ShortZone[]>(last.zones ?? []);
   const [goal, setGoal] = useState(last.goal ?? null);
-  const [miss, setMiss] = useState<PuttMiss | null>(last.miss ?? null);
   const [radius, setRadius] = useState(last.radius ?? DEFAULT_CIRCLE);
   const [tapEach, setTapEach] = useState(!!last.tapEach);
   const [moreOpen, setMoreOpen] = useState(false);
@@ -105,16 +103,15 @@ function ShortQuiz({ kind, onClose, bag, handicap, onEdit, onStart }: ShortQuizS
     lie: lies.length > 0,
     zone: zones.length > 0,
     goal: goal !== null,
-    miss: miss !== null,
   };
   const ready = steps.every((s) => s === "result" || answered[s]);
   const answers: ShortQuizAnswers | null = ready && inHand && size && goal
-    ? { inHand, [unit]: size, zones, lies, goal, radius, ...(kind === "putt" && miss ? { miss } : {}) }
+    ? { inHand, [unit]: size, zones, lies, goal, radius }
     : null;
   const session = useMemo(
     () => (step === "result" && answers ? buildShortQuiz(kind, answers, { handicap, bag }) : null),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [step, inHand, unit, size, lies, zones, goal, miss, radius, handicap, bag],
+    [step, inHand, unit, size, lies, zones, goal, radius, handicap, bag],
   );
 
   const toggle = <T,>(list: T[], v: T): T[] => (list.includes(v) ? list.filter((x) => x !== v) : [...list, v]);
@@ -133,23 +130,19 @@ function ShortQuiz({ kind, onClose, bag, handicap, onEdit, onStart }: ShortQuizS
     then(tapEach ? { ...session, blocks: tapEachBall(session.blocks) } : session);
   };
 
-  const circle = kind === "chip"
-    ? goal === "landing" || goal === "ladder" || goal === "pressure" ? radius : undefined
-    : session?.blocks.some((b) => b.score?.radius) ? LAG_CIRCLE_FT : undefined;
+  const circle = goal === "landing" || goal === "ladder" || goal === "pressure" ? radius : undefined;
   const labels = session ? setLabels(session.blocks) : [];
-  const setBalls = session?.blocks.reduce((n, b) => n + (b.setSize ? b.balls : 0), 0) ?? 0;
   const title = {
     size: "How many balls do you have with you?",
     lie: "Where are you chipping from?",
     zone: "How far out?",
     goal: "What do you want to work on?",
-    miss: "Where do your putts usually miss?",
     result: goalInfo(kind, goal ?? "")?.session ?? "",
   }[step];
   const primary = "h-14 w-full rounded-[14px] bg-primary text-primary-foreground transition-opacity active:opacity-90 disabled:opacity-40 type-button";
   const quiet = "mt-1 h-11 w-full text-[15px] font-bold text-primary active:opacity-70";
   const allLies = LIES.every((l) => lies.includes(l.value));
-  const allZones = zones.length === ZONES[kind].length;
+  const allZones = zones.length === ZONES.length;
 
   return (
     <>
@@ -173,9 +166,9 @@ function ShortQuiz({ kind, onClose, bag, handicap, onEdit, onStart }: ShortQuizS
                 </button>
               ))}
             </div>
-            <NumberPick key={unit} label={unit === "minutes" ? "Minutes" : "Total balls"} {...SIZES[unit]} value={size} onChange={setSize} other={unit} />
+            <NumberPick key={unit} label={unit === "minutes" ? "Minutes" : "Total balls"} {...SHORT_SIZES[kind][unit]} value={size} onChange={setSize} other={unit} />
             <p className="mt-3 min-h-[22px] text-[15px] font-semibold tabular-nums" aria-live="polite">
-              {balls && inHand ? `${unit === "minutes" ? "About " : ""}${balls} balls = ${setsLine(balls, inHand)}` : ""}
+              {balls && inHand ? kind === "putt" ? (unit === "minutes" ? `About ${balls} putts` : "") : `${unit === "minutes" ? "About " : ""}${balls} balls = ${setsLine(balls, inHand)}` : ""}
             </p>
           </>
         )}
@@ -196,10 +189,10 @@ function ShortQuiz({ kind, onClose, bag, handicap, onEdit, onStart }: ShortQuizS
           <>
             <p className={cn("mt-1", CARD_SUB)}>Pick as many as you want.</p>
             <div className="mt-3 space-y-2">
-              {ZONES[kind].map((z) => (
+              {ZONES.map((z) => (
                 <PickRow key={z.value} label={z.label} sub={z.sub} on={zones.includes(z.value)} onClick={() => setZones((p) => toggle(p, z.value))} />
               ))}
-              <PickRow label="Mix" sub="All three distances" on={allZones} onClick={() => setZones(allZones ? [] : ZONES[kind].map((z) => z.value))} />
+              <PickRow label="Mix" sub="All three distances" on={allZones} onClick={() => setZones(allZones ? [] : ZONES.map((z) => z.value))} />
             </div>
           </>
         )}
@@ -212,29 +205,23 @@ function ShortQuiz({ kind, onClose, bag, handicap, onEdit, onStart }: ShortQuizS
           </div>
         )}
 
-        {step === "miss" && (
-          <>
-            <p className={cn("mt-1", CARD_SUB)}>Your session adds a few putts for it.</p>
-            <div className="mt-3 grid grid-cols-2 gap-2">
-              {MISSES.map((m) => (
-                <ClubTile key={m.value} className={m.value === "unsure" ? "col-span-2" : undefined} label={m.label} on={miss === m.value} onClick={() => setMiss(m.value)} />
-              ))}
-            </div>
-          </>
-        )}
-
         {step === "result" && session && answers && (
           <>
-            <p className="mt-2 text-[15px] font-semibold tabular-nums">
-              {setBalls > 0 ? setsLine(setBalls, answers.inHand) : ""}
-              {setBalls < session.balls ? `${setBalls > 0 ? ", then " : ""}10 in a row` : ""}
-            </p>
-            <p className={cn("tabular-nums", CARD_SUB)}>{session.balls} balls · about {session.minutes} min</p>
+            {kind === "putt" ? (
+              <p className={cn("mt-1 tabular-nums", CARD_SUB)}>
+                {goal === "streak" ? `At least ${session.balls} putts, misses add more` : `${session.balls} putts`} · about {session.minutes} min
+              </p>
+            ) : (
+              <>
+                <p className="mt-2 text-[15px] font-semibold tabular-nums">{setsLine(session.balls, answers.inHand)}</p>
+                <p className={cn("tabular-nums", CARD_SUB)}>{session.balls} balls · about {session.minutes} min</p>
+              </>
+            )}
 
-            {goal !== "contact" && (
+            {kind === "chip" && goal !== "contact" && (
               <div className="mt-3">
                 <ShortTarget radius={circle} />
-                {kind === "chip" && circle && (
+                {circle && (
                   <div className="mt-2 grid grid-cols-3 gap-1.5" role="radiogroup" aria-label="Circle size">
                     {CHIP_CIRCLES_FT.map((ft) => (
                       <button key={ft} type="button" role="radio" aria-checked={radius === ft} onClick={() => setRadius(ft)}
@@ -245,14 +232,29 @@ function ShortQuiz({ kind, onClose, bag, handicap, onEdit, onStart }: ShortQuizS
                   </div>
                 )}
                 <p className="mt-2 text-center text-[13px] font-semibold text-muted-foreground">
-                  {kind === "chip"
-                    ? circle ? `Hit = inside ${circle} ft` : "Hit = chip and one putt"
-                    : !circle ? "Hit = holed"
-                    : session.blocks.some((b) => b.score && !b.score.radius) ? `Hit = holed. From 20 ft out, inside ${LAG_CIRCLE_FT} ft.` : `Hit = inside ${LAG_CIRCLE_FT} ft`}
+                  {circle ? `Hit = inside ${circle} ft` : "Hit = chip and one putt"}
                 </p>
               </div>
             )}
 
+            {kind === "putt" ? (
+              <ol className="mt-3 divide-y divide-border rounded-[14px] border border-border bg-card">
+                {puttParts(session.blocks).map((p) => (
+                  <li key={p.label} className="flex items-start gap-3 px-3.5 py-2.5">
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-gold type-tag">{p.label}</span>
+                      <span className="block type-item">{p.name}</span>
+                      <span className="mt-0.5 block text-[13px] leading-snug text-foreground/80">{p.how}</span>
+                      <span className={cn("mt-0.5 block tabular-nums", CARD_SUB)}>{p.line}</span>
+                    </span>
+                    <span className="shrink-0 pt-3 text-right">
+                      <span className="font-stats text-[22px] leading-none tabular-nums text-primary">{p.balls}{p.streak ? "+" : ""}</span>
+                      <span className="ml-1 text-[13px] text-muted-foreground">putts</span>
+                    </span>
+                  </li>
+                ))}
+              </ol>
+            ) : (
             <ul className="mt-3 divide-y divide-border rounded-[14px] border border-border bg-card">
               {session.blocks.map((b, i) => (
                 <li key={b.id} className="flex items-center gap-3 px-3.5 py-2.5">
@@ -261,9 +263,9 @@ function ShortQuiz({ kind, onClose, bag, handicap, onEdit, onStart }: ShortQuizS
                     <span className="block type-item">{shortTag(b.short!)}</span>
                     <span className={cn("block tabular-nums", CARD_SUB)}>
                       {[
-                        kind === "chip" ? b.club : null,
-                        b.score?.streak ? ruleTag(b.score, b.short) : b.score ? `${ruleTag(b.score, b.short)}, pass ${b.score.need} of ${b.balls}` : "No score",
-                      ].filter(Boolean).join(" · ")}
+                        b.club,
+                        b.score ? `${ruleTag(b.score, b.short)}, pass ${b.score.need} of ${b.balls}` : "No score",
+                      ].join(" · ")}
                     </span>
                   </span>
                   <span className="shrink-0 text-right">
@@ -273,6 +275,7 @@ function ShortQuiz({ kind, onClose, bag, handicap, onEdit, onStart }: ShortQuizS
                 </li>
               ))}
             </ul>
+            )}
           </>
         )}
       </div>

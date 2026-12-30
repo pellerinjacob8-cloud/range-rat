@@ -20,7 +20,7 @@ import { BallSlots } from "@/components/BallSlots";
 import { loadRunMode, saveRunMode, type RunMode } from "@/lib/runMode";
 import { mixShotAt, targetAt, targetsFor } from "@/lib/randomTargets";
 import { useYardRounding } from "@/lib/yardRounding";
-import { breakLabel, distUnit, hitRule, hitWord, lieLabel, ruleTag, setsOf, shortGuide, shortTag } from "@/lib/shortGame";
+import { distLabel, breakLabel, distUnit, hitRule, hitWord, lieLabel, ruleTag, setsOf, shortGuide, shortTag } from "@/lib/shortGame";
 import { alignShots, isFairwayBlock, isSimBlock, shotLine, simRadius, simReady, type BallShots, type BlockShots, type SimShot } from "@/lib/simShots";
 import { FairwayStrip } from "@/components/DispersionCircle";
 import { SimShotEntry } from "@/components/SimEntry";
@@ -133,7 +133,12 @@ export function BlockSessionView({ blocks, index, onIndexChange, taps, onTapsCha
   // Blocks moved past stay done after a Back, so ending there keeps their balls.
   const checkedIds = checked ?? [];
   // A block with sets can be skipped, so passing it isn't enough: its sets must be in.
-  const setsIn = (b: PracticeBlock) => !setsOf(b).length || (taps?.[b.id] ?? "").length >= b.balls;
+  // In a session with sets, blocks tapped ball by ball work the same way.
+  const setSession = blocks.some((b) => setsOf(b).length > 0);
+  const setsIn = (b: PracticeBlock) => {
+    if (setsOf(b).length) return (taps?.[b.id] ?? "").length >= b.balls;
+    return !setSession || !b.score || !!tallyOf(b, taps?.[b.id])?.done;
+  };
   const doneSet = new Set([...checkedIds, ...blocks.slice(0, safeIndex).filter(setsIn).map((b) => b.id)]);
   // Blocks with no taps to read ask for the balls hit in the End pop up.
   const asksBalls = !!block && !block.score && !block.random && sets.length === 0 && block.unit === "balls" && block.balls > 0;
@@ -152,6 +157,12 @@ export function BlockSessionView({ blocks, index, onIndexChange, taps, onTapsCha
   const short = block?.short;
   const rule = block ? hitRule(block.score, short) : null;
   const guide = short ? shortGuide(short, block.score) : null;
+  // Ladder: one putt from each foot, so the distance moves with every tap.
+  const rungs = short?.ladder && tally ? tally.balls : 0;
+  const ladderRun = rungs ? Math.floor(Math.min(blockTaps.length, block.balls - 1) / rungs) : 0;
+  const ladderTaps = rungs ? blockTaps.slice(ladderRun * rungs, (ladderRun + 1) * rungs) : "";
+  const ladderRuns = rungs ? Math.ceil(block.balls / rungs) : 0;
+  const shownFt = !short ? "" : !short.ladder ? String(short.dist) : rungs ? String(Math.min(ladderTaps.length + 1, rungs)) : `1 to ${short.ladder}`;
   const [, roundYds] = useYardRounding();
   // Random block: a new target every ball. Scored blocks move on with each
   // Hit or Miss; unscored ones keep an "s" per shot on the same taps string.
@@ -308,7 +319,9 @@ export function BlockSessionView({ blocks, index, onIndexChange, taps, onTapsCha
     }
     else if (isLast) onFinish(total);
     else {
-      onCheckedChange?.(blocks.filter((b) => doneSet.has(b.id) || b.id === block.id).map((b) => b.id));
+      // Sets fill in with this same tap, so only blocks tapped ball by ball are looked at here.
+      const passedOver = sets.length === 0 && !setsIn(block);
+      onCheckedChange?.(blocks.filter((b) => doneSet.has(b.id) || (b.id === block.id && !passedOver)).map((b) => b.id));
       onIndexChange(safeIndex + 1);
     }
   };
@@ -357,8 +370,10 @@ export function BlockSessionView({ blocks, index, onIndexChange, taps, onTapsCha
     );
   }
 
-  // Set screens keep the Tip beside Details, so the score row stays in view.
-  const tipByDetails = sets.length > 0 && !!guide && !!block.detail;
+  // Set screens and named drills are tighter, with the Tip beside Details, so
+  // the score row stays in view.
+  const compact = sets.length > 0 || !!short?.name;
+  const tipByDetails = compact && !!guide && !!block.detail;
 
   return (
     <AppShell showBack onBack={() => setEndOpen(true)} hideTabBar>
@@ -366,7 +381,7 @@ export function BlockSessionView({ blocks, index, onIndexChange, taps, onTapsCha
         {toggles}
         {/* Progress */}
         <div className="flex items-center justify-between text-[13px] font-bold tabular-nums text-muted-foreground">
-          <span>{sets.length > 0 ? `Set ${setsBefore + setAt + 1} of ${setsTotal}` : setsTotal > 0 ? `Block ${safeIndex + 1} of ${total}` : `${safeIndex + 1} of ${total}`}</span>
+          <span>{short?.name ? `Drill ${safeIndex + 1} of ${total}${sets.length > 1 ? ` · Set ${setAt + 1} of ${sets.length}` : ""}` : sets.length > 0 ? `Set ${setsBefore + setAt + 1} of ${setsTotal}` : setsTotal > 0 ? `Block ${safeIndex + 1} of ${total}` : `${safeIndex + 1} of ${total}`}</span>
           <span>{ballsHit} {ballsHit === 1 ? "ball" : "balls"}</span>
         </div>
         <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-muted">
@@ -374,7 +389,7 @@ export function BlockSessionView({ blocks, index, onIndexChange, taps, onTapsCha
         </div>
 
         {/* Block: club, balls, one line */}
-        <div key={block.id} className={cn("flex flex-1 flex-col items-center justify-center px-2 text-center animate-in fade-in duration-300", sets.length > 0 ? "py-4" : "py-8")}>
+        <div key={block.id} className={cn("flex flex-1 flex-col items-center justify-center px-2 text-center animate-in fade-in duration-300", compact ? "py-4" : "py-8")}>
           <div className="flex items-center gap-2">
             <p className="text-gold type-label">{block.section}</p>
             {block.forYou && (
@@ -388,11 +403,11 @@ export function BlockSessionView({ blocks, index, onIndexChange, taps, onTapsCha
               Blocks with no target (Any club, putter) show the club big instead. */}
           {short ? (
             <>
-              <h1 className={cn("mt-2 font-stats leading-none tabular-nums text-foreground", sets.length > 0 ? "text-[80px]" : "text-[96px]")}>
-                {short.dist}<span className="ml-1.5 text-[40px] text-muted-foreground">{distUnit(short.kind)}</span>
+              <h1 className={cn("mt-2 font-stats leading-none tabular-nums text-foreground", compact ? "text-[80px]" : "text-[96px]")}>
+                {shownFt}<span className="ml-1.5 text-[40px] text-muted-foreground">{distUnit(short.kind)}</span>
               </h1>
               <p className="mt-1 type-card text-primary">
-                {short.kind === "putt" ? breakLabel(short.brk) : [shownClub, lieLabel(short.lie)].filter(Boolean).join(" · ")}
+                {short.name ?? (short.kind === "putt" ? breakLabel(short.brk) : [shownClub, lieLabel(short.lie)].filter(Boolean).join(" · "))}
               </p>
             </>
           ) : random && shownYards !== undefined ? (
@@ -479,7 +494,7 @@ export function BlockSessionView({ blocks, index, onIndexChange, taps, onTapsCha
               </div>
               {tally && (
                 <p className="mt-3 text-[13px] font-semibold tabular-nums text-muted-foreground" aria-live="polite">
-                  {soFarSets.of > 0 && <span className="block text-[17px] text-foreground">{soFarSets.good} of {soFarSets.of} good so far</span>}
+                  {soFarSets.of > 0 && !short?.name && <span className="block text-[17px] text-foreground">{soFarSets.good} of {soFarSets.of} good so far</span>}
                   From here: {tally.hits} of {tally.balls}, {tally.status === "passed" ? "passed" : `need ${tally.need}`}
                 </p>
               )}
@@ -499,12 +514,17 @@ export function BlockSessionView({ blocks, index, onIndexChange, taps, onTapsCha
             </>
           ) : tally ? (
             <>
-              <p className="mt-4 font-stats text-[56px] leading-none tabular-nums text-foreground">
-                {tally.hits}<span className="text-[28px] text-muted-foreground"> {block.score?.streak ? "in a row" : `of ${tally.balls}${short?.kind === "putt" ? ` ${ruleTag(block.score, short)}` : ""}`}</span>
+              <p className={cn("font-stats text-[56px] leading-none tabular-nums text-foreground", compact ? "mt-2" : "mt-4")}>
+                {rungs ? [...ladderTaps].filter((c) => c === "h").length : tally.hits}<span className="text-[28px] text-muted-foreground"> {block.score?.streak ? "in a row" : `of ${tally.balls}${short?.kind === "putt" ? ` ${ruleTag(block.score, short)}` : ""}`}</span>
               </p>
               <div className="mt-3 w-full">
-                <BallSlots taps={block.score?.streak ? "h".repeat(tally.hits) : blockTaps} balls={tally.balls} need={tally.need} />
+                <BallSlots taps={block.score?.streak ? "h".repeat(tally.hits) : rungs ? ladderTaps : blockTaps} balls={tally.balls} need={tally.need} />
               </div>
+              {ladderRuns > 1 && (
+                <p className="mt-2 text-[13px] font-semibold tabular-nums text-muted-foreground">
+                  Run {ladderRun + 1} of {ladderRuns}{blockTaps.length >= rungs ? ` · best run ${tally.hits} of ${rungs}` : ""}
+                </p>
+              )}
               {block.score?.streak && (tally.putts ?? 0) > 0 && (
                 <p className="mt-2 text-[13px] font-semibold tabular-nums text-muted-foreground">
                   {tally.putts} putts · best run {tally.best}
@@ -551,7 +571,7 @@ export function BlockSessionView({ blocks, index, onIndexChange, taps, onTapsCha
             </>
           )}
 
-          <p className={cn("max-w-[320px] text-[17px] font-semibold leading-snug text-foreground", sets.length > 0 ? "mt-3" : tally ? "mt-5" : "mt-7")}>{block.cue}</p>
+          <p className={cn("max-w-[320px] text-[17px] font-semibold leading-snug text-foreground", compact ? "mt-3" : tally ? "mt-5" : "mt-7")}>{block.cue}</p>
           {block.score?.target && (
             <p className="mt-2 inline-flex items-center gap-1.5 text-[15px] font-semibold text-gold">
               <Target className="h-4 w-4" /> {block.score.target}
@@ -561,7 +581,7 @@ export function BlockSessionView({ blocks, index, onIndexChange, taps, onTapsCha
           {/* Why and Good sit in a closed Details dropdown, so the screen
               leads with the distance, the break and the ball boxes. */}
           {guide && (
-            <div className={cn("w-full max-w-[340px]", sets.length > 0 ? "mt-1" : "mt-3")}>
+            <div className={cn("w-full max-w-[340px]", compact ? "mt-1" : "mt-3")}>
               <div className="flex items-center justify-center">
                 <button
                   type="button"
@@ -608,7 +628,7 @@ export function BlockSessionView({ blocks, index, onIndexChange, taps, onTapsCha
         </div>
 
         {/* Controls, in thumb reach */}
-        <div className={cn("space-y-2", sets.length > 0 ? "sticky bottom-0 z-10 bg-background pt-2 pb-[max(0.25rem,env(safe-area-inset-bottom))]" : "pb-[max(1rem,env(safe-area-inset-bottom))]")}>
+        <div className={cn("space-y-2", compact ? "sticky bottom-0 z-10 bg-background pt-2 pb-[max(0.25rem,env(safe-area-inset-bottom))]" : "pb-[max(1rem,env(safe-area-inset-bottom))]")}>
           {tally && simMode && !sim && isSimBlock(block) && (
             <p className="text-center text-[13px] text-muted-foreground">No target yardage here, so this block uses Hit and Miss.</p>
           )}
@@ -630,7 +650,7 @@ export function BlockSessionView({ blocks, index, onIndexChange, taps, onTapsCha
                   <button type="button" onClick={changeLastSet} className="h-9 px-2 font-bold text-primary active:opacity-70">Change</button>
                 </p>
               )}
-              <p id="set-good" className="mb-2 text-center type-item">How many were good?</p>
+              <p id="set-good" className="mb-2 text-center type-item">{short?.gate ? "How many went through the gate?" : "How many were good?"}</p>
               <div
                 role="radiogroup"
                 aria-labelledby="set-good"
@@ -680,7 +700,7 @@ export function BlockSessionView({ blocks, index, onIndexChange, taps, onTapsCha
             type="button"
             onClick={sets.length > 0 ? nextSet : moreShots ? nextShot : next}
             disabled={sets.length > 0 && !!tally && setGood === null}
-            className={cn("w-full rounded-[14px] bg-primary text-primary-foreground transition-opacity active:opacity-90 disabled:opacity-40 type-button", sets.length > 0 ? "h-14" : "h-16")}
+            className={cn("w-full rounded-[14px] bg-primary text-primary-foreground transition-opacity active:opacity-90 disabled:opacity-40 type-button", compact ? "h-14" : "h-16")}
           >
             {sets.length > 0 && !(isLast && setAt === sets.length - 1) ? "Next set" : moreShots ? "Next shot" : isLast ? "Finish" : "Next"}
           </button>
@@ -915,8 +935,8 @@ function ChecklistView({
                   </span>
                   <span className="min-w-0 flex-1">
                     <span className="flex items-baseline gap-2">
-                      <span className={cn("truncate type-item", isDone && "text-muted-foreground line-through decoration-2")}>
-                        {b.short ? shortTag(b.short) : b.random ? (b.random.mode === "mix" ? "Club and yardage" : b.random.mode === "club" ? `${b.club}, random` : "Random") : b.altClub ? `${b.club} or ${b.altClub}` : clubTitle(b)}
+                      <span className={cn("type-item", !b.short?.name && "truncate", isDone && "text-muted-foreground line-through decoration-2")}>
+                        {b.short ? (b.short.name ? (b.short.ladder ? b.short.name : `${b.short.name}, ${distLabel(b.short)}`) : shortTag(b.short)) : b.random ? (b.random.mode === "mix" ? "Club and yardage" : b.random.mode === "club" ? `${b.club}, random` : "Random") : b.altClub ? `${b.club} or ${b.altClub}` : clubTitle(b)}
                       </span>
                       <span className="shrink-0 text-[13px] font-semibold tabular-nums text-muted-foreground">
                         {b.balls} {b.unit === "balls" ? (b.balls === 1 ? "ball" : "balls") : b.unit}
