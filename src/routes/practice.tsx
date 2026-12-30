@@ -2024,7 +2024,7 @@ function PuttingBuilder({
         </div>
 
         <div className="space-y-2.5">
-          <BuildCards onForMe={onQuiz} onMyself={onMyself} />
+          <BuildCards onForMe={onQuiz} onMyself={onMyself} forMeSub="Three questions, done" />
           <MoreOptionsRow sub="Short, medium, long and mixed stations" open={moreOpen} onToggle={() => setMoreOpen((o) => !o)} />
         </div>
 

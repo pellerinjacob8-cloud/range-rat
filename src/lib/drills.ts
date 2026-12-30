@@ -90,6 +90,10 @@ export interface ShortSpec {
   dist: number;
   brk?: PuttBreak;
   lie?: ChipLie; // chips only; none means any lie
+  // Named putting drills from the Putting quiz
+  name?: string;   // "Gate Drill", shown in place of "Putt"
+  gate?: true;     // Hit = the ball rolls through two tees
+  ladder?: number; // one putt from every foot, 1 up to this, then start again. The best run is the score.
 }
 
 // A random block. "yardage" shows only a number (golfer picks the club);

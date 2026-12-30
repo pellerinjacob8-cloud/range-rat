@@ -1,6 +1,6 @@
 import type { PracticeBlock } from "./practicePlan";
 import { FINAL_TEST, FINAL_TEST_ID } from "./drills";
-import { setsOf, shortTitle } from "./shortGame";
+import { setsOf, shortTitle, passBalls } from "./shortGame";
 import type { PracticeArea } from "./areas";
 import { alignShots, isSimBlock, parseSimShots, type BlockShots, type SimShot } from "./simShots";
 
@@ -31,6 +31,8 @@ export interface BlockTally {
   putts?: number;
 }
 
+const holed = (t: string) => [...t].filter((c) => c === "h").length;
+
 function runs(t: string): { current: number; best: number } {
   let current = 0, best = 0;
   for (const c of t) {
@@ -57,7 +59,24 @@ export function tallyOf(block: PracticeBlock, taps: string | undefined): BlockTa
       putts: t.length,
     };
   }
-  const hits = [...t].filter((c) => c === "h").length;
+  // Ladder: every run up the ladder is its own score, and the best one counts.
+  if (block.short?.ladder) {
+    const size = passBalls(block);
+    const pass = Math.min(need, size);
+    let best = "";
+    for (let i = 0; i < t.length; i += size) {
+      const run = t.slice(i, i + size);
+      if (holed(run) > holed(best) || (holed(run) === holed(best) && run.length > best.length)) best = run;
+    }
+    const hits = holed(best);
+    const done = t.length >= balls;
+    return {
+      hits, misses: best.length - hits, balls: size, need: pass,
+      status: !done ? "open" : hits >= pass ? "passed" : "missed",
+      done,
+    };
+  }
+  const hits = holed(t);
   const misses = t.length - hits;
   const done = hits + misses >= balls;
   const status = !done ? "open" : hits >= need ? "passed" : "missed";

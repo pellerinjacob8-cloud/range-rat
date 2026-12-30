@@ -8,7 +8,7 @@ import {
 } from "@/lib/favorites";
 import { useAuth } from "@/context/AuthContext";
 import { ProModal } from "@/components/ProModal";
-import { CANONICAL_CLUBS, DEFAULT_FAIRWAY, DRILLS_BY_GOAL, GOALS, type ChipLie, type ClubGroup, type PuttBreak, type RandomClub, type SessionDrill } from "@/lib/drills";
+import { CANONICAL_CLUBS, DEFAULT_FAIRWAY, DRILLS_BY_GOAL, GOALS, type ChipLie, type ClubGroup, type PuttBreak, type RandomClub, type SessionDrill, type ShortSpec } from "@/lib/drills";
 import {
   BREAKS, CHIP_CHIPS_YDS, CHIP_CIRCLES_FT, LAG_CIRCLE_FT, LIES, PUTT_CHIPS_FT, clampShort, distUnit, lieLabel, sectionForShort, setsOf, shortTag,
 } from "@/lib/shortGame";
@@ -282,11 +282,29 @@ function wedgePickOf(b: BuilderBlock): Pick<SessionDrill, "wedges" | "wedgeGroup
   return { wedges, ...(wedgeGroup ? { wedgeGroup } : {}) };
 }
 
+// A named putting drill keeps its name, gate or ladder until its distance,
+// break or what counts as a hit is changed. Then it's a normal putt.
+function namedDrillOf(b: BlockValue & Pick<BuilderBlock, "orig">): Partial<ShortSpec> | null {
+  const short = b.orig?.drill.short;
+  if (!short?.name || b.kind !== short.kind) return null;
+  const was = JSON.parse(b.orig!.value) as BlockValue;
+  if (b.dist !== was.dist || b.brk !== was.brk || b.lag !== was.lag || b.streak !== was.streak || b.scored !== was.scored) return null;
+  // "Make 10 in a Row" can't be called that with another count
+  if (b.streak && b.balls !== was.balls) return null;
+  return { name: short.name, ...(short.gate ? { gate: true as const } : {}), ...(short.ladder ? { ladder: short.ladder } : {}) };
+}
+
+// A ladder is passed on one run, so more balls means more runs, not a higher mark.
+function ladderNeed(b: BlockValue & Pick<BuilderBlock, "orig">, ladder: number): number {
+  const was = b.orig?.drill;
+  return Math.min(ladder, was?.score && b.balls !== was.balls ? was.score.need : needFor(b));
+}
+
 function toDrills(blocks: BuilderBlock[], clubs: ClubOption[]): SessionDrill[] {
   return blocks.map((b): SessionDrill => {
     if (b.orig && valueKey(b) === b.orig.value) {
       // Unchanged since it was loaded: keep the saved block.
-      return b.orig.drill;
+      return b.orig.drill.id && b.orig.drill.id !== b.key ? { ...b.orig.drill, id: b.key } : b.orig.drill;
     }
     const base = {
       id: b.key,
@@ -300,14 +318,15 @@ function toDrills(blocks: BuilderBlock[], clubs: ClubOption[]): SessionDrill[] {
     const target = b.target.trim() ? { target: b.target.trim() } : {};
     if (b.kind !== "full") {
       const kind = b.kind;
+      const named = namedDrillOf(b);
       const radius = kind === "putt" ? (b.lag && !b.streak ? LAG_CIRCLE_FT : undefined) : b.updown ? undefined : b.chipCircle;
       return {
         ...base,
         club: kind === "putt" ? "Putter" : b.club || ANY_CLUB,
-        short: { kind, dist: clampShort(kind, b.dist), ...(kind === "putt" ? { brk: b.brk } : b.lie ? { lie: b.lie } : {}) },
+        short: { kind, dist: clampShort(kind, b.dist), ...(kind === "putt" ? { brk: b.brk } : b.lie ? { lie: b.lie } : {}), ...(named ?? {}) },
         ...(b.setSize && !(b.scored && (b.oneShot || isStreak(b))) ? { setSize: b.setSize } : {}),
         ...(b.scored
-          ? { score: { need: needFor(b), ...target, ...(radius ? { radius } : {}), ...(kind === "chip" && b.updown ? { updown: true } : {}), ...(isStreak(b) ? { streak: true } : {}) } }
+          ? { score: { need: named?.ladder ? ladderNeed(b, named.ladder) : needFor(b), ...target, ...(radius ? { radius } : {}), ...(kind === "chip" && b.updown ? { updown: true } : {}), ...(isStreak(b) ? { streak: true } : {}) } }
           : {}),
       };
     }
@@ -582,7 +601,7 @@ function CustomSessionBuilderPage() {
       if (i < 0) return prev;
       const next = [...prev];
       // The copy is a new block, so it never reuses the saved block it came from.
-      next.splice(i + 1, 0, { ...prev[i], key: copyKey, orig: undefined });
+      next.splice(i + 1, 0, { ...prev[i], key: copyKey, orig: prev[i].orig?.drill.short?.name ? prev[i].orig : undefined });
       return next;
     });
     setNewestKey(copyKey);
@@ -1220,6 +1239,7 @@ function BlockRows({
   const target = hasTarget(value, clubs);
   const options = value.kind === "chip" ? chipOptions(value, clubs) : optionsFor(value, clubs);
 
+  const drill = namedDrillOf(value);
   const rows: { key: RowKey; label: string; now: string; body: React.ReactNode }[] = [];
   if (value.kind === "chip" || (value.kind === "full" && !value.random)) {
     rows.push({
@@ -1247,7 +1267,7 @@ function BlockRows({
     rows.push({
       key: "distance",
       label: "Distance",
-      now: `${value.dist} ${distUnit(value.kind)}`,
+      now: drill?.ladder ? `1 to ${drill.ladder} ft` : `${value.dist} ${distUnit(value.kind)}`,
       body: <ShortDistance kind={value.kind} dist={value.dist} onChange={onChange} />,
     });
   }
@@ -1293,7 +1313,7 @@ function BlockRows({
   rows.push({
     key: "scoring",
     label: "Scoring",
-    now: !scored ? "Off" : oneShot ? "One shot" : isStreak(value) ? "In a row" : `Pass ${needFor(value)} of ${value.balls}`,
+    now: !scored ? "Off" : oneShot ? "One shot" : isStreak(value) ? "In a row" : drill?.ladder ? `Pass ${ladderNeed(value, drill.ladder)} of ${drill.ladder}` : `Pass ${needFor(value)} of ${value.balls}`,
     body: (
       // On a test there's no switch above, so the first field drops its line.
       <div className={cn(forceScored && "[&>div>:first-child]:mt-0 [&>div>:first-child]:border-t-0 [&>div>:first-child]:pt-0")}>
@@ -1307,7 +1327,7 @@ function BlockRows({
       key: "aim",
       label: value.kind !== "full" ? "Counts as a hit" : fairway ? "Fairway" : "Target circle",
       now: value.kind === "putt"
-        ? value.streak ? `${value.balls} in a row` : value.lag ? `Inside ${LAG_CIRCLE_FT} ft` : "Holed"
+        ? drill?.gate ? "Through the gate" : value.streak ? `${value.balls} in a row` : value.lag ? `Inside ${LAG_CIRCLE_FT} ft` : "Holed"
         : value.kind === "chip"
           ? value.updown ? "Up and down" : `Inside ${value.chipCircle} ft`
           : fairway
@@ -1615,9 +1635,9 @@ function BlockCard({
             <span className="w-5 shrink-0 text-center font-stats text-[17px] text-muted-foreground">{index + 1}</span>
             {block.kind !== "full" ? (
               <span className="min-w-0">
-                <span className="block truncate type-item">{block.kind === "putt" ? "Putt" : block.club || ANY_CLUB}</span>
+                <span className={cn("block type-item", namedDrillOf(block) ? "leading-snug" : "truncate")}>{namedDrillOf(block)?.name ?? (block.kind === "putt" ? "Putt" : block.club || ANY_CLUB)}</span>
                 <span className="block leading-snug text-[13px] font-semibold tabular-nums text-muted-foreground">
-                  {shortTag({ kind: block.kind, dist: block.dist, ...(block.kind === "putt" ? { brk: block.brk } : { lie: block.lie }) })}
+                  {shortTag({ kind: block.kind, dist: block.dist, ...(block.kind === "putt" ? { brk: block.brk } : { lie: block.lie }), ...(namedDrillOf(block) ?? {}) })}
                 </span>
               </span>
             ) : block.random ? (

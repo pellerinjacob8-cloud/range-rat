@@ -49,10 +49,10 @@ export function splitSets(balls: number, size: number): number[] {
   return out;
 }
 
-// The sets of a block scored by the set, or none. In a row blocks need every
-// ball in order, so they always go ball by ball.
+// The sets of a block scored by the set, or none. In a row and ladder blocks
+// need every ball in order, so they always go ball by ball.
 export function setsOf(b: { balls: number; short?: ShortSpec; setSize?: number; score?: BlockScore }): number[] {
-  return b.short && b.setSize && !b.score?.streak ? splitSets(b.balls, b.setSize) : [];
+  return b.short && b.setSize && !b.score?.streak && !b.short.ladder ? splitSets(b.balls, b.setSize) : [];
 }
 
 export function breakLabel(brk: PuttBreak | undefined): string {
@@ -71,6 +71,7 @@ export function distUnit(kind: ShortKind): string {
 
 // "12 ft" or "15 yds"
 export function distLabel(s: ShortSpec): string {
+  if (s.ladder) return `1 to ${s.ladder} ft`;
   return `${s.dist} ${distUnit(s.kind)}`;
 }
 
@@ -79,6 +80,18 @@ export function shortTag(s: ShortSpec): string {
   const extra = s.kind === "putt" ? (s.brk && s.brk !== "straight" ? breakLabel(s.brk) : null) : lieLabel(s.lie);
   return extra ? `${distLabel(s)} · ${extra}` : distLabel(s);
 }
+
+// What a block is called in a list: its drill name, "Putt", or the chipping club.
+export function shortName(b: { club: string; short: ShortSpec }): string {
+  return b.short.name ?? (b.short.kind === "putt" ? "Putt" : b.club);
+}
+
+// Balls the pass mark is out of: one run on a ladder, else the whole block.
+export function passBalls(b: { balls: number; short?: ShortSpec }): number {
+  return b.short?.ladder ? Math.min(b.short.ladder, b.balls) : b.balls;
+}
+
+export const MAX_LADDER_FT = 10;
 
 // A stored putting or chipping spec, checked, or null.
 export function cleanShort(raw: unknown): { short: ShortSpec } | null {
@@ -89,7 +102,14 @@ export function cleanShort(raw: unknown): { short: ShortSpec } | null {
   const kind = r.kind as ShortKind;
   const brk = kind === "putt" && BREAKS.some((b) => b.value === r.brk) ? (r.brk as PuttBreak) : undefined;
   const lie = kind === "chip" ? LIES.find((l) => l.value === r.lie)?.value : undefined;
-  return { short: { kind, dist: clampShort(kind, r.dist), ...(brk ? { brk } : {}), ...(lie ? { lie } : {}) } };
+  const name = typeof r.name === "string" ? r.name.trim().slice(0, 40) : "";
+  const ladder = kind === "putt" && typeof r.ladder === "number" && Number.isInteger(r.ladder) && r.ladder >= 2 && r.ladder <= MAX_LADDER_FT ? r.ladder : undefined;
+  return {
+    short: {
+      kind, dist: clampShort(kind, r.dist), ...(brk ? { brk } : {}), ...(lie ? { lie } : {}),
+      ...(name ? { name } : {}), ...(kind === "putt" && r.gate === true ? { gate: true as const } : {}), ...(ladder ? { ladder } : {}),
+    },
+  };
 }
 
 // What counts as a hit, said the same way everywhere.
@@ -98,6 +118,7 @@ export function hitRule(score: BlockScore | undefined, short: ShortSpec | undefi
   if (!score) return null;
   if (score.streak) return `${score.need} in a row. A miss starts it over.`;
   if (short) {
+    if (short.gate) return "Hit = through the gate";
     if (score.updown) return "Hit = up and down";
     if (score.radius) return `Hit = inside ${score.radius} ft`;
     return short.kind === "putt" ? "Hit = holed" : null;
@@ -117,13 +138,16 @@ export function ruleTag(score: BlockScore | undefined, short: ShortSpec | undefi
 
 // The word on the Hit button.
 export function hitWord(score: BlockScore | undefined, short: ShortSpec | undefined): string {
+  if (short?.gate) return "Through";
   if (short?.kind === "putt" && !score?.radius) return "Made";
   if (score?.updown) return "Saved";
   return "Hit";
 }
 
-// Title for a block in results and history: "6 ft putt", "20 ft lag", "15 yd chip".
+// Title for a block in results and history: "6 ft putt", "20 ft lag", "15 yd chip",
+// "Gate Drill", "Pressure Test, 4 ft putt".
 export function shortTitle(s: ShortSpec, score?: BlockScore): string {
+  if (s.name) return s.gate || s.ladder || score?.streak ? s.name : `${s.name}, ${shortTitle({ ...s, name: undefined }, score)}`;
   if (s.kind === "putt") return `${s.dist} ft ${score?.radius ? "lag" : "putt"}`;
   return `${s.dist} yd ${score?.updown ? "up and down" : "chip"}`;
 }
@@ -136,6 +160,24 @@ export function sectionForShort(kind: ShortKind): string {
 // runner so a list of blocks reads like a lesson, not a chore.
 export function shortGuide(s: ShortSpec, score?: BlockScore): { why: string; good: string } {
   if (s.kind === "putt") {
+    if (s.gate) {
+      return {
+        why: "On a short putt, where the face points at impact decides almost everything.",
+        good: "Clean through the tees without a touch. Then it has a chance to drop.",
+      };
+    }
+    if (s.ladder) {
+      return {
+        why: "These are the putts that save a score. Stepping back shows you where they stop feeling easy.",
+        good: "Automatic from 1 to 3 ft, then the same stroke from 4, 5 and 6.",
+      };
+    }
+    if (s.name && !score) {
+      return {
+        why: "Every green rolls a little different. Learn today's speed before you keep score.",
+        good: "By the last few, each ball stops about where you pictured it.",
+      };
+    }
     if (score?.streak) {
       return {
         why: "Short putts feel easy until one counts. This puts a little pressure on every stroke.",

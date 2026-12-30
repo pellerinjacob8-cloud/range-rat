@@ -5,7 +5,7 @@ import type { SessionDrill } from "@/lib/drills";
 import { clubTitle } from "@/lib/practicePlan";
 import { loadRunMode, saveRunMode, type RunMode } from "@/lib/runMode";
 import { useYardRounding } from "@/lib/yardRounding";
-import { ruleTag, shortTag } from "@/lib/shortGame";
+import { passBalls, ruleTag, shortName, shortTag } from "@/lib/shortGame";
 
 // Two ways to start a session: Guided (one block at a time) or Checklist
 // (the whole session on one screen). The last choice is filled in.
@@ -62,7 +62,7 @@ export function BlockList({ drills }: { drills: SessionDrill[] }) {
                 <div className="min-w-0 flex-1">
                   <div className="flex items-baseline justify-between gap-2">
                     <p className="truncate type-item">
-                      {d.short ? (d.short.kind === "putt" ? "Putt" : d.club) : clubTitle(d)}
+                      {d.short ? shortName({ club: d.club, short: d.short }) : clubTitle(d)}
                       {d.short
                         ? <span className="font-semibold text-muted-foreground"> · {shortTag(d.short)}</span>
                         : d.random
@@ -77,7 +77,7 @@ export function BlockList({ drills }: { drills: SessionDrill[] }) {
                   {d.score && (
                     <p className="mt-0.5 inline-flex items-center gap-1 text-[13px] font-bold text-gold">
                       <Target className="h-3 w-3" />
-                      {oneShot ? "One shot" : `Pass ${d.score.need} of ${d.balls}`}
+                      {oneShot ? "One shot" : `Pass ${d.score.need} of ${passBalls(d)}`}
                       {ruleTag(d.score, d.short) ? ` · ${ruleTag(d.score, d.short)}` : ""}
                       {d.score.target ? ` · ${d.score.target}` : ""}
                     </p>
