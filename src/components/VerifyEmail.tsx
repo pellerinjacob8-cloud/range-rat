@@ -51,7 +51,7 @@ export function VerifyEmailPanel({ className }: { className?: string }) {
             className="h-11 min-w-0 flex-1 rounded-[12px] border border-border bg-background px-3 text-[16px] outline-none focus:border-primary"
           />
           <button type="submit" disabled={busy || !input.trim()} className="h-11 shrink-0 rounded-[12px] bg-primary px-4 text-primary-foreground disabled:opacity-40 type-chip">
-            {busy ? "Saving" : "Save"}
+            {busy ? "Saving…" : "Save"}
           </button>
         </form>
       ) : (
@@ -61,7 +61,7 @@ export function VerifyEmailPanel({ className }: { className?: string }) {
           </p>
           <div className="mt-3 flex items-center gap-4">
             <button type="button" onClick={() => run(sendVerifyEmail)} disabled={busy} className="h-10 rounded-[12px] bg-primary px-4 text-primary-foreground disabled:opacity-40 type-chip">
-              {busy ? "Sending" : "Resend email"}
+              {busy ? "Sending…" : "Resend email"}
             </button>
             <button type="button" onClick={() => { setInput(email); setNote(null); setEditing(true); }} className="py-2 text-[13px] font-semibold text-primary">
               Wrong email? Fix it

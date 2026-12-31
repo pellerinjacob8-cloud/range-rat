@@ -672,7 +672,7 @@ function StatsPage() {
       {/* ── Log Round Sheet ── */}
       {logOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center px-4" onClick={() => setLogOpen(false)}>
-          <div className="absolute inset-0 bg-black/[0.44]" />
+          <div className="absolute inset-0 bg-black/40 backdrop-blur-[6px]" />
           <div className="relative w-full max-w-[430px] max-h-[90dvh] overflow-y-auto overflow-x-hidden rounded-[28px] bg-background p-6 shadow-2xl" onClick={e => e.stopPropagation()}>
             <div className="flex items-start justify-between mb-[18px]">
               <div>
@@ -782,7 +782,7 @@ function StatsPage() {
       {/* ── Update Index Sheet ── */}
       {indexOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center px-4" onClick={() => setIndexOpen(false)}>
-          <div className="absolute inset-0 bg-black/[0.44]" />
+          <div className="absolute inset-0 bg-black/40 backdrop-blur-[6px]" />
           <div className="relative w-full max-w-[430px] rounded-[28px] bg-background p-6 shadow-2xl" onClick={e => e.stopPropagation()}>
             <div className="flex items-start justify-between mb-[18px]">
               <div>
@@ -1372,7 +1372,7 @@ function StatDetailSheet({ statKey, history, onClose }: {
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center px-4" onClick={onClose}>
-      <div className="absolute inset-0 bg-black/[0.44]" />
+      <div className="absolute inset-0 bg-black/40 backdrop-blur-[6px]" />
       <div className="relative w-full max-w-[430px] max-h-[90dvh] overflow-y-auto overflow-x-hidden rounded-[28px] bg-background p-6 shadow-2xl" onClick={e => e.stopPropagation()}>
         <div className="flex items-start justify-between mb-[18px]">
           <div>

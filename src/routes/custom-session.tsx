@@ -2439,7 +2439,7 @@ function MoreFields({
     setPanel("none");
   };
 
-  const input = "w-full rounded-[10px] border border-border bg-background px-3 text-[16px] outline-none focus:border-primary placeholder:text-muted-foreground/50";
+  const input = "w-full rounded-[12px] border border-border bg-background px-3 text-[16px] outline-none focus:border-primary placeholder:text-muted-foreground/50";
 
   return (
     <div className={alwaysOpen ? undefined : "mt-3"}>
@@ -2481,7 +2481,7 @@ function MoreFields({
               onChange={(e) => onChange({ target: e.target.value })}
               placeholder="Target note, e.g. back left flag"
               maxLength={60}
-              className={cn(input, "h-11 text-[15px]")}
+              className={cn(input, "h-11")}
             />
           )}
 

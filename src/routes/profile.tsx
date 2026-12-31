@@ -239,7 +239,7 @@ function ProfilePage() {
                   <button type="button" onMouseDown={e => { e.preventDefault(); saveName(); }} disabled={!firstInput.trim()}
                     className="flex-1 h-10 rounded-[12px] bg-primary text-primary-foreground disabled:opacity-40 type-chip">Save</button>
                   <button type="button" onMouseDown={e => { e.preventDefault(); cancelEdit(); }}
-                    className="h-10 px-4 rounded-[12px] border border-border text-[13px] font-bold text-muted-foreground">Cancel</button>
+                    className="h-10 px-4 rounded-[12px] border border-border text-muted-foreground type-chip">Cancel</button>
                 </div>
               </div>
             ) : (

@@ -2446,7 +2446,7 @@ function MySessionsView({ tab, onTab, onBack, saved, loaded, recent, scoreHistor
             onClick={() => { onDelete(fav.id); setConfirmDelete(null); }}
             className="rounded-full bg-destructive px-3 py-1.5 text-white type-chip active:opacity-80"
           >
-            Remove
+            Delete
           </button>
           <button
             type="button"

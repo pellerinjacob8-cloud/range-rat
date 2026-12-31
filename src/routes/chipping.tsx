@@ -1135,7 +1135,7 @@ function QuitSheet({ title, body, keepLabel, endLabel, onKeep, onEnd }: {
 
 function BottomBar({ children }: { children: React.ReactNode }) {
   return (
-    <div className="fixed inset-x-0 z-40 bg-background before:pointer-events-none before:absolute before:inset-x-0 before:bottom-full before:h-6 before:bg-gradient-to-t before:from-background before:to-transparent"
+    <div className="fixed inset-x-0 z-40 bg-background before:pointer-events-none before:absolute before:inset-x-0 before:bottom-full before:h-6 before:bg-gradient-to-t before:from-background before:to-transparent after:absolute after:inset-x-0 after:top-full after:h-[calc(68px+env(safe-area-inset-bottom))] after:bg-background"
          style={{ bottom: "calc(68px + env(safe-area-inset-bottom))" }}>
       <div className="mx-auto w-full max-w-[430px] px-4 pt-5 pb-4">{children}</div>
     </div>
