@@ -1,7 +1,9 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { Check, ChevronDown, Flag, MapPin, X } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { Button } from "@/components/ui/button";
+import { NextButton } from "@/components/NextButton";
+import { KEEP_ADVANCE, useAutoAdvance } from "@/lib/autoAdvance";
 import {
   AlertDialog, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
@@ -108,20 +110,20 @@ export function PuttingSessionView({
   // into the tap-to-score sets. Resets whenever a new station begins.
   const [stationStarted, setStationStarted] = useState(false);
   // The number just tapped: its button stays filled and the ball boxes show
-  // the score for a short beat before the next set, so the press is obvious.
-  // Tapping another number in that beat changes it.
+  // the score while Next fills, so the press is obvious. Tapping another
+  // number changes it. It goes in when the screen moves on.
   const [pending, setPending] = useState<number | null>(null);
-  const pendingTimer = useRef<number | null>(null);
-  const clearPending = () => {
-    if (pendingTimer.current !== null) window.clearTimeout(pendingTimer.current);
-    pendingTimer.current = null;
-  };
-  useEffect(() => clearPending, []);
+  const advance = useAutoAdvance(() => {
+    if (pending === null) return;
+    setPending(null);
+    recordMakes(pending);
+  });
 
   const stationIdx = results.length;
   const station = stations[stationIdx];
   const setNumber = currentSets.length + 1;
   const isUnlimited = config.time === "unlimited";
+  const isFinalSet = stationIdx === stations.length - 1 && setNumber >= SETS_PER_STATION;
   const isFinalPlannedStation = !isUnlimited && stationIdx === stations.length - 1;
 
   // New station: reset back to the intro screen.
@@ -137,17 +139,18 @@ export function PuttingSessionView({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [station, isUnlimited, showStationSummary]);
 
+  const withSet = (makes: number): SetResult[] => !station ? currentSets : [...currentSets, {
+    minFt: station.minFt,
+    maxFt: station.maxFt,
+    category: station.category,
+    setNumber,
+    ballCount: config.ballCount,
+    makes,
+  }];
+
   const recordMakes = (makes: number) => {
     if (!station) return;
-    const set: SetResult = {
-      minFt: station.minFt,
-      maxFt: station.maxFt,
-      category: station.category,
-      setNumber,
-      ballCount: config.ballCount,
-      makes,
-    };
-    const updatedSets = [...currentSets, set];
+    const updatedSets = withSet(makes);
     if (updatedSets.length >= SETS_PER_STATION) {
       const stationResult: StationResult = { minFt: station.minFt, maxFt: station.maxFt, category: station.category, sets: updatedSets };
       const nextResults = [...results, stationResult];
@@ -160,25 +163,21 @@ export function PuttingSessionView({
   };
 
   const tapMakes = (makes: number) => {
-    clearPending();
     setPending(makes);
-    pendingTimer.current = window.setTimeout(() => {
-      pendingTimer.current = null;
-      setPending(null);
-      recordMakes(makes);
-    }, 750);
+    if (!isFinalSet) advance.start();
   };
 
   // Back asks first. Every set scored so far counts, a half done station included.
   const [endOpen, setEndOpen] = useState(startEnding);
+  const setsSoFar = pending === null ? currentSets : withSet(pending);
   const scoredSoFar: StationResult[] = [
     ...results,
-    ...(station && currentSets.length > 0
-      ? [{ minFt: station.minFt, maxFt: station.maxFt, category: station.category, sets: currentSets }]
+    ...(station && setsSoFar.length > 0
+      ? [{ minFt: station.minFt, maxFt: station.maxFt, category: station.category, sets: setsSoFar }]
       : []),
   ];
   const puttsSoFar = summarizeSession(scoredSoFar).attempts;
-  const askEnd = () => { clearPending(); setPending(null); setEndOpen(true); };
+  const askEnd = () => setEndOpen(true);
   const endDialog = (
     <AlertDialog open={endOpen} onOpenChange={setEndOpen}>
       <AlertDialogContent className="max-w-[400px] rounded-[28px]">
@@ -356,14 +355,14 @@ export function PuttingSessionView({
   return (
     <AppShell showBack onBack={askEnd}>
       {endDialog}
-      <div className="flex flex-col min-h-[calc(100vh-10rem)] pt-6">
+      <div className="flex flex-col min-h-[calc(100vh-10rem)]">
         <div className="flex items-center justify-between">
           <p className="text-muted-foreground type-label">
             Station {stationIdx + 1} of {stations.length}
           </p>
         </div>
 
-        <div className="flex flex-1 flex-col items-center justify-center text-center px-2 py-8">
+        <div className="flex flex-1 flex-col items-center justify-center text-center px-2 py-2">
           <p className="text-primary type-label">
             {categoryLabel(station.category)}
           </p>
@@ -371,7 +370,7 @@ export function PuttingSessionView({
           <p className="mt-1 type-item text-muted-foreground">{stationBreakLabel(station)}</p>
 
           {/* Set progress: big, unmissable, with a segment tracker underneath. */}
-          <div className="mt-5 flex flex-col items-center gap-2.5">
+          <div className="mt-3 flex flex-col items-center gap-2">
             <p className="font-stats text-[32px] leading-none tabular-nums text-primary">
               Set {setNumber} <span className="text-muted-foreground">of {SETS_PER_STATION}</span>
             </p>
@@ -396,7 +395,7 @@ export function PuttingSessionView({
             )}
           </div>
 
-          <p className="mt-6 text-[15px] text-muted-foreground max-w-[300px] leading-relaxed">
+          <p className="mt-3 text-[15px] text-muted-foreground max-w-[300px] leading-relaxed">
             {isLong
               ? `Putt all ${config.ballCount} balls. How many finished inside ${LONG_TARGET_FT} ft?`
               : `Putt all ${config.ballCount} balls. How many did you make?`}
@@ -404,7 +403,7 @@ export function PuttingSessionView({
 
           {/* The set's ball boxes: empty until a number is tapped, then a green
               check for each one holed and a soft red X for each miss. */}
-          <div className="mt-5 w-full max-w-[340px]" aria-live="polite">
+          <div className="mt-3 w-full max-w-[340px]" aria-live="polite">
             <p className={cn("font-stats text-[22px] leading-none tabular-nums", pending === null ? "text-muted-foreground" : "text-foreground")}>
               {pending ?? "–"} of {config.ballCount} {isLong ? `inside ${LONG_TARGET_FT} ft` : "holed"}
             </p>
@@ -415,7 +414,7 @@ export function PuttingSessionView({
 
           {/* Score entry: high-contrast, oversized targets (used outdoors in
               sunlight). Zero sits apart: "none dropped" is its own outcome. */}
-          <div className="mt-6 w-full max-w-[340px] space-y-2.5">
+          <div {...KEEP_ADVANCE} className="mt-4 w-full max-w-[340px] space-y-2.5">
             <div className="grid grid-cols-4 gap-2.5">
               {Array.from({ length: config.ballCount }, (_, i) => i + 1).map((n) => (
                 <button
@@ -448,6 +447,9 @@ export function PuttingSessionView({
               {isLong ? "None inside" : "Missed 'em all"} · 0
             </button>
           </div>
+          <NextButton advance={advance} disabled={pending === null} className="mt-2.5 max-w-[340px]">
+            {setNumber < SETS_PER_STATION ? "Next set" : "Next"}
+          </NextButton>
         </div>
       </div>
     </AppShell>

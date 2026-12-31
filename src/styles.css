@@ -625,3 +625,14 @@
 @media (prefers-reduced-motion: reduce) {
   .rr-pop { animation: none; }
 }
+
+/* Next button filling before the screen moves on (NextButton.tsx). With
+   reduced motion it just turns darker while it waits. */
+@keyframes rr-next-fill {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}
+.rr-next-fill { transform-origin: left; animation: rr-next-fill 1s linear both; }
+@media (prefers-reduced-motion: reduce) {
+  .rr-next-fill { animation: none; }
+}

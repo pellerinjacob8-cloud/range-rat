@@ -8,6 +8,8 @@ import { toast } from "sonner";
 import { Check, ChevronLeft, ChevronRight, Link2, Repeat2, Share, Trophy, Zap } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { StartBar } from "@/components/StartBar";
+import { NextButton } from "@/components/NextButton";
+import { KEEP_ADVANCE, useAutoAdvance } from "@/lib/autoAdvance";
 import { cn } from "@/lib/utils";
 import { MONTHLY_PRICE } from "@/lib/pricing";
 import { saveActiveMarker, clearActiveSession } from "@/lib/active-session";
@@ -363,16 +365,15 @@ function ShotFlow({ scored, onScored, onBack, onQuit, restoredInput, monitor = f
   const canSubmit = strike !== null && dir !== null && (isDriver ? fairway !== null : dc !== null);
 
   // Fast entry: once a shot's answers are all picked by tapping (or with
-  // "Same as last shot"), show a short confirmation, then move on by itself.
-  // Answers restored by Previous never auto-advance; Next still works.
-  const ADVANCE_MS = 550;
-  const advanceTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // "Same as last shot"), show its points while Next fills, then move on by
+  // itself. Answers restored by Previous never auto-advance, and the last shot
+  // waits for See results.
+  const isLastShot = idx === total - 1;
+  const advance = useAutoAdvance(() => submit());
   const [pending, setPending] = useState<{ score: number; same: boolean } | null>(null);
-  useEffect(() => () => { if (advanceTimer.current) clearTimeout(advanceTimer.current); }, []);
 
   const cancelAdvance = () => {
-    if (advanceTimer.current) clearTimeout(advanceTimer.current);
-    advanceTimer.current = null;
+    advance.cancel();
     setPending(null);
   };
 
@@ -396,9 +397,8 @@ function ShotFlow({ scored, onScored, onBack, onQuit, restoredInput, monitor = f
   });
 
   const scheduleAdvance = (input: ShotScoreInput, sameAsLast: boolean) => {
-    if (advanceTimer.current) clearTimeout(advanceTimer.current);
     setPending({ score: calcShotScore(shot, input), same: sameAsLast });
-    advanceTimer.current = setTimeout(() => commit(input, sameAsLast), ADVANCE_MS);
+    if (!isLastShot) advance.start();
   };
 
   // A tap on any answer: update it, then advance if the shot is now complete.
@@ -504,7 +504,7 @@ function ShotFlow({ scored, onScored, onBack, onQuit, restoredInput, monitor = f
         )}
 
         {/* ── Scoring inputs ── */}
-        <div className="mt-6 space-y-5">
+        <div {...KEEP_ADVANCE} className="mt-6 space-y-5">
 
           {/* Strike Quality */}
           <ScoringGroup label="Strike Quality">
@@ -551,14 +551,9 @@ function ShotFlow({ scored, onScored, onBack, onQuit, restoredInput, monitor = f
               Shot {idx + 1} · {pending.score} pts{pending.same ? " · same as last" : ""}
             </div>
           )}
-          <button
-            type="button"
-            onClick={submit}
-            disabled={!canSubmit}
-            className="h-14 w-full rounded-[14px] bg-primary text-primary-foreground disabled:opacity-40 active:opacity-90 transition-opacity type-button"
-          >
-            {idx === total - 1 ? "Complete Combine" : "Next Shot →"}
-          </button>
+          <NextButton advance={advance} disabled={!canSubmit}>
+            {isLastShot ? "See results" : "Next Shot →"}
+          </NextButton>
           <div className="flex gap-2">
             <button
               type="button"

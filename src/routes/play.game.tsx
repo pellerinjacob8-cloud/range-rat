@@ -1,11 +1,13 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { track, useTrackOnce } from "@/lib/trackEvent";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { Check, Minus, Plus, Trophy, X } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { GameIntro, HowToButton } from "@/components/HowTo";
 import { QuitGameButton } from "@/components/QuitGameButton";
 import { Button } from "@/components/ui/button";
+import { NextButton } from "@/components/NextButton";
+import { KEEP_ADVANCE, useAutoAdvance } from "@/lib/autoAdvance";
 import { Input } from "@/components/ui/input";
 import { generateShot, type Shot, type GenerateShotOptions } from "@/lib/shots";
 import { loadPlayRange } from "@/lib/randomTargets";
@@ -43,13 +45,20 @@ function GamePage() {
   const [shot, setShot] = useState<Shot>(() => generateShot({ range: loadPlayRange() }));
   const [score, setScore] = useState<[number, number]>([0, 0]);
   const [picks, setPicks] = useState<[Pick, Pick]>([null, null]);
-  const advanceTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  useEffect(() => {
-    return () => {
-      if (advanceTimer.current) clearTimeout(advanceTimer.current);
-    };
-  }, []);
+  // Both picks in: the point shows right away and goes in when the screen
+  // moves on, so a pick can still be changed. Both made or both missed: no point.
+  const scoreWith = (p: [Pick, Pick]): [number, number] =>
+    p[0] === null || p[1] === null || p[0] === p[1]
+      ? score
+      : p[0] === "yes" ? [score[0] + 1, score[1]] : [score[0], score[1] + 1];
+  const shownScore = scoreWith(picks);
+  const bothIn = picks[0] !== null && picks[1] !== null;
+  const advance = useAutoAdvance(() => {
+    if (!bothIn) return;
+    setScore(shownScore);
+    setPicks([null, null]);
+    setShot(generateShot(shotOpts));
+  });
 
   useEffect(() => {
     const opts: GenerateShotOptions = { range: loadPlayRange() };
@@ -68,31 +77,6 @@ function GamePage() {
       : config && score[1] >= config.target
         ? 1
         : null;
-
-  // Resolve once both picks are in.
-  useEffect(() => {
-    if (!config || winnerIdx !== null) return;
-    if (picks[0] === null || picks[1] === null) return;
-
-    const p1Made = picks[0] === "yes";
-    const p2Made = picks[1] === "yes";
-
-    if (p1Made && !p2Made) {
-      setScore((s) => [s[0] + 1, s[1]]);
-    } else if (!p1Made && p2Made) {
-      setScore((s) => [s[0], s[1] + 1]);
-    }
-    // Both made or both missed: no point.
-
-    advanceTimer.current = setTimeout(() => {
-      setShot(generateShot(shotOpts));
-      setPicks([null, null]);
-    }, 900);
-
-    return () => {
-      if (advanceTimer.current) clearTimeout(advanceTimer.current);
-    };
-  }, [picks, config, winnerIdx]);
 
   if (!config) {
     return <SetupView onStart={(c) => {
@@ -130,19 +114,18 @@ function GamePage() {
   }
 
   const setPick = (player: 0 | 1, pick: Pick) => {
-    setPicks((cur) => {
-      if (cur[player] !== null) return cur;
-      const next: [Pick, Pick] = [...cur] as [Pick, Pick];
-      next[player] = pick;
-      return next;
-    });
+    const next: [Pick, Pick] = player === 0 ? [pick, picks[1]] : [picks[0], pick];
+    setPicks(next);
+    // The point that wins the match waits for See results.
+    if (next[0] !== null && next[1] !== null && Math.max(...scoreWith(next)) < config.target) advance.start();
+    else advance.cancel();
   };
 
   return (
     <AppShell showBack backTo="/play" headerAction={<HowToButton game="random-game" />}>
-      <div className="grid grid-cols-2 gap-3 pt-2">
-        <ScoreHeader name={config.p1} score={score[0]} leading={score[0] > score[1]} />
-        <ScoreHeader name={config.p2} score={score[1]} leading={score[1] > score[0]} />
+      <div className="grid grid-cols-2 gap-3">
+        <ScoreHeader name={config.p1} score={shownScore[0]} leading={shownScore[0] > shownScore[1]} />
+        <ScoreHeader name={config.p2} score={shownScore[1]} leading={shownScore[1] > shownScore[0]} />
       </div>
       <p className="mt-2 text-center text-muted-foreground type-label">
         First to {config.target}
@@ -150,7 +133,7 @@ function GamePage() {
 
       <ShotCard shot={shot} />
 
-      <div className="mt-6 space-y-4">
+      <div {...KEEP_ADVANCE} className="mt-3 space-y-2.5">
         <PlayerPicker
           name={config.p1}
           pick={picks[0]}
@@ -164,6 +147,10 @@ function GamePage() {
           onNo={() => setPick(1, "no")}
         />
       </div>
+
+      <NextButton advance={advance} disabled={!bothIn} className="mt-2.5">
+        {Math.max(...shownScore) >= config.target ? "See results" : "Next shot"}
+      </NextButton>
 
       <div className="mt-8">
         <QuitGameButton />
@@ -212,33 +199,32 @@ function PlayerPicker({
   onYes: () => void;
   onNo: () => void;
 }) {
-  const locked = pick !== null;
   return (
-    <div className="rounded-2xl border border-border bg-card p-3">
+    <div className="rounded-2xl border border-border bg-card p-2.5">
       <p className="truncate px-1 text-muted-foreground type-chip">
         {name}
       </p>
       <div className="mt-2 grid grid-cols-2 gap-2">
         <button
           onClick={onYes}
-          disabled={locked}
+          aria-pressed={pick === "yes"}
           className={cn(
-            "flex h-14 items-center justify-center gap-2 rounded-[14px] border type-button transition disabled:active:scale-100",
+            "flex h-12 items-center justify-center gap-2 rounded-[14px] border type-button transition",
             pick === "yes"
               ? "border-primary bg-primary text-primary-foreground"
               : "border-border bg-background",
-            locked && pick !== "yes" && "opacity-40",
+            pick === "no" && "opacity-40",
           )}
         >
           <Check className="h-5 w-5" /> Yes
         </button>
         <button
           onClick={onNo}
-          disabled={locked}
+          aria-pressed={pick === "no"}
           className={cn(
-            "flex h-14 items-center justify-center gap-2 rounded-[14px] border type-button transition disabled:active:scale-100",
+            "flex h-12 items-center justify-center gap-2 rounded-[14px] border type-button transition",
             pick === "no" ? "border-foreground bg-muted" : "border-border bg-background",
-            locked && pick !== "no" && "opacity-40",
+            pick === "yes" && "opacity-40",
           )}
         >
           <X className="h-5 w-5" /> No
