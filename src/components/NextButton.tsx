@@ -38,14 +38,15 @@ export function NextButton({ advance, disabled, className, fillClassName, childr
       )}
     >
       {runId > 0 && (
+        // Taps go to the button: the fill is gone by the time a press lifts.
         <span
           key={runId}
           aria-hidden
-          className={cn("rr-next-fill absolute inset-0 bg-black/45", fillClassName)}
+          className={cn("rr-next-fill pointer-events-none absolute inset-0 bg-black/45", fillClassName)}
           style={{ animationDuration: `${AUTO_ADVANCE_MS}ms` }}
         />
       )}
-      <span className="relative">{children}</span>
+      <span className="pointer-events-none relative">{children}</span>
     </button>
   );
 }
