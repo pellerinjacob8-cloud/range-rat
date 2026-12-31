@@ -23,9 +23,10 @@ async function findCustomer(stripe: Stripe, supabase: Admin, userId: string, ema
   }
   if (own || !first) return own;
   const { data, error } = await supabase
-    .from("profiles").select("email_verified_at").eq("id", userId).maybeSingle();
+    .from("profiles").select("email_verified_at, verified_email").eq("id", userId).maybeSingle();
   if (error) throw new Error(error.message);
-  return data?.email_verified_at ? first : null;
+  // For this same address: it can change while the calls above run
+  return data?.email_verified_at && data.verified_email === email.toLowerCase() ? first : null;
 }
 
 export default async function handler(req: IncomingMessage, res: ServerResponse) {

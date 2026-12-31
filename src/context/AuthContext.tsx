@@ -10,7 +10,7 @@ interface AuthContextValue {
   user: User | null;
   loading: boolean;
   isPro: boolean;
-  // null: unknown, or the quick signup migration hasn't run
+  // null: unknown, or it couldn't be read
   emailVerified: boolean | null;
   signUp: (email: string, password: string, captchaToken?: string) => Promise<{ error: string | null }>;
   signIn: (email: string, password: string, captchaToken?: string) => Promise<{ error: string | null }>;
@@ -29,6 +29,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [loading, setLoading] = useState(true);
   const [isPro, setIsPro] = useState(false);
   const [emailVerified, setEmailVerified] = useState<boolean | null>(null);
+  const [emailChanged, setEmailChanged] = useState(false);
 
   const fetchProStatus = async (userId: string) => {
     // maybeSingle: a brand-new user has no profile row yet, and single()
@@ -48,36 +49,42 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const userId = session?.user.id ?? null;
   const refreshEmailVerified = async () => {
-    if (userId) setEmailVerified(await fetchEmailVerified(userId).catch(() => null));
+    if (userId) setEmailVerified((await fetchEmailVerified(userId).catch(() => null))?.verified ?? null);
   };
   useEffect(() => {
     setEmailVerified(null);
+    setEmailChanged(false);
     if (!userId) return;
     let live = true;
-    fetchEmailVerified(userId).then((v) => { if (live) setEmailVerified(v); }).catch(() => {});
+    fetchEmailVerified(userId).then((v) => {
+      if (!live) return;
+      setEmailChanged(v.changed);
+      setEmailVerified(v.verified);
+    }).catch(() => {});
     return () => { live = false; };
   }, [userId]);
   // Confirmed with a signup code or link, but not marked verified: the call at
   // the end of signup got lost, or a link skipped it. The server decides. An
   // email confirmed as the account was made proves nothing, so don't ask then.
-  // Google already checked the email of anyone who signs in with it.
+  // Google already checked the email of anyone who signs in with it. A changed
+  // email asks too: the server sends its verify email if none went out yet.
   const confirmedAt = session?.user.email_confirmed_at;
   const createdAt = session?.user.created_at;
   const provedEmail = (!!session && hasGoogle(session.user))
     || (!!confirmedAt && !!createdAt && Date.parse(confirmedAt) - Date.parse(createdAt) > 2000);
   useEffect(() => {
-    if (!userId || emailVerified !== false || !provedEmail) return;
+    if (!userId || emailVerified !== false || !(provedEmail || emailChanged)) return;
     let live = true;
     void syncEmailVerified().then((ok) => { if (live && ok) setEmailVerified(true); });
     return () => { live = false; };
-  }, [userId, emailVerified, provedEmail]);
+  }, [userId, emailVerified, provedEmail, emailChanged]);
   // The link opens in the mail app or another tab, so check again on return.
   useEffect(() => {
     if (!userId || emailVerified !== false) return;
     let live = true;
     const check = () => {
       if (document.visibilityState !== "visible") return;
-      fetchEmailVerified(userId).then((v) => { if (live && v) setEmailVerified(true); }).catch(() => {});
+      fetchEmailVerified(userId).then((v) => { if (live && v.verified) setEmailVerified(true); }).catch(() => {});
     };
     document.addEventListener("visibilitychange", check);
     window.addEventListener("focus", check);

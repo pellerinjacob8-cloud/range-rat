@@ -3,8 +3,9 @@
 -- Confirm email is turned off, so auth.users.email_confirmed_at stops meaning
 -- the golfer opened anything.
 -- Run in the Supabase SQL Editor (Dashboard -> SQL Editor -> New query -> paste -> Run).
--- Safe to run before or after the code deploys, and safe to run again. Until
--- it runs, the app hides everything about verifying and emails go out as before.
+-- Already run. Don't run it again after supabase-migration-verified-email.sql:
+-- it would bring back the older protect_email_verified and could mark a changed
+-- email verified.
 
 alter table public.profiles
   add column if not exists email_verified_at timestamptz,
@@ -71,7 +72,7 @@ $$;
 -- Everyone who already confirmed with a code or link is verified. A real
 -- confirmation always comes seconds after the account is created; the
 -- automatic one (Confirm email off) happens at the same moment, so it is left
--- out. That makes this safe to run again at any time.
+-- out.
 update public.profiles p
   set email_verified_at = u.email_confirmed_at
   from auth.users u

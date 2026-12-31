@@ -15,7 +15,9 @@ import { clearUnprovenPassword, googleProvedEmail, hasGoogleIdentity } from "./_
 // From the app, as JSON with Authorization: Bearer <user token>:
 //   { action: "send" }            sends the verify email again
 //   { action: "change", email }   fixes a mistyped email, then sends to it
-//   { action: "sync" }            after a signup code or Google: marks it verified
+//   { action: "sync" }            after a signup code or Google: marks it verified.
+//                                 After an email change made outside the app:
+//                                 sends one verify email to the new address
 
 const RESEND_WAIT_MS = 60 * 1000;
 const MAX_SENDS = 10; // per account, so nobody can flood a stranger's inbox
@@ -51,6 +53,13 @@ const BUTTON = "display: inline-block; border: 0; background: #0D2D5A; color: #f
 
 type Admin = ReturnType<typeof getSupabaseAdmin>;
 
+// False when the account no longer has this email (it changed just now).
+async function markVerified(supabase: Admin, userId: string, email: string): Promise<boolean> {
+  const { data, error } = await supabase.rpc("mark_email_verified", { p_user_id: userId, p_email: email });
+  if (error) throw new Error(error.message);
+  return data === true;
+}
+
 async function handleLink(req: IncomingMessage, res: ServerResponse, supabase: Admin, url: URL) {
   const userId = url.searchParams.get("u") ?? "";
   const expires = url.searchParams.get("x") ?? "";
@@ -63,8 +72,9 @@ async function handleLink(req: IncomingMessage, res: ServerResponse, supabase: A
   const email = data?.user?.email;
   // Someone else's Google sign in is attached: never verify, same as sync
   const otherGoogle = !!data?.user && hasGoogleIdentity(data.user) && !googleProvedEmail(data.user);
+  const notRecognized = () => page(res, 400, "Link not recognized", "This link is old or was replaced by a newer one. Open Range Rat and tap Verify your email to get a new one.", open);
   if (!email || otherGoogle || !verifyTokenMatches(userId, email, expires, token)) {
-    page(res, 400, "Link not recognized", "This link is old or was replaced by a newer one. Open Range Rat and tap Verify your email to get a new one.", open);
+    notRecognized();
     return;
   }
 
@@ -74,12 +84,10 @@ async function handleLink(req: IncomingMessage, res: ServerResponse, supabase: A
     return;
   }
 
-  const { error } = await supabase
-    .from("profiles")
-    .update({ email_verified_at: new Date().toISOString() })
-    .eq("id", userId)
-    .is("email_verified_at", null);
-  if (error) throw new Error(error.message);
+  if (!(await markVerified(supabase, userId, email))) {
+    notRecognized();
+    return;
+  }
   page(res, 200, "You're verified", "Thanks. Your account is all set.", open);
 }
 
@@ -136,28 +144,44 @@ async function handleApp(req: IncomingMessage, res: ServerResponse, supabase: Ad
 
   const { data: row, error } = await supabase
     .from("profiles")
-    .select("first_name, is_pro, email_verified_at, verify_sent_at, verify_send_count")
+    .select("first_name, is_pro, email_verified_at, email_changed_at, verify_sent_at, verify_send_count")
     .eq("id", user.id)
     .maybeSingle();
   if (error) throw new Error(error.message);
   if (!row) return json(404, { error: "Account not found." });
   if (row.email_verified_at) return json(200, { verified: true });
 
+  // The link never works while a Google sign in for another address is attached
+  const otherGoogle = hasGoogleIdentity(user) && !googleProvedEmail(user);
+  const sendLink = async (to: string): Promise<boolean> => {
+    const link = verifyUrl(user.id, to);
+    return !!link && await sendEmail(verifyEmail({
+      userId: user.id, email: to, firstName: (row.first_name ?? "").trim(), isPro: !!row.is_pro, unsubscribe: null,
+    }, link));
+  };
+
   if (body.action === "sync") {
     // A typed code confirms the email seconds after signup. With Confirm email
     // off, Supabase confirms it at the same moment, which proves nothing.
     const typedCode = !!user.email_confirmed_at
       && Date.parse(user.email_confirmed_at) - Date.parse(user.created_at) > 2000
-      && user.app_metadata?.email_changed !== true;
+      && user.app_metadata?.email_changed !== true
+      && !row.email_changed_at;
     const google = googleProvedEmail(user);
     if (typedCode || google) {
       // Before marking it verified, so a failure here is tried again
       if (!typedCode) await clearUnprovenPassword(supabase, user, token);
-      const verifiedAt = typedCode ? user.email_confirmed_at : new Date().toISOString();
-      const { error: syncError } = await supabase.from("profiles").update({ email_verified_at: verifiedAt }).eq("id", user.id);
-      if (syncError) throw new Error(syncError.message);
+      return json(200, { verified: await markVerified(supabase, user.id, user.email) });
     }
-    return json(200, { verified: typedCode || google });
+    // Changed outside the app and nothing sent to the new address yet. A
+    // change made below sends its own email and stamps verify_sent_at after.
+    const needsEmail = !!row.email_changed_at && !otherGoogle
+      && (!row.verify_sent_at || Date.parse(row.verify_sent_at) < Date.parse(row.email_changed_at));
+    const count: number = row.verify_send_count ?? 0;
+    if (needsEmail && await claimSend(supabase, user.id, count, false) && !(await sendLink(user.email))) {
+      await returnSend(supabase, user.id, count, row.verify_sent_at); // the next open tries again
+    }
+    return json(200, { verified: false, email: user.email });
   }
 
   let email = user.email;
@@ -172,6 +196,8 @@ async function handleApp(req: IncomingMessage, res: ServerResponse, supabase: Ad
   } else if (body.action !== "send") {
     return json(400, { error: "Bad request" });
   }
+
+  if (otherGoogle) return json(400, { error: "This account's Google sign in uses a different email. Write to support@rangeratapp.com and we'll sort it out." });
 
   const sends: number = row.verify_send_count ?? 0;
   const takenTries = Number(user.app_metadata?.email_taken_tries) || 0;
@@ -201,6 +227,10 @@ async function handleApp(req: IncomingMessage, res: ServerResponse, supabase: Ad
       }
       return json(taken ? 409 : 500, { error: taken ? "That email already has an account." : "Couldn't change your email. Please try again." });
     }
+    // Later than email_changed_at, so sync doesn't send a second one
+    const { error: stampError } = await supabase
+      .from("profiles").update({ verify_sent_at: new Date().toISOString() }).eq("id", user.id);
+    if (stampError) console.error("verify-email: send time not saved:", stampError.message);
     if (row.is_pro) {
       try {
         await moveStripeEmail(user.id, email, newEmail);
@@ -213,11 +243,7 @@ async function handleApp(req: IncomingMessage, res: ServerResponse, supabase: Ad
     email = newEmail;
   }
 
-  const link = verifyUrl(user.id, email);
-  const sent = !!link && await sendEmail(verifyEmail({
-    userId: user.id, email, firstName: (row.first_name ?? "").trim(), isPro: !!row.is_pro, unsubscribe: null,
-  }, link));
-  if (!sent) return json(502, { error: "Couldn't send the email. Please try again in a minute.", email });
+  if (!(await sendLink(email))) return json(502, { error: "Couldn't send the email. Please try again in a minute.", email });
   return json(200, { sent: true, email });
 }
 
