@@ -1,10 +1,12 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
-import { Check, ChevronRight, CircleDot, Flag, MapPin, Plus, RotateCcw, Trophy, UserRound, X } from "lucide-react";
+import { Check, ChevronRight, CircleDot, Flag, MapPin, Plus, RotateCcw, Trophy, Undo2, UserRound, X } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { GameIntro, HowToButton } from "@/components/HowTo";
 import { StartBar } from "@/components/StartBar";
+import { NextButton } from "@/components/NextButton";
+import { KEEP_ADVANCE, useAutoAdvance } from "@/lib/autoAdvance";
 import { BuildCards, MoreOptionsRow } from "@/components/BuildCards";
 import { ShortQuizSheet } from "@/components/ShortQuizSheet";
 import { CARD_SUB, NavCard } from "@/components/NavCard";
@@ -417,7 +419,40 @@ function PracticeRunner({ active, onUpdate, onFinish, onQuit }: {
   const prevStation = prevResult ? stations.find((s) => s.id === prevResult.stationId) : null;
   const prevSummary = prevResult ? summarizeSets(prevResult.sets) : null;
 
+  // The set's answer (null = just reps) goes in when the screen moves on.
+  // The very last set waits for See results.
+  const [pending, setPending] = useState<{ inside: number | null } | null>(null);
+  const lastSet = idx === stations.length - 1 && setNumber >= SETS_PER_STATION;
+  const advance = useAutoAdvance(() => {
+    if (!pending) return;
+    setPending(null);
+    record(pending.inside);
+  });
+
   if (!station) return null;
+
+  const choose = (inside: number | null) => {
+    setPending({ inside });
+    if (!lastSet) advance.start();
+    try { navigator.vibrate?.(12); } catch {}
+  };
+
+  // Clears the answer just tapped, else takes back the last set, also when it
+  // finished the shot before.
+  const canUndo = !!pending || sets.length > 0 || results.length > 0;
+  const undo = () => {
+    advance.cancel();
+    setFlash(null);
+    if (pending) { setPending(null); return; }
+    if (sets.length > 0) { onUpdate({ ...active, sets: sets.slice(0, -1) }); return; }
+    const last = results[results.length - 1];
+    if (last) onUpdate({ ...active, results: results.slice(0, -1), sets: last.sets.slice(0, -1), started: true });
+  };
+
+  // End counts finished shots, one finished by the answer just tapped included.
+  const finished = pending && setNumber >= SETS_PER_STATION
+    ? [...results, { stationId: station.id, sets: [...sets, { balls: config.balls, inside: pending.inside }] }]
+    : results;
 
   const record = (inside: number | null) => {
     const nextSets = [...sets, { balls: config.balls, inside }];
@@ -432,7 +467,6 @@ function PracticeRunner({ active, onUpdate, onFinish, onQuit }: {
       setFlash({ key: `${idx}-${nextSets.length}`, text: `${text} Rake them back and drop ${config.balls}.` });
       flashTimer.current = setTimeout(() => setFlash(null), 2200);
     }
-    try { navigator.vibrate?.(12); } catch {}
   };
 
   const header = (
@@ -449,11 +483,11 @@ function PracticeRunner({ active, onUpdate, onFinish, onQuit }: {
   const quitSheet = confirmQuit && (
     <QuitSheet
       title="End this session?"
-      body={results.length > 0 ? "The shots you finished still count toward your week." : "Nothing is saved until you finish a shot."}
+      body={finished.length > 0 ? "The shots you finished still count toward your week." : "Nothing is saved until you finish a shot."}
       keepLabel="Keep going"
-      endLabel={results.length > 0 ? "Save and end" : "End"}
+      endLabel={finished.length > 0 ? "Save and end" : "End"}
       onKeep={() => setConfirmQuit(false)}
-      onEnd={() => (results.length > 0 ? onFinish(results) : onQuit())}
+      onEnd={() => (finished.length > 0 ? onFinish(finished) : onQuit())}
     />
   );
 
@@ -468,6 +502,9 @@ function PracticeRunner({ active, onUpdate, onFinish, onQuit }: {
               <Check className="h-4 w-4 text-primary" />
               <span className="font-semibold">{config.mode === "ladder" ? prevStation.distance : prevStation.name}:</span>
               <span className="text-muted-foreground">{prevSummary.pct === null ? "reps only" : `${prevSummary.inside}/${prevSummary.scored} inside`}</span>
+              <button type="button" onClick={undo} className="-my-2.5 -mr-2 ml-auto inline-flex h-10 items-center gap-1 px-2 font-bold text-muted-foreground active:text-foreground">
+                <Undo2 className="h-4 w-4" /> Undo
+              </button>
             </div>
           )}
           <div className="flex flex-1 flex-col items-center justify-center px-2 text-center">
@@ -526,14 +563,20 @@ function PracticeRunner({ active, onUpdate, onFinish, onQuit }: {
             Chip all {config.balls}. How many finished inside {station.circleFt} ft?
           </p>
 
-          <div className="mt-5 w-full max-w-[340px] space-y-2.5">
+          <div {...KEEP_ADVANCE} className="mt-5 w-full max-w-[340px] space-y-2.5">
             <div className="grid gap-2.5" style={{ gridTemplateColumns: `repeat(${Math.min(config.balls + 1, 6)}, minmax(0, 1fr))` }}>
               {Array.from({ length: config.balls + 1 }, (_, n) => (
                 <button
                   key={n}
                   type="button"
-                  onClick={() => record(n)}
-                  className="h-16 rounded-[14px] border-2 border-border bg-card font-stats text-[26px] tabular-nums transition-colors active:border-primary active:bg-primary active:text-primary-foreground"
+                  onClick={() => choose(n)}
+                  aria-pressed={pending?.inside === n}
+                  className={cn(
+                    "h-16 rounded-[14px] border-2 font-stats text-[26px] tabular-nums transition-colors",
+                    pending?.inside === n
+                      ? "border-primary bg-primary text-primary-foreground"
+                      : "border-border bg-card active:border-primary active:bg-primary active:text-primary-foreground",
+                  )}
                 >
                   {n}
                 </button>
@@ -541,18 +584,37 @@ function PracticeRunner({ active, onUpdate, onFinish, onQuit }: {
             </div>
             <button
               type="button"
-              onClick={() => record(null)}
-              className="h-12 w-full rounded-[14px] border-2 border-dashed border-border text-muted-foreground active:bg-muted type-chip"
+              onClick={() => choose(null)}
+              aria-pressed={pending?.inside === null}
+              className={cn(
+                "h-12 w-full rounded-[14px] border-2 transition-colors type-chip",
+                pending?.inside === null
+                  ? "border-primary bg-primary text-primary-foreground"
+                  : "border-dashed border-border text-muted-foreground active:bg-muted",
+              )}
             >
               Skip · just reps
             </button>
           </div>
+          <div className="mt-4 flex w-full max-w-[340px] gap-2">
+            <button
+              type="button"
+              disabled={!canUndo}
+              onClick={undo}
+              className="flex h-14 flex-1 items-center justify-center gap-1.5 rounded-[14px] border border-border bg-card text-muted-foreground disabled:opacity-30 active:bg-muted type-chip"
+            >
+              <Undo2 className="h-4 w-4" /> Undo
+            </button>
+            <NextButton advance={advance} disabled={!pending} className="w-auto flex-[2]">
+              {lastSet ? "See results" : setNumber < SETS_PER_STATION ? "Next set" : "Next shot"}
+            </NextButton>
+          </div>
         </div>
       </div>
       {flash && (
-        <div className="fixed inset-x-0 z-40" style={{ bottom: "calc(84px + env(safe-area-inset-bottom))" }}>
+        <div className="pointer-events-none fixed inset-x-0 z-40" style={{ top: "calc(60px + env(safe-area-inset-top))" }}>
           <div key={flash.key} role="status" className="mx-auto w-full max-w-[430px] px-4">
-            <div className="rounded-[14px] bg-foreground px-4 py-3 text-center text-[15px] font-semibold text-background shadow-lg motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-bottom-2 duration-200">
+            <div className="rounded-[14px] bg-foreground px-4 py-3 text-center text-[15px] font-semibold text-background shadow-lg motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-top-2 duration-200">
               {flash.text}
             </div>
           </div>
@@ -755,8 +817,7 @@ function UpDownRunner({ active, onUpdate, onFinish, onQuit }: {
   const [confirmQuit, setConfirmQuit] = useState(false);
   const solo = players.length === 1;
   const isLast = total !== null && hole >= total - 1;
-  const advanceTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  useEffect(() => () => { if (advanceTimer.current) clearTimeout(advanceTimer.current); }, []);
+  const advance = useAutoAdvance(() => goNext());
 
   const picker = solo ? 0 : pickerFor(players, hole, active.first ?? 0);
   let pickReason = "Won the tee flip";
@@ -767,16 +828,14 @@ function UpDownRunner({ active, onUpdate, onFinish, onQuit }: {
   }
 
   const finishNow = (ps: UpDownPlayer[]) => {
-    if (advanceTimer.current) clearTimeout(advanceTimer.current);
     const n = completeHoles(ps);
     if (n === 0) { onQuit(); return; }
     onFinish(trimTo(ps, n));
   };
 
-  const goNext = (ps = players) => {
-    if (advanceTimer.current) clearTimeout(advanceTimer.current);
-    if (isLast) { onFinish(trimTo(ps, total as number)); return; }
-    onUpdate({ ...active, players: ps, hole: hole + 1 });
+  const goNext = () => {
+    if (isLast) { onFinish(trimTo(players, total as number)); return; }
+    onUpdate({ ...active, hole: hole + 1 });
     try { window.scrollTo({ top: 0, behavior: "smooth" }); } catch {}
   };
 
@@ -789,16 +848,13 @@ function UpDownRunner({ active, onUpdate, onFinish, onQuit }: {
     });
     onUpdate({ ...active, players: next });
     try { navigator.vibrate?.(12); } catch {}
-    // Solo: move on by itself after a beat; with friends it waits for Next
-    if (solo) {
-      if (advanceTimer.current) clearTimeout(advanceTimer.current);
-      advanceTimer.current = setTimeout(() => goNext(next), 550);
-    }
+    // Solo: move on by itself once Next has filled. With friends, and on the
+    // last hole, it waits for the button.
+    if (solo && !isLast) advance.start();
   };
 
   const allIn = players.every((p) => p.strokes[hole] !== undefined);
   const goBack = () => {
-    if (advanceTimer.current) clearTimeout(advanceTimer.current);
     if (hole > 0) onUpdate({ ...active, hole: hole - 1 });
   };
   const done = completeHoles(players);
@@ -841,7 +897,7 @@ function UpDownRunner({ active, onUpdate, onFinish, onQuit }: {
                     {sc.played > 0 ? `${sc.upAndDowns}/${sc.played} saved · ${toParLabel(sc.toPar)}` : "Even"}
                   </p>
                 </div>
-                <div className="mt-2.5 grid grid-cols-4 gap-2">
+                <div {...KEEP_ADVANCE} className="mt-2.5 grid grid-cols-4 gap-2">
                   {UPDOWN_OPTIONS.map((o) => (
                     <button
                       key={o.strokes}
@@ -889,14 +945,9 @@ function UpDownRunner({ active, onUpdate, onFinish, onQuit }: {
               Finish
             </button>
           )}
-          <button
-            type="button"
-            disabled={!allIn}
-            onClick={() => goNext()}
-            className="flex-[2] h-14 rounded-[14px] bg-primary text-primary-foreground disabled:opacity-40 active:opacity-90 type-button"
-          >
-            {isLast ? "Finish" : "Next hole"}
-          </button>
+          <NextButton advance={advance} disabled={!allIn} className="w-auto flex-[2]">
+            {isLast ? "See results" : "Next hole"}
+          </NextButton>
         </div>
       </BottomBar>
 

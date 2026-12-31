@@ -1,12 +1,14 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { track, useTrackOnce } from "@/lib/trackEvent";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { saveActiveMarker } from "@/lib/active-session";
 import { Minus, Plus, Sparkles, Star, Trophy, Undo2 } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { GameIntro, HowToButton } from "@/components/HowTo";
 import { QuitGameButton } from "@/components/QuitGameButton";
 import { Button } from "@/components/ui/button";
+import { NextButton } from "@/components/NextButton";
+import { KEEP_ADVANCE, useAutoAdvance } from "@/lib/autoAdvance";
 import { Input } from "@/components/ui/input";
 import { loadProfileName } from "@/lib/profile";
 import { cn } from "@/lib/utils";
@@ -42,15 +44,14 @@ function ClosestToPin() {
   const [config, setConfig] = useState<MatchConfig | null>(null);
   // history[i] is the winner index (0 or 1) for round i+1, or a tie (no point).
   const [history, setHistory] = useState<Round[]>([]);
-  // Briefly flash the player who just won a point before advancing.
-  const [celebrating, setCelebrating] = useState<Round | null>(null);
-  const celebrateTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  useEffect(() => {
-    return () => {
-      if (celebrateTimer.current) clearTimeout(celebrateTimer.current);
-    };
-  }, []);
+  // Who won this pin. The point goes in when the screen moves on, so another
+  // tap can still change it.
+  const [picked, setPicked] = useState<Round | null>(null);
+  const advance = useAutoAdvance(() => {
+    if (picked === null) return;
+    setHistory((h) => [...h, picked]);
+    setPicked(null);
+  });
 
   useEffect(() => {
     if (config) {
@@ -91,14 +92,12 @@ function ClosestToPin() {
 
   const round = history.length + 1;
 
+  // The point that wins the game waits for See results.
+  const winsGame = (player: Round | null) => player !== null && player !== "tie" && score[player] + 1 >= config.target;
   const awardPoint = (player: Round) => {
-    if (celebrating !== null) return;
-    setCelebrating(player);
-    if (celebrateTimer.current) clearTimeout(celebrateTimer.current);
-    celebrateTimer.current = setTimeout(() => {
-      setHistory((h) => [...h, player]);
-      setCelebrating(null);
-    }, 700);
+    setPicked(player);
+    if (winsGame(player)) advance.cancel();
+    else advance.start();
   };
 
   // Players data for the new vertical layout
@@ -170,8 +169,8 @@ function ClosestToPin() {
               {/* Steppers, these are visual only for display; awardPoint is the real action */}
               <div className="flex flex-col gap-1.5">
                 <button
+                  {...KEEP_ADVANCE}
                   onClick={() => awardPoint(player.id)}
-                  disabled={celebrating !== null}
                   className={cn(
                     "w-10 h-10 rounded-[12px] flex items-center justify-center disabled:opacity-50",
                     isLeading
@@ -183,13 +182,14 @@ function ClosestToPin() {
                 </button>
                 <button
                   onClick={() => {
+                    if (picked === player.id) { setPicked(null); return; }
                     // decrement: remove last point for this player from history
                     const lastIdx = [...history].reverse().findIndex((w) => w === player.id);
                     if (lastIdx === -1) return;
                     const realIdx = history.length - 1 - lastIdx;
                     setHistory((h) => [...h.slice(0, realIdx), ...h.slice(realIdx + 1)]);
                   }}
-                  disabled={celebrating !== null || player.score === 0}
+                  disabled={picked === null ? player.score === 0 : picked !== player.id}
                   className={cn(
                     "w-10 h-10 rounded-[12px] flex items-center justify-center disabled:opacity-30",
                     isLeading
@@ -212,40 +212,44 @@ function ClosestToPin() {
       <p className="-mt-1 mb-3 text-center text-[13px] text-muted-foreground">
         {config.balls === 1 ? "One ball each. Closest wins." : `${config.balls} balls each. The closest ball wins.`}
       </p>
-      <div className="grid grid-cols-2 gap-2.5">
+      <div {...KEEP_ADVANCE} className="grid grid-cols-2 gap-2.5">
         {players.map((p) => (
           <button
             key={p.id}
             onClick={() => awardPoint(p.id)}
-            disabled={celebrating !== null}
-            className="h-14 rounded-[14px] border border-border bg-card disabled:opacity-50 active:bg-muted transition type-chip"
+            aria-pressed={picked === p.id}
+            className={cn("h-14 rounded-[14px] border transition type-chip", picked === p.id ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card active:bg-muted")}
           >
             {p.name} won
           </button>
         ))}
         <button
           onClick={() => awardPoint("tie")}
-          disabled={celebrating !== null}
-          className="col-span-2 h-12 rounded-[14px] border border-border bg-card text-muted-foreground disabled:opacity-50 active:bg-muted transition type-chip"
+          aria-pressed={picked === "tie"}
+          className={cn("col-span-2 h-12 rounded-[14px] border transition type-chip", picked === "tie" ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card text-muted-foreground active:bg-muted")}
         >
           Tie, no point
         </button>
       </div>
+      <NextButton advance={advance} disabled={picked === null} className="mt-2.5">
+        {winsGame(picked) ? "See results" : "Next pin"}
+      </NextButton>
 
       {/* Undo */}
-      {history.length > 0 && celebrating === null ? (
+      {history.length > 0 || picked !== null ? (
         <button
-          onClick={() => setHistory((h) => h.slice(0, -1))}
+          onClick={() => (picked !== null ? setPicked(null) : setHistory((h) => h.slice(0, -1)))}
           className="text-[13px] font-semibold text-muted-foreground flex items-center gap-1.5 justify-center mt-4"
         >
-          <Undo2 className="h-4 w-4" /> Undo last round
+          <Undo2 className="h-4 w-4" /> {picked !== null ? "Undo" : "Undo last round"}
         </button>
       ) : null}
 
       <div className="mt-10">
         <QuitGameButton
           onBeforeQuit={() => {
-            if (celebrateTimer.current) clearTimeout(celebrateTimer.current);
+            advance.cancel();
+            setPicked(null);
             setConfig(null);
             setHistory([]);
           }}

@@ -1,11 +1,13 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { track, useTrackOnce } from "@/lib/trackEvent";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { saveActiveMarker, clearActiveSession } from "@/lib/active-session";
 import { Check, Flag, RotateCcw, Trophy, X } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { HowToButton } from "@/components/HowTo";
 import { Button } from "@/components/ui/button";
+import { NextButton } from "@/components/NextButton";
+import { KEEP_ADVANCE, useAutoAdvance } from "@/lib/autoAdvance";
 import { generateShot, type Shot, type GenerateShotOptions } from "@/lib/shots";
 import { loadPlayRange } from "@/lib/randomTargets";
 import { deriveStyle } from "@/lib/drills";
@@ -38,17 +40,17 @@ function SoloPage() {
   const [attempts, setAttempts] = useState<Attempt[]>([]);
   const [resolved, setResolved] = useState(false);
   const [summary, setSummary] = useState(false);
-  const advanceTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const nextShot = () => {
+    setShot(generateShot(shotOpts));
+    setResolved(false);
+  };
+  const advance = useAutoAdvance(nextShot);
+  // The answer for the shot on screen. Another tap changes it.
+  const answer = resolved ? attempts[attempts.length - 1]?.made ?? null : null;
 
   const made = attempts.filter((a) => a.made).length;
   const total = attempts.length;
   const pct = total === 0 ? 0 : Math.round((made / total) * 100);
-
-  useEffect(() => {
-    return () => {
-      if (advanceTimer.current) clearTimeout(advanceTimer.current);
-    };
-  }, []);
 
   useEffect(() => {
     const opts: GenerateShotOptions = { range: loadPlayRange() };
@@ -73,14 +75,9 @@ function SoloPage() {
   }, []);
 
   const record = (didMake: boolean) => {
-    if (resolved) return;
-    setAttempts((a) => [...a, { shot, made: didMake }]);
+    setAttempts((a) => [...(resolved ? a.slice(0, -1) : a), { shot, made: didMake }]);
     setResolved(true);
-    if (advanceTimer.current) clearTimeout(advanceTimer.current);
-    advanceTimer.current = setTimeout(() => {
-      setShot(generateShot(shotOpts));
-      setResolved(false);
-    }, 700);
+    advance.start();
   };
 
   if (summary) {
@@ -137,7 +134,7 @@ function SoloPage() {
 
         <div className="mt-8 space-y-3">
           <Button
-            onClick={() => setSummary(false)}
+            onClick={() => { if (resolved) nextShot(); setSummary(false); }}
             className="h-14 w-full rounded-[14px]"
           >
             Keep Going
@@ -192,7 +189,7 @@ function SoloPage() {
       <main className="flex-1 px-4 pb-24 pt-4 max-w-[430px] w-full mx-auto">
         {/* Header area */}
         <p className="text-white/50 type-label">
-          Shot {total + 1}{shotOpts.range ? ` · ${shotOpts.range.min} to ${shotOpts.range.max} yds` : ""}
+          Shot {resolved ? total : total + 1}{shotOpts.range ? ` · ${shotOpts.range.min} to ${shotOpts.range.max} yds` : ""}
         </p>
         <h1 className="mt-1.5 type-title text-white">Commit to it</h1>
 
@@ -212,24 +209,28 @@ function SoloPage() {
         </div>
 
         {/* Yes / No buttons */}
-        <div className="grid grid-cols-2 gap-2.5 mt-7">
+        <div {...KEEP_ADVANCE} className="grid grid-cols-2 gap-2.5 mt-7">
           <button
             type="button"
-            disabled={resolved}
+            aria-pressed={answer === false}
             onClick={() => record(false)}
-            className="h-16 rounded-[14px] bg-white/[0.06] border border-white/[0.12] text-white flex items-center justify-center gap-2 disabled:opacity-40 type-button"
+            className={cn("h-16 rounded-[14px] border text-white flex items-center justify-center gap-2 transition-colors type-button", answer === false ? "border-white bg-white/25" : "border-white/[0.12] bg-white/[0.06]", answer === true && "opacity-40")}
           >
             <X className="h-[18px] w-[18px]" /> No
           </button>
           <button
             type="button"
-            disabled={resolved}
+            aria-pressed={answer === true}
             onClick={() => record(true)}
-            className="h-16 rounded-[14px] bg-white border-none text-[#0D2D5A] flex items-center justify-center gap-2 disabled:opacity-40 type-button"
+            className={cn("h-16 rounded-[14px] bg-white border-none text-[#0D2D5A] flex items-center justify-center gap-2 type-button", answer === false && "opacity-40")}
           >
             <Check className="h-[18px] w-[18px]" /> Yes
           </button>
         </div>
+
+        <NextButton advance={advance} disabled={!resolved} className="mt-2.5 border border-white/15 bg-[#0D2D5A] text-white">
+          Next shot
+        </NextButton>
 
         {/* Stats strip */}
         <div className="mt-5 rounded-[22px] bg-white/5 border border-white/[0.08] grid grid-cols-3 divide-x divide-white/[0.08] px-4 py-3.5">
@@ -302,7 +303,7 @@ export function ShotCard({ shot }: { shot: Shot }) {
   return (
     <div
       key={shot.id}
-      className="mt-4 rounded-2xl border border-border bg-card p-5 animate-[fade-in_0.25s_ease-out]"
+      className="mt-3 rounded-2xl border border-border bg-card p-4 animate-[fade-in_0.25s_ease-out]"
     >
       <div className="flex items-center gap-2 text-muted-foreground type-label">
         <Target className="h-3.5 w-3.5" /> Random Shot

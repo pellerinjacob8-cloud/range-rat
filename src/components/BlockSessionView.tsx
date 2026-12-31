@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { ArrowLeftRight, Check, ChevronDown, ChevronLeft, Lightbulb, ListChecks, Minus, Plus, Shuffle, Sparkles, Target, Undo2, X } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
@@ -17,6 +17,8 @@ import { MIN_ACTIVITY_BALLS } from "@/lib/activity";
 import { clubTitle, type PracticeBlock } from "@/lib/practicePlan";
 import { hitSoFar, tallyOf, tapsForScore, type BlockTaps } from "@/lib/blockScores";
 import { BallSlots } from "@/components/BallSlots";
+import { NextButton } from "@/components/NextButton";
+import { KEEP_ADVANCE, useAutoAdvance } from "@/lib/autoAdvance";
 import { loadRunMode, saveRunMode, type RunMode } from "@/lib/runMode";
 import { mixShotAt, targetAt, targetsFor } from "@/lib/randomTargets";
 import { useYardRounding } from "@/lib/yardRounding";
@@ -209,32 +211,26 @@ export function BlockSessionView({ blocks, index, onIndexChange, taps, onTapsCha
     const t = taps?.[b.id] ?? "";
     return { good: acc.good + goodIn(t), of: acc.of + t.length };
   }, { good: 0, of: 0 });
-  // The last ball of a block (or a one shot) moves on by itself after a
-  // short beat, so the box can be seen filling. Not on the final block.
-  const advanceTimer = useRef<number | null>(null);
-  const cancelAdvance = () => {
-    if (advanceTimer.current !== null) window.clearTimeout(advanceTimer.current);
-    advanceTimer.current = null;
-  };
-  useEffect(() => cancelAdvance, [safeIndex]);
+  // The last ball of a block (or a one shot) and every set move on by
+  // themselves once Next has filled. Not on the final block.
+  const advance = useAutoAdvance(() => (sets.length > 0 ? nextSet : moreShots ? nextShot : next)());
+  const cancelAdvance = advance.cancel;
+  useEffect(() => cancelAdvance, [safeIndex, cancelAdvance]);
   useEffect(() => setOpenSet(null), [safeIndex]);
   useEffect(() => setDetailsOpen(false), [safeIndex]);
   const tap = (c: "h" | "m") => {
     if (!block || !tally || tallyFull) return;
     const nextTaps = blockTaps + c;
     onTapsChange?.(block.id, nextTaps);
-    if (tallyOf(block, nextTaps)?.done && !isLast) {
-      cancelAdvance();
-      advanceTimer.current = window.setTimeout(() => { advanceTimer.current = null; next(); }, 650);
-    }
+    if (tallyOf(block, nextTaps)?.done && !isLast) advance.start();
   };
   const logSim = (shot: SimShot) => {
     if (!block || !tally || tallyFull) return;
     onShotsChange?.(block.id, [...ballShots, shot]);
     tap(shot.result === "in" ? "h" : "m");
   };
-  // One number per set. It stays filled for a beat, so a wrong tap can be
-  // fixed by tapping another, then the next set comes up by itself.
+  // One number per set. It stays filled while Next fills, so a wrong tap can
+  // be fixed by tapping another, then the next set comes up by itself.
   const scoreSet = (good: number) => {
     if (!block || !tally) return;
     cancelAdvance();
@@ -243,11 +239,7 @@ export function BlockSessionView({ blocks, index, onIndexChange, taps, onTapsCha
     setOpenSet(setAt);
     const lastSet = setAt === sets.length - 1;
     if (lastSet && isLast) return;
-    advanceTimer.current = window.setTimeout(() => {
-      advanceTimer.current = null;
-      if (lastSet) next();
-      else setOpenSet(null);
-    }, 1100);
+    advance.start();
   };
   const nextSet = () => {
     cancelAdvance();
@@ -633,14 +625,14 @@ export function BlockSessionView({ blocks, index, onIndexChange, taps, onTapsCha
             <p className="text-center text-[13px] text-muted-foreground">No target yardage here, so this block uses Hit and Miss.</p>
           )}
           {tally && sim && (
-            <SimShotEntry
+            <div {...KEEP_ADVANCE}><SimShotEntry
               key={block.id}
               target={shownYards}
               radius={simRadius(block)}
               fairway={fairwayBlock && block.score?.fairway ? { width: block.score.fairway, ...(block.score.carry ? { carry: block.score.carry } : {}) } : undefined}
               disabled={tallyFull}
               onLog={logSim}
-            />
+            /></div>
           )}
           {tally && sets.length > 0 && (
             <div>
@@ -652,6 +644,7 @@ export function BlockSessionView({ blocks, index, onIndexChange, taps, onTapsCha
               )}
               <p id="set-good" className="mb-2 text-center type-item">{short?.gate ? "How many went through the gate?" : "How many were good?"}</p>
               <div
+                {...KEEP_ADVANCE}
                 role="radiogroup"
                 aria-labelledby="set-good"
                 className="grid gap-2"
@@ -677,7 +670,7 @@ export function BlockSessionView({ blocks, index, onIndexChange, taps, onTapsCha
             </div>
           )}
           {tally && !sim && sets.length === 0 && (
-            <div className="grid grid-cols-2 gap-2">
+            <div {...KEEP_ADVANCE} className="grid grid-cols-2 gap-2">
               <button
                 type="button"
                 onClick={() => tap("h")}
@@ -696,14 +689,13 @@ export function BlockSessionView({ blocks, index, onIndexChange, taps, onTapsCha
               </button>
             </div>
           )}
-          <button
-            type="button"
-            onClick={sets.length > 0 ? nextSet : moreShots ? nextShot : next}
+          <NextButton
+            advance={advance}
             disabled={sets.length > 0 && !!tally && setGood === null}
-            className={cn("w-full rounded-[14px] bg-primary text-primary-foreground transition-opacity active:opacity-90 disabled:opacity-40 type-button", compact ? "h-14" : "h-16")}
+            className={compact ? "h-14" : "h-16"}
           >
             {sets.length > 0 && !(isLast && setAt === sets.length - 1) ? "Next set" : moreShots ? "Next shot" : isLast ? "Finish" : "Next"}
-          </button>
+          </NextButton>
           <div className="flex items-center justify-between">
             <button
               type="button"
