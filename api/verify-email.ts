@@ -3,7 +3,7 @@ import { ensureSentry, Sentry } from "./_sentry.js";
 import { getStripe, getSupabaseAdmin } from "./_config.js";
 import { appUrl, escapeHtml, sendEmail, verifyTokenMatches, verifyUrl } from "./_email.js";
 import { verifyEmail } from "./_emailTemplates.js";
-import { googleProvedEmail } from "./_google.js";
+import { clearUnprovenPassword, googleProvedEmail } from "./_google.js";
 
 // Email verification for quick signups (profiles.email_verified_at).
 //
@@ -149,6 +149,8 @@ async function handleApp(req: IncomingMessage, res: ServerResponse, supabase: Ad
       && user.app_metadata?.email_changed !== true;
     const google = googleProvedEmail(user);
     if (typedCode || google) {
+      // Before marking it verified, so a failure here is tried again
+      if (!typedCode) await clearUnprovenPassword(supabase, user, token);
       const verifiedAt = typedCode ? user.email_confirmed_at : new Date().toISOString();
       const { error: syncError } = await supabase.from("profiles").update({ email_verified_at: verifiedAt }).eq("id", user.id);
       if (syncError) throw new Error(syncError.message);
