@@ -24,7 +24,7 @@ function TermsPage() {
         </div>
 
         <h1 className="mt-4 type-title">Terms of Service</h1>
-        <p className="mt-2 text-[13px] text-muted-foreground">Effective June 21, 2026</p>
+        <p className="mt-2 text-[13px] text-muted-foreground">Effective December 31, 2026</p>
 
         <div className="mt-8 space-y-7 text-[15px] leading-relaxed text-foreground">
           <Section title="1. Acceptance of terms">
@@ -53,8 +53,8 @@ function TermsPage() {
             occurs under your account. Notify us immediately if you suspect unauthorized access.
             We reserve the right to suspend or terminate accounts that violate these Terms.
             <br /><br />
-            You may request deletion of your account at any time by contacting us. Upon deletion,
-            certain information may be retained where required by law, accounting obligations, fraud
+            You can delete your account at any time with the Delete account button at the bottom of
+            your Profile in the app. Upon deletion, certain information may be retained where required by law, accounting obligations, fraud
             prevention, dispute resolution, security purposes, or legitimate business needs. All
             data handling remains subject to our{" "}
             <a href="/privacy" className="underline">Privacy Policy</a>.

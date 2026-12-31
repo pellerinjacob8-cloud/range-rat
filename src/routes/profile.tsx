@@ -368,6 +368,8 @@ function ProfilePage() {
           <Link to="/privacy" className="active:opacity-70">Privacy</Link>
           <span aria-hidden>·</span>
           <Link to="/terms" className="active:opacity-70">Terms</Link>
+          <span aria-hidden>·</span>
+          <Link to="/support" className="active:opacity-70">Support</Link>
         </div>
 
       </div>

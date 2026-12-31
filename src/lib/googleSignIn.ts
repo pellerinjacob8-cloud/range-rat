@@ -1,5 +1,4 @@
 import type { User } from "@supabase/supabase-js";
-import { isInAppBrowser } from "@/lib/pwa";
 import { supabase } from "@/lib/supabase";
 
 // Continue with Google, for signing up and signing in. Google sends the golfer
@@ -32,10 +31,6 @@ export function takeGoogleError(): string | null {
 
 // Leaves the app for Google. Only returns a message if it couldn't.
 export async function continueWithGoogle(returnTo: ReturnPath): Promise<string | null> {
-  // Google refuses sign in there and shows its own error page
-  if (isInAppBrowser()) {
-    return "Google sign in doesn't work inside this app. Open rangeratapp.com in Safari or Chrome, or use your email.";
-  }
   const { error } = await supabase.auth.signInWithOAuth({
     provider: "google",
     options: { redirectTo: `${window.location.origin}${returnTo}` },

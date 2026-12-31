@@ -50,8 +50,8 @@ export async function finishSignup(firstName: string, handicap: number | undefin
   }
   if (handicap !== undefined) await saveHandicapSnapshot(handicap).catch(() => {});
 
-  // Tells the founder about the new signup. Fire and forget: the server sends
-  // it once, and a 30 minute sweep covers this call failing.
+  // Sends the welcome email and tells the founder. Fire and forget: the server
+  // sends each once, and a 30 minute sweep covers this call failing.
   fetch("/api/notify-signup", {
     method: "POST",
     headers: { Authorization: `Bearer ${session.access_token}` },

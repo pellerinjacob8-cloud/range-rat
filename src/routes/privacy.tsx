@@ -94,7 +94,7 @@ function PrivacyPage() {
               "Access and export your data by contacting us.",
               "Correct inaccurate information in your profile at any time.",
               "Turn off practice emails at any time with the unsubscribe link in any of them, or the Practice emails setting on your profile. Account emails such as sign-in codes still send.",
-              "Delete your account and your golf data instantly from your profile via Delete account, or by emailing us at the address below.",
+              "Delete your account and your golf data instantly with the Delete account button at the bottom of your Profile in the app.",
               "Cancel your Pro subscription at any time through the Manage subscription option on your profile, which opens the Stripe customer portal. Deleting your account also cancels any active subscription immediately.",
             ]} />
             If you are located in the European Economic Area (EEA), United Kingdom, or California,

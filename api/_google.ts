@@ -11,8 +11,8 @@ export function googleProvedEmail(user: User): boolean {
     && String(i.identity_data?.email ?? "").toLowerCase() === email);
 }
 
-// First name from the Google account. Used for the welcome email, which goes
-// out before the golfer reaches the name step.
+// First name from the Google account, for the welcome email to someone who
+// never finished the name step.
 export function googleFirstName(user: User): string {
   if (!(user.identities ?? []).some((i) => i.provider === "google")) return "";
   const meta = user.user_metadata ?? {};

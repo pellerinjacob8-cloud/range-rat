@@ -107,14 +107,14 @@ function AuthGate() {
 
     const isAuthRoute = pathname === "/login" || pathname === "/reset-password" || pathname === "/pro-welcome" || pathname === "/custom-session" || pathname === "/challenge" || pathname === "/take" || pathname.startsWith("/s/") || pathname.startsWith("/auth/");
     const isOnboarding = pathname.startsWith("/onboarding");
-    // Linked from the signup screen, so they open without an account
-    const isLegal = pathname === "/terms" || pathname === "/privacy";
+    // Public pages: they open without an account, or before signup is finished
+    const isPublic = pathname === "/terms" || pathname === "/privacy" || pathname === "/support";
 
     // Signup is saving and leaves by itself when it's done
     if (isOnboarding && isSignupBusy()) return;
 
     if (!session) {
-      if (!isAuthRoute && !isOnboarding && !isLegal) {
+      if (!isAuthRoute && !isOnboarding && !isPublic) {
         // An email button opened while signed out: land there after sign in.
         rememberEmailLanding(pathname + window.location.search);
         navigate({ to: "/onboarding/welcome" });
@@ -140,7 +140,7 @@ function AuthGate() {
 
     // Push users INTO onboarding from outside it, but never police movement
     // BETWEEN onboarding steps (hasProfile state lags localStorage after save).
-    if (!isAuthRoute && !isOnboarding && !hasProfile && !onboardingComplete) {
+    if (!isAuthRoute && !isOnboarding && !isPublic && !hasProfile && !onboardingComplete) {
       navigate({ to: "/onboarding/name" });
     }
 
