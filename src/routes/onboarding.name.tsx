@@ -1,15 +1,16 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useForceLightMode } from "@/hooks/useForceLightMode";
 import { supabase } from "@/lib/supabase";
-import { finishSignup, parseHandicap } from "@/lib/signup";
+import { finishSignup, parseHandicap, setSignupBusy } from "@/lib/signup";
+import { googleFirstName } from "@/lib/googleSignIn";
 
 export const Route = createFileRoute("/onboarding/name")({
   component: OnboardingName,
 });
 
-// Backup for accounts that have no name yet (signup was cut off, or the
-// account is from before the one screen signup). AuthGate sends them here.
+// The last signup step, for Google and email alike. AuthGate also sends any
+// account with no name here, for example when signup was cut off.
 function OnboardingName() {
   const navigate = useNavigate();
   useForceLightMode();
@@ -20,19 +21,26 @@ function OnboardingName() {
   const hcp = parseHandicap(handicap);
   const canSave = !!firstName.trim() && hcp.valid && !saving;
 
+  // Skip keeps the name Google gave us, if there is one
+  const googleName = useRef("");
+
   useEffect(() => {
     supabase.auth.getSession().then(({ data: { session } }) => {
-      if (!session) navigate({ to: "/login" });
+      if (!session) { navigate({ to: "/login" }); return; }
+      googleName.current = googleFirstName(session.user);
+      setFirstName((typed) => typed || googleName.current);
     });
   }, [navigate]);
 
-  const save = async () => {
-    if (!canSave) return;
+  const save = async (name: string, handicapValue: number | undefined) => {
     setSaving(true);
     setError(null);
+    // Keeps AuthGate from leaving this screen mid save
+    setSignupBusy(true);
     try {
-      await finishSignup(firstName, hcp.value);
+      await finishSignup(name, handicapValue);
     } catch (err) {
+      setSignupBusy(false);
       console.error("Onboarding save failed:", err);
       setError("Couldn't save. Check your connection and try again.");
       setSaving(false);
@@ -44,11 +52,12 @@ function OnboardingName() {
   return (
     <form
       noValidate
-      onSubmit={(e) => { e.preventDefault(); void save(); }}
+      onSubmit={(e) => { e.preventDefault(); if (canSave) void save(firstName, hcp.value); }}
       className="min-h-screen bg-background flex flex-col px-6 pt-[env(safe-area-inset-top)]"
     >
-      <h1 className="mt-16 type-title">What should we call you?</h1>
-      <div className="mt-6 space-y-4">
+      <h1 className="mt-16 type-title">One more thing</h1>
+      <p className="mt-2 text-[15px] text-muted-foreground">Your handicap helps us match sessions to your game.</p>
+      <div className="mt-8 space-y-6">
         <div>
           <label htmlFor="ob-name" className="mb-2 block text-muted-foreground type-tag">First name</label>
           <input id="ob-name" type="text" autoComplete="given-name" maxLength={40} placeholder="First name"
@@ -73,6 +82,10 @@ function OnboardingName() {
         <button type="submit" disabled={!canSave}
           className="h-14 w-full rounded-[14px] bg-primary text-white disabled:opacity-40 active:opacity-90 transition-opacity type-button">
           {saving ? "Saving…" : "Continue"}
+        </button>
+        <button type="button" disabled={saving} onClick={() => void save(googleName.current, undefined)}
+          className="mt-2 w-full py-3 text-center text-[13px] font-semibold text-muted-foreground disabled:opacity-40">
+          Skip
         </button>
       </div>
     </form>

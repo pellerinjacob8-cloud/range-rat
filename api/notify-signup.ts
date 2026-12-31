@@ -4,6 +4,7 @@ import { ensureSentry, Sentry } from "./_sentry.js";
 import { getSupabaseAdmin } from "./_config.js";
 import { loadPitch, sendEmail, unsubscribeUrl, verifyUrl } from "./_email.js";
 import { welcomeEmail } from "./_emailTemplates.js";
+import { googleFirstName, googleProvedEmail } from "./_google.js";
 
 // Three ways in, one founder email per signup (tracked by signup_notified_at):
 // 1. Supabase Database Webhook on INSERT into public.profiles. A trigger on
@@ -110,7 +111,14 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
     const { data: userData } = await supabase.auth.admin.getUserById(record.id);
 
     // Runs alongside the founder notification and never fails it.
-    const welcome = sendWelcome(supabase, record, userData?.user?.email ?? null, !!userData?.user?.email_confirmed_at)
+    // Google already checked the email, so that welcome has no verify button.
+    const user = userData?.user;
+    const welcome = sendWelcome(
+      supabase,
+      { ...record, first_name: record.first_name || (user ? googleFirstName(user) : "") },
+      user?.email ?? null,
+      !!user?.email_confirmed_at && !googleProvedEmail(user),
+    )
       .catch((err) => { Sentry.captureException(err); console.error("Welcome email error:", err); });
 
     // The founder email now waits for the name step or the 30 minute sweep.

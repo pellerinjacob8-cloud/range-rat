@@ -1,14 +1,16 @@
+import type { User } from "@supabase/supabase-js";
 import { saveHandicapSnapshot, saveProfile } from "@/lib/db";
 import { supabase } from "@/lib/supabase";
 import { takeLandingPath, takeReferralSource } from "@/lib/combineShare";
 import { trackBeforeLeaving } from "@/lib/trackEvent";
 import { syncEmailVerified } from "@/lib/verifyEmail";
 
-// Quick signup: one screen (first name, email, password, optional handicap),
-// then straight into the app or the shared session that brought them.
+// Signup: Google or email, then one last step (/onboarding/name: first name
+// and handicap, both can be skipped), then straight into the app or the shared
+// session that brought them.
 
-// True while the signup screen is creating the account. AuthGate leaves that
-// screen alone until it finishes, instead of sending the new session home.
+// True while a signup screen is creating the account or saving the last step.
+// AuthGate leaves that screen alone until it finishes.
 let busy = false;
 export function setSignupBusy(on: boolean): void { busy = on; }
 export function isSignupBusy(): boolean { return busy; }
@@ -23,9 +25,15 @@ export function parseHandicap(raw: string): { valid: boolean; value?: number } {
   return value >= -10 && value <= 54 ? { valid: true, value } : { valid: false };
 }
 
-// Runs once the new account has a session: saves the name and handicap, tells
-// the founder, and opens the app. Throws if the name can't be saved, so the
-// screen can offer another try.
+// Someone who skipped the last step has no name, so this mark on the account
+// is what stops AuthGate from asking again, on any device.
+export function skippedName(user: User): boolean {
+  return user.user_metadata?.name_skipped === true;
+}
+
+// Runs from the last step: saves the name and handicap, tells the founder, and
+// opens the app. The name is empty when it was skipped. Throws if it can't
+// save, so the screen can offer another try.
 export async function finishSignup(firstName: string, handicap: number | undefined): Promise<void> {
   const { data: { session } } = await supabase.auth.getSession();
   if (!session) throw new Error("Session expired. Please sign in again.");
@@ -36,6 +44,10 @@ export async function finishSignup(firstName: string, handicap: number | undefin
     createdDate: Date.now(),
     ...(handicap !== undefined ? { handicap } : {}),
   });
+  if (!firstName.trim()) {
+    const { error } = await supabase.auth.updateUser({ data: { name_skipped: true } });
+    if (error) throw new Error(error.message);
+  }
   if (handicap !== undefined) await saveHandicapSnapshot(handicap).catch(() => {});
 
   // Tells the founder about the new signup. Fire and forget: the server sends
@@ -45,7 +57,7 @@ export async function finishSignup(firstName: string, handicap: number | undefin
     headers: { Authorization: `Bearer ${session.access_token}` },
     keepalive: true,
   }).catch(() => {});
-  // Signed up with an emailed code: that already verified the email.
+  // Signed up with Google or an emailed code: that already verified the email.
   // AuthContext tries again on the next open if this call is lost.
   void syncEmailVerified();
 

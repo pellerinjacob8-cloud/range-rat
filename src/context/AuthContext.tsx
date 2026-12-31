@@ -3,6 +3,7 @@ import type { Session, User } from "@supabase/supabase-js";
 import { supabase } from "@/lib/supabase";
 import { fetchEmailVerified, syncEmailVerified } from "@/lib/verifyEmail";
 import { captchaMessage } from "@/components/Turnstile";
+import { hasGoogle } from "@/lib/googleSignIn";
 
 interface AuthContextValue {
   session: Session | null;
@@ -11,7 +12,7 @@ interface AuthContextValue {
   isPro: boolean;
   // null: unknown, or the quick signup migration hasn't run
   emailVerified: boolean | null;
-  signUp: (email: string, password: string, details: { firstName: string; handicap?: number; captchaToken?: string }) => Promise<{ error: string | null }>;
+  signUp: (email: string, password: string, captchaToken?: string) => Promise<{ error: string | null }>;
   signIn: (email: string, password: string, captchaToken?: string) => Promise<{ error: string | null }>;
   signOut: () => Promise<void>;
   verifyOtp: (email: string, token: string) => Promise<{ error: string | null }>;
@@ -59,9 +60,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   // Confirmed with a signup code or link, but not marked verified: the call at
   // the end of signup got lost, or a link skipped it. The server decides. An
   // email confirmed as the account was made proves nothing, so don't ask then.
+  // Google already checked the email of anyone who signs in with it.
   const confirmedAt = session?.user.email_confirmed_at;
   const createdAt = session?.user.created_at;
-  const provedEmail = !!confirmedAt && !!createdAt && Date.parse(confirmedAt) - Date.parse(createdAt) > 2000;
+  const provedEmail = (!!session && hasGoogle(session.user))
+    || (!!confirmedAt && !!createdAt && Date.parse(confirmedAt) - Date.parse(createdAt) > 2000);
   useEffect(() => {
     if (!userId || emailVerified !== false || !provedEmail) return;
     let live = true;
@@ -113,17 +116,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return () => subscription.unsubscribe();
   }, []);
 
-  const signUp: AuthContextValue["signUp"] = async (email, password, { firstName, handicap, captchaToken }) => {
-    const taken = "An account with this email already exists. Please sign in instead.";
+  const signUp: AuthContextValue["signUp"] = async (email, password, captchaToken) => {
+    const taken = "An account with this email already exists. Sign in instead, with Google or your password.";
     const { data, error } = await supabase.auth.signUp({
       email,
       password,
       options: {
         emailRedirectTo: `${window.location.origin}/auth/confirm`,
         captchaToken,
-        // Saved to the profile as the account is created (handle_new_user), so
-        // the welcome email can use the name.
-        data: { first_name: firstName, ...(handicap !== undefined ? { handicap: String(handicap) } : {}) },
       },
     });
     if (error) return { error: error.code === "user_already_exists" ? taken : captchaMessage(error.message) };

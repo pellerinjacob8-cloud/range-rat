@@ -1,9 +1,11 @@
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { useState } from "react";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { useEffect, useState } from "react";
 import { Eye, EyeOff, KeyRound } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import { useForceLightMode } from "@/hooks/useForceLightMode";
 import { useTurnstile } from "@/components/Turnstile";
+import { GoogleButton } from "@/components/GoogleButton";
+import { takeGoogleError } from "@/lib/googleSignIn";
 
 export const Route = createFileRoute("/login")({
   component: LoginPage,
@@ -147,6 +149,9 @@ function LoginPage() {
   const { widget, getToken } = useTurnstile();
   useForceLightMode();
 
+  // Back from Google without signing in
+  useEffect(() => { const message = takeGoogleError(); if (message) setError(message); }, []);
+
   const resetForm = () => { setEmail(""); setPassword(""); setError(null); };
 
   const submit = async () => {
@@ -232,6 +237,17 @@ function LoginPage() {
             </span>
           ) : "Sign In"}
         </button>
+
+        <div className="my-5 flex items-center gap-3 text-[13px] text-muted-foreground">
+          <span className="h-px flex-1 bg-border" />or<span className="h-px flex-1 bg-border" />
+        </div>
+        <GoogleButton returnTo="/login" onError={setError} />
+        {/* Google makes an account here for someone who doesn't have one */}
+        <p className="mt-3 text-center text-[11px] leading-relaxed text-muted-foreground">
+          By continuing with Google you agree to our{" "}
+          <Link to="/terms" className="text-primary font-semibold">Terms</Link>{" "}and{" "}
+          <Link to="/privacy" className="text-primary font-semibold">Privacy Policy</Link>.
+        </p>
 
         <button
           type="button"

@@ -6,7 +6,7 @@ import { fetchProfile } from "@/lib/db";
 import { supabase } from "@/lib/supabase";
 import { track } from "@/lib/trackEvent";
 import { rememberEmailLanding, takeLandingPath } from "@/lib/combineShare";
-import { isSignupBusy } from "@/lib/signup";
+import { isSignupBusy, skippedName } from "@/lib/signup";
 import { InstallPrompt } from "@/components/InstallPrompt";
 import { TourHost } from "@/components/Tour";
 import { isTourOpen } from "@/lib/tour";
@@ -83,7 +83,7 @@ function AuthGate() {
       }
     } catch {}
     fetchProfile().then((p) => {
-      const has = !!(p?.firstName?.trim());
+      const has = !!(p?.firstName?.trim()) || skippedName(session.user);
       if (has) {
         try {
           localStorage.setItem("rangeRat_profile", JSON.stringify(p));
@@ -110,8 +110,8 @@ function AuthGate() {
     // Linked from the signup screen, so they open without an account
     const isLegal = pathname === "/terms" || pathname === "/privacy";
 
-    // Signup is saving the new account and leaves by itself when it's done
-    if (pathname === "/onboarding/signup" && isSignupBusy()) return;
+    // Signup is saving and leaves by itself when it's done
+    if (isOnboarding && isSignupBusy()) return;
 
     if (!session) {
       if (!isAuthRoute && !isOnboarding && !isLegal) {
@@ -144,8 +144,9 @@ function AuthGate() {
       navigate({ to: "/onboarding/name" });
     }
 
-    // Verified session but no profile, welcome page is only for guests, push them forward
-    if (session && !hasProfile && pathname === "/onboarding/welcome") {
+    // Signed in with no name yet (a new Google or email account): these
+    // screens are only for guests, so go on to the last signup step
+    if (session && !hasProfile && (pathname === "/onboarding/welcome" || pathname === "/onboarding/signup" || pathname === "/login")) {
       navigate({ to: "/onboarding/name" });
     }
 
@@ -162,7 +163,8 @@ function AuthGate() {
   }, [session, loading, pathname, navigate, hasProfile]);
 
   // Signup stays on screen while its new session loads, so it can finish
-  if (loading || (session && hasProfile === null && pathname !== "/onboarding/signup") || !minTimeElapsed) {
+  const signupOpen = pathname === "/onboarding/name" || (pathname === "/onboarding/signup" && isSignupBusy());
+  if (loading || (session && hasProfile === null && !signupOpen) || !minTimeElapsed) {
     return (
       <div className="min-h-screen bg-background flex flex-col items-center justify-center text-center px-8 relative">
         <LogoSwing className="h-28 w-28" slow={slowSwing} />
