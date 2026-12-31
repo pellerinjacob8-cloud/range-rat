@@ -17,6 +17,11 @@ import { EMAIL_FROM, EMAIL_REPLY_TO, escapeHtml } from "./_email.js";
 //                     runs to the end of the period). Each cancel this week
 //                     adds its reason when the Stripe portal collected one
 //                     (subscription.cancellation_details).
+//   Goal block        Paying here is stricter than profiles.is_pro: an active
+//                     Stripe subscription (founding price included) that isn't
+//                     set to end. Comped accounts have no subscription, so they
+//                     don't count. The 4 week average is new minus canceled,
+//                     per week, and free to paid is paying / all accounts.
 //   Signups           auth.users created_at, with how many verified their email.
 //   Pro rate          Pro accounts / all accounts.
 //   Active users      distinct users with any app_events row that week.
@@ -56,7 +61,46 @@ export async function loadAdminIds(supabase: Admin): Promise<Set<string>> {
   return new Set(((data ?? []) as { user_id: string }[]).map((r) => r.user_id));
 }
 
-interface StripeWeek { newThis: number; newLast: number; cancelThis: number; cancelLast: number; reasonsThis: string[] }
+// Paying member goals (Jacob, 2026-12-30). The block uses the first date that
+// hasn't passed. Add the next year's here.
+const PAYING_GOALS = [
+  { by: "2027-03-31", label: "Mar 31", target: 40 },
+  { by: "2027-06-30", label: "Jun 30", target: 100 },
+  { by: "2027-09-30", label: "Sep 30", target: 175 },
+  { by: "2027-12-31", label: "Dec 31", target: 250 },
+];
+const FREE_TO_PAID_TARGET = 10; // percent
+const PACE_WEEKS = 4;
+
+const round1 = (n: number) => Math.round(n * 10) / 10;
+
+function easternDate(ms: number): string {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(ms));
+}
+
+// The lines at the top of the email: paying against this quarter's target, the
+// pace it takes, and the free to paid rate. `stripe` is null when Stripe failed.
+export function goalLines(
+  stripe: { paying: number; payingBefore: number } | null, accounts: number, today: string,
+): string[] {
+  const goal = PAYING_GOALS.find((g) => g.by >= today);
+  const against = goal ? ` of ${goal.target} by ${goal.label}` : "";
+  if (!stripe) return [`Paying: unknown${against} (Stripe lookup failed)`];
+  const { paying, payingBefore } = stripe;
+  const lines = [`Paying: ${paying}${against}`];
+  const average = `Last ${PACE_WEEKS} weeks averaged ${round1((paying - payingBefore) / PACE_WEEKS)}.`;
+  if (goal) {
+    // Never less than a week, so the last few days don't ask for a silly pace.
+    const weeksLeft = Math.max(1, (Date.parse(goal.by) - Date.parse(today)) / (7 * DAY));
+    lines.push(`Need ${round1(Math.max(0, goal.target - paying) / weeksLeft)} a week. ${average}`);
+  } else {
+    lines.push(average);
+  }
+  lines.push(`Free to paid: ${pct(paying, accounts)}% of accounts, target ${FREE_TO_PAID_TARGET}%`);
+  return lines;
+}
+
+interface StripeWeek { paying: number; payingBefore: number; newThis: number; newLast: number; cancelThis: number; cancelLast: number; reasonsThis: string[] }
 
 // Labels for the reason a golfer picks in the Stripe customer portal when
 // cancellation reasons are turned on there (Settings, Billing, Customer portal).
@@ -84,12 +128,14 @@ function cancelReason(s: Stripe.Subscription): string {
 }
 
 async function loadStripeWeeks(
-  thisWeek: string, weekKey: OwnerReportInput["weekKey"], adminEmails: Set<string>,
+  thisWeek: string, weekKey: OwnerReportInput["weekKey"], adminEmails: Set<string>, adminIds: Set<string>,
 ): Promise<StripeWeek | null> {
   if (!process.env.STRIPE_SECRET_KEY) return null;
   try {
     const lastWeek = prevWeek(thisWeek);
-    const out: StripeWeek = { newThis: 0, newLast: 0, cancelThis: 0, cancelLast: 0, reasonsThis: [] };
+    // Monday of the first of the last 4 weeks, this week included.
+    const paceStart = prevWeek(thisWeek, PACE_WEEKS - 1);
+    const out: StripeWeek = { paying: 0, payingBefore: 0, newThis: 0, newLast: 0, cancelThis: 0, cancelLast: 0, reasonsThis: [] };
     const subs = getStripe().subscriptions.list({ status: "all", limit: 100, expand: ["data.customer"] });
     for await (const s of subs as AsyncIterable<Stripe.Subscription>) {
       const customer = s.customer as Stripe.Customer | Stripe.DeletedCustomer | string;
@@ -99,6 +145,11 @@ async function loadStripeWeeks(
       // Checkouts that never paid aren't members.
       if (s.status === "incomplete" || s.status === "incomplete_expired") continue;
       const created = weekKey(s.created * 1000);
+      if (!adminIds.has(s.metadata?.userId ?? "")) {
+        // canceled_at is when they asked to cancel, and clears if they resume.
+        if (s.status === "active" && !s.canceled_at) out.paying++;
+        if (created < paceStart && (!s.canceled_at || weekKey(s.canceled_at * 1000) >= paceStart)) out.payingBefore++;
+      }
       if (created === thisWeek) out.newThis++;
       else if (created === lastWeek) out.newLast++;
       if (s.canceled_at) {
@@ -163,7 +214,7 @@ export async function buildOwnerReport(input: OwnerReportInput): Promise<{ subje
   const proIds = new Set(profiles.filter((p) => p.is_pro && !adminIds.has(p.id) && authUsers.has(p.id)).map((p) => p.id));
 
   const [stripe, events] = await Promise.all([
-    loadStripeWeeks(thisWeek, weekKey, adminEmails),
+    loadStripeWeeks(thisWeek, weekKey, adminEmails, adminIds),
     loadEventWeeks(supabase, thisWeek, weekKey, adminIds),
   ]);
 
@@ -178,7 +229,7 @@ export async function buildOwnerReport(input: OwnerReportInput): Promise<{ subje
   const verifiedAll = verifiedIds ? `, ${accounts.filter(([id]) => verifiedIds.has(id)).length} verified` : "";
   const was = (n: number | string | null) => `(last week ${n ?? "unknown"})`;
 
-  const lines: string[] = [];
+  const lines: string[] = [...goalLines(stripe, total, easternDate(Date.now())), ""];
   lines.push(stripe
     ? `Pro (paying): ${pro} ${was(proLast)}, ${stripe.newThis} new ${was(stripe.newLast)}`
     : `Pro (paying): ${pro}, new this week unknown (Stripe lookup failed)`);

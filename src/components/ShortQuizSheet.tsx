@@ -218,22 +218,22 @@ function ShortQuiz({ kind, onClose, bag, handicap, onEdit, onStart }: ShortQuizS
               </>
             )}
 
-            {kind === "chip" && goal !== "contact" && (
+            {kind === "chip" && goal === "updown" && (
+              <p className={cn("mt-1", CARD_SUB)}>Hit = chip and one putt</p>
+            )}
+
+            {kind === "chip" && circle && (
               <div className="mt-3">
                 <ShortTarget radius={circle} />
-                {circle && (
-                  <div className="mt-2 grid grid-cols-3 gap-1.5" role="radiogroup" aria-label="Circle size">
-                    {CHIP_CIRCLES_FT.map((ft) => (
-                      <button key={ft} type="button" role="radio" aria-checked={radius === ft} onClick={() => setRadius(ft)}
-                        className={cn("h-10 rounded-full type-chip", OPTION, radius === ft ? ON : OFF)}>
-                        {ft} ft
-                      </button>
-                    ))}
-                  </div>
-                )}
-                <p className="mt-2 text-center text-[13px] font-semibold text-muted-foreground">
-                  {circle ? `Hit = inside ${circle} ft` : "Hit = chip and one putt"}
-                </p>
+                <div className="mt-2 grid grid-cols-3 gap-1.5" role="radiogroup" aria-label="Circle size">
+                  {CHIP_CIRCLES_FT.map((ft) => (
+                    <button key={ft} type="button" role="radio" aria-checked={radius === ft} onClick={() => setRadius(ft)}
+                      className={cn("h-10 rounded-full type-chip", OPTION, radius === ft ? ON : OFF)}>
+                      {ft} ft
+                    </button>
+                  ))}
+                </div>
+                <p className="mt-2 text-center text-[13px] font-semibold text-muted-foreground">Hit = inside {circle} ft</p>
               </div>
             )}
 

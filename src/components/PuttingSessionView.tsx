@@ -124,7 +124,6 @@ export function PuttingSessionView({
   const setNumber = currentSets.length + 1;
   const isUnlimited = config.time === "unlimited";
   const isFinalSet = stationIdx === stations.length - 1 && setNumber >= SETS_PER_STATION;
-  const isFinalPlannedStation = !isUnlimited && stationIdx === stations.length - 1;
 
   // New station: reset back to the intro screen.
   useEffect(() => {
@@ -250,7 +249,8 @@ export function PuttingSessionView({
               onClick={() => { setShowStationSummary(false); setLastStation(null); }}
               className="h-14 w-full rounded-[14px]"
             >
-              {isFinalPlannedStation && !isUnlimited ? "See Results" : "Move to Next Station"}
+              {/* This station is already in results, so no next one means it was the last */}
+              {!station && !isUnlimited ? "See Results" : "Move to Next Station"}
             </Button>
           </div>
         </div>
