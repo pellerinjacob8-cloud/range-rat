@@ -1,22 +1,24 @@
 import type { IncomingMessage, ServerResponse } from "http";
 import { timingSafeEqual } from "crypto";
 import { ensureSentry, Sentry } from "./_sentry.js";
+import type { User } from "@supabase/supabase-js";
 import { getSupabaseAdmin } from "./_config.js";
 import { loadPitch, sendEmail, unsubscribeUrl, verifyUrl } from "./_email.js";
 import { welcomeEmail } from "./_emailTemplates.js";
+import { googleFirstName, googleProvedEmail } from "./_google.js";
 
 // Three ways in, one founder email per signup (tracked by signup_notified_at):
 // 1. Supabase Database Webhook on INSERT into public.profiles. A trigger on
-//    auth.users inserts the row at account creation (with the name since
-//    supabase-migration-quick-signup.sql), so this only sends the golfer's
-//    welcome email (once, tracked by welcome_sent_at). Until supabase-migration-signup-notify.sql runs it
-//    also sends the founder email right away, as before.
+//    auth.users inserts the row at account creation, before the golfer has
+//    given a name, so this sends nothing. Until
+//    supabase-migration-signup-notify.sql runs it sends the founder email.
 // 2. The app, right after signup finishes (Authorization: Bearer <user token>).
-//    Sends the founder email with name, email and Free or Pro.
+//    Sends the golfer's welcome email with their first name (once, tracked by
+//    welcome_sent_at) and the founder email with name, email and Free or Pro.
 // 3. A Supabase pg_cron job every 10 minutes (POST ?sweep=1). Any signup
-//    still not reported 30 minutes after account creation gets the founder
-//    email with whatever is saved by then, so every signup is reported.
-//    Safe to call by anyone: it only emails the founder, once per signup.
+//    still not reported 30 minutes after account creation gets both emails
+//    with whatever is saved by then, so every signup is welcomed and reported.
+//    Safe to call by anyone: each email goes out once per signup.
 //
 // Env vars (server-only, never prefix with VITE_):
 //   SIGNUP_WEBHOOK_SECRET  shared secret, sent by the webhook as x-webhook-secret
@@ -105,23 +107,16 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
       return;
     }
 
-    // profiles has no email column; it lives in auth.users.
     const supabase = getSupabaseAdmin();
-    const { data: userData } = await supabase.auth.admin.getUserById(record.id);
-
-    // Runs alongside the founder notification and never fails it.
-    const welcome = sendWelcome(supabase, record, userData?.user?.email ?? null, !!userData?.user?.email_confirmed_at)
-      .catch((err) => { Sentry.captureException(err); console.error("Welcome email error:", err); });
-
-    // The founder email now waits for the name step or the 30 minute sweep.
+    // Both emails wait for the name step or the 30 minute sweep.
     // Before the migration adds signup_notified_at, send it now as before.
     const { error: colError } = await supabase.from("profiles").select("signup_notified_at").limit(1);
     let ok = true;
     if (colError) {
+      // profiles has no email column; it lives in auth.users.
+      const { data: userData } = await supabase.auth.admin.getUserById(record.id);
       ok = await sendFounderEmail(supabase, notifyEmail, resendKey, record, userData?.user?.email ?? null);
     }
-
-    await welcome;
 
     if (!ok) {
       res.writeHead(502);
@@ -169,7 +164,7 @@ async function handleNameSaved(req: IncomingMessage, res: ServerResponse, notify
       res.end(JSON.stringify({ error: "Unauthorized" }));
       return;
     }
-    const sent = await reportSignup(supabase, notifyEmail, resendKey, user.id, user.email ?? null);
+    const sent = await reportSignup(supabase, notifyEmail, resendKey, user);
     res.writeHead(200);
     res.end(JSON.stringify({ sent }));
   } catch (err) {
@@ -181,21 +176,27 @@ async function handleNameSaved(req: IncomingMessage, res: ServerResponse, notify
 }
 
 // Claims the signup (sets signup_notified_at only if still empty) so the name
-// step and the sweep can never both send, then sends the founder email. If
-// the send fails the claim is released so the next sweep tries again.
-async function reportSignup(supabase: Admin, notifyEmail: string, resendKey: string, userId: string, email: string | null): Promise<boolean> {
+// step and the sweep can never both send, then sends the welcome and founder
+// emails. If the founder email fails the claim is released so the next sweep
+// tries again. The welcome is never sent twice, see sendWelcome.
+async function reportSignup(supabase: Admin, notifyEmail: string, resendKey: string, user: User): Promise<boolean> {
   const { data, error } = await supabase
     .from("profiles")
     .update({ signup_notified_at: new Date().toISOString() })
-    .eq("id", userId)
+    .eq("id", user.id)
     .is("signup_notified_at", null)
     .select(PROFILE_COLS)
     .maybeSingle();
   if (error || !data) return false;
 
-  const ok = await sendFounderEmail(supabase, notifyEmail, resendKey, data as SignupRecord, email);
+  const record = data as SignupRecord;
+  // Runs alongside the founder email and never fails it
+  const welcome = sendWelcome(supabase, record, user)
+    .catch((err) => { Sentry.captureException(err); console.error("Welcome email error:", err); });
+  const ok = await sendFounderEmail(supabase, notifyEmail, resendKey, record, user.email ?? null);
+  await welcome;
   if (!ok) {
-    await supabase.from("profiles").update({ signup_notified_at: null }).eq("id", userId);
+    await supabase.from("profiles").update({ signup_notified_at: null }).eq("id", user.id);
   }
   return ok;
 }
@@ -214,7 +215,7 @@ async function sweepUnreported(supabase: Admin, notifyEmail: string, resendKey: 
     const user = userData?.user;
     if (!user) continue;
     if (Date.now() - new Date(user.created_at).getTime() < SWEEP_AFTER_MS) continue;
-    if (await reportSignup(supabase, notifyEmail, resendKey, row.id, user.email ?? null)) sent++;
+    if (await reportSignup(supabase, notifyEmail, resendKey, user)) sent++;
   }
   return sent;
 }
@@ -259,14 +260,10 @@ async function sendFounderEmail(supabase: Admin, notifyEmail: string, resendKey:
   return true;
 }
 
-async function sendWelcome(
-  supabase: Admin,
-  record: { id: string; first_name?: string | null; is_pro?: boolean | null },
-  email: string | null,
-  autoConfirmed: boolean,
-): Promise<void> {
+async function sendWelcome(supabase: Admin, record: SignupRecord, user: User): Promise<void> {
+  const email = user.email;
   if (!email) return;
-  // Skip if it already went out (a re-delivered webhook) or emails are off.
+  // Skip if it already went out (a retried sweep) or emails are off.
   // Before the emails migration runs these columns don't exist; send anyway.
   const { data: flags, error: flagsError } = await supabase
     .from("profiles")
@@ -274,10 +271,19 @@ async function sendWelcome(
     .eq("id", record.id)
     .maybeSingle();
   if (!flagsError && (flags?.welcome_sent_at || flags?.emails_enabled === false)) return;
+  // App users can edit their own profile row, welcome_sent_at included. Only
+  // the server can change app_metadata, so this is what really keeps it to one.
+  if (user.app_metadata?.welcome_sent === true) return;
+  const { error: markError } = await supabase.auth.admin.updateUserById(user.id, { app_metadata: { welcome_sent: true } });
+  if (markError) throw new Error(`Welcome not marked: ${markError.message}`);
 
   // Confirmed the moment it was created means Confirm email is off in
   // Supabase, so nobody typed a code: this email carries the verify button.
-  // With it on, the code email already does that job.
+  // With it on, the code email already does that job, and Google has already
+  // checked the email of anyone who signed up with it.
+  const autoConfirmed = !!user.email_confirmed_at
+    && Date.parse(user.email_confirmed_at) - Date.parse(user.created_at) <= 2000
+    && !googleProvedEmail(user);
   let verifyLink: string | null = null;
   if (autoConfirmed) {
     const { data: v, error: verifyError } = await supabase
@@ -288,7 +294,8 @@ async function sendWelcome(
   const ok = await sendEmail(welcomeEmail({
     userId: record.id,
     email,
-    firstName: (record.first_name ?? "").trim(),
+    // Closed the app before the name step: Google may still have given one
+    firstName: (record.first_name ?? "").trim().slice(0, 40) || googleFirstName(user),
     isPro: !!record.is_pro,
     unsubscribe: unsubscribeUrl(record.id),
   }, record.is_pro ? null : await loadPitch(), verifyLink));

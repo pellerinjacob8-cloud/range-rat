@@ -2,11 +2,11 @@ import { Component, useEffect, useRef, useState } from "react";
 import type { ErrorInfo, ReactNode } from "react";
 import { Outlet, Link, createRootRoute, useNavigate, useLocation } from "@tanstack/react-router";
 import { AuthProvider, useAuth } from "@/context/AuthContext";
-import { fetchProfile } from "@/lib/db";
+import { fetchProfileOrThrow } from "@/lib/db";
 import { supabase } from "@/lib/supabase";
 import { track } from "@/lib/trackEvent";
 import { rememberEmailLanding, takeLandingPath } from "@/lib/combineShare";
-import { isSignupBusy } from "@/lib/signup";
+import { isSignupBusy, skippedName } from "@/lib/signup";
 import { InstallPrompt } from "@/components/InstallPrompt";
 import { TourHost } from "@/components/Tour";
 import { isTourOpen } from "@/lib/tour";
@@ -44,6 +44,9 @@ function AuthGate() {
   const navigate = useNavigate();
   const { pathname } = useLocation();
   const [hasProfile, setHasProfile] = useState<boolean | null>(null);
+  // The profile couldn't be read, so we don't know if signup is finished
+  const [profileFailed, setProfileFailed] = useState(false);
+  const [profileTry, setProfileTry] = useState(0);
   const [minTimeElapsed, setMinTimeElapsed] = useState(false);
   const [slowSwing] = useState(isFirstOpenToday);
 
@@ -63,7 +66,9 @@ function AuthGate() {
   }, [pathname, loading]);
 
   useEffect(() => {
+    setProfileFailed(false);
     if (!session) { setHasProfile(null); return; }
+    let live = true;
     const uid = session.user.id;
     try {
       const cachedUid = localStorage.getItem("rangeRat_profile_uid");
@@ -82,11 +87,12 @@ function AuthGate() {
         }
       }
     } catch {}
-    fetchProfile().then((p) => {
-      const has = !!(p?.firstName?.trim());
+    fetchProfileOrThrow().then((p) => {
+      if (!live) return;
+      const has = !!(p?.firstName?.trim()) || skippedName(session.user);
       if (has) {
         try {
-          localStorage.setItem("rangeRat_profile", JSON.stringify(p));
+          if (p) localStorage.setItem("rangeRat_profile", JSON.stringify(p));
           localStorage.setItem("rangeRat_profile_uid", uid);
           // Existing Supabase profile means onboarding was completed previously
           localStorage.setItem("rangeRat_onboarding_complete", "true");
@@ -99,22 +105,32 @@ function AuthGate() {
         } catch {}
       }
       setHasProfile(has);
+    }).catch(() => {
+      if (!live) return;
+      // Never treat this as "no name": that would ask a member to sign up again
+      if (!skippedName(session.user)) { setProfileFailed(true); return; }
+      try {
+        localStorage.setItem("rangeRat_profile_uid", uid);
+        localStorage.setItem("rangeRat_onboarding_complete", "true");
+      } catch {}
+      setHasProfile(true);
     });
-  }, [session]);
+    return () => { live = false; };
+  }, [session, profileTry]);
 
   useEffect(() => {
     if (loading) return;
 
     const isAuthRoute = pathname === "/login" || pathname === "/reset-password" || pathname === "/pro-welcome" || pathname === "/custom-session" || pathname === "/challenge" || pathname === "/take" || pathname.startsWith("/s/") || pathname.startsWith("/auth/");
     const isOnboarding = pathname.startsWith("/onboarding");
-    // Linked from the signup screen, so they open without an account
-    const isLegal = pathname === "/terms" || pathname === "/privacy";
+    // Public pages: they open without an account, or before signup is finished
+    const isPublic = pathname === "/terms" || pathname === "/privacy" || pathname === "/support";
 
-    // Signup is saving the new account and leaves by itself when it's done
-    if (pathname === "/onboarding/signup" && isSignupBusy()) return;
+    // Signup is saving and leaves by itself when it's done
+    if (isOnboarding && isSignupBusy()) return;
 
     if (!session) {
-      if (!isAuthRoute && !isOnboarding && !isLegal) {
+      if (!isAuthRoute && !isOnboarding && !isPublic) {
         // An email button opened while signed out: land there after sign in.
         rememberEmailLanding(pathname + window.location.search);
         navigate({ to: "/onboarding/welcome" });
@@ -140,12 +156,13 @@ function AuthGate() {
 
     // Push users INTO onboarding from outside it, but never police movement
     // BETWEEN onboarding steps (hasProfile state lags localStorage after save).
-    if (!isAuthRoute && !isOnboarding && !hasProfile && !onboardingComplete) {
+    if (!isAuthRoute && !isOnboarding && !isPublic && !hasProfile && !onboardingComplete) {
       navigate({ to: "/onboarding/name" });
     }
 
-    // Verified session but no profile, welcome page is only for guests, push them forward
-    if (session && !hasProfile && pathname === "/onboarding/welcome") {
+    // Signed in with no name yet (a new Google or email account): these
+    // screens are only for guests, so go on to the last signup step
+    if (session && !hasProfile && (pathname === "/onboarding/welcome" || pathname === "/onboarding/signup" || pathname === "/login")) {
       navigate({ to: "/onboarding/name" });
     }
 
@@ -162,13 +179,23 @@ function AuthGate() {
   }, [session, loading, pathname, navigate, hasProfile]);
 
   // Signup stays on screen while its new session loads, so it can finish
-  if (loading || (session && hasProfile === null && pathname !== "/onboarding/signup") || !minTimeElapsed) {
+  const signupOpen = pathname === "/onboarding/name" || (pathname === "/onboarding/signup" && isSignupBusy());
+  if (loading || (session && hasProfile === null && !signupOpen) || !minTimeElapsed) {
     return (
       <div className="min-h-screen bg-background flex flex-col items-center justify-center text-center px-8 relative">
         <LogoSwing className="h-28 w-28" slow={slowSwing} />
-        <div className="absolute bottom-12 left-0 right-0 flex justify-center">
-          <div className="h-6 w-6 rounded-full border-[2.5px] border-border border-t-primary animate-spin" />
-        </div>
+        {profileFailed && hasProfile === null ? (
+          <div role="alert" className="absolute bottom-12 left-0 right-0 px-8">
+            <p className="text-[15px] text-muted-foreground">We couldn't load your account. Check your connection.</p>
+            <button type="button" onClick={() => setProfileTry((n) => n + 1)} className="mt-4 h-14 w-full max-w-xs rounded-[14px] bg-primary text-primary-foreground type-button">
+              Try again
+            </button>
+          </div>
+        ) : (
+          <div className="absolute bottom-12 left-0 right-0 flex justify-center">
+            <div className="h-6 w-6 rounded-full border-[2.5px] border-border border-t-primary animate-spin" />
+          </div>
+        )}
       </div>
     );
   }

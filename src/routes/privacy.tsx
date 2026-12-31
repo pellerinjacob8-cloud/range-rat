@@ -24,7 +24,7 @@ function PrivacyPage() {
         </div>
 
         <h1 className="mt-4 type-title">Privacy Policy</h1>
-        <p className="mt-2 text-[13px] text-muted-foreground">Effective December 23, 2026</p>
+        <p className="mt-2 text-[13px] text-muted-foreground">Effective December 31, 2026</p>
 
         <div className="mt-8 space-y-7 text-[15px] leading-relaxed text-foreground">
           <Section title="Introduction">
@@ -36,7 +36,7 @@ function PrivacyPage() {
 
           <Section title="Information we collect">
             <BulletList items={[
-              <><strong>Account information.</strong> When you sign up we collect your email address, first name, and handicap if you add it, to create and secure your account.</>,
+              <><strong>Account information.</strong> When you sign up we collect your email address, first name, and handicap if you add it, to create and secure your account. If you continue with Google, Google shares your name, email address, and profile picture with us. We never see your Google password.</>,
               <><strong>Golf data.</strong> What you enter or do in the app: your handicap index and its history, round stats (greens in regulation, fairways, putts, up and downs), the clubs in your bag (with optional brand and model), training aids you add, swing yardages, finished practice sessions (balls hit, blocks completed, areas practiced, putting results), saved sessions, sessions you share, Combine results, and consistency test results (each ball's result and any launch monitor numbers you enter).</>,
               <><strong>Shared sessions.</strong> When you share a practice session, we store the session (its name, clubs, ball counts, and cues) and your first name. Anyone with the link can see them, without an account. Deleting your account deletes the sessions you shared, and their links stop working.</>,
               <><strong>Subscription data.</strong> If you subscribe to Range Rat Pro, Stripe collects your payment method and billing details. We only store whether your Pro subscription is active. We never see or store your card number.</>,
@@ -61,6 +61,7 @@ function PrivacyPage() {
             We share information only with the service providers necessary to operate the app:
             <BulletList items={[
               <><strong>Supabase</strong> provides authentication and database hosting. Your account and golf data are stored in Supabase's infrastructure.</>,
+              <><strong>Google</strong> signs you in if you choose Continue with Google, under the <a href="https://policies.google.com/privacy" target="_blank" rel="noopener noreferrer" className="underline">Google Privacy Policy</a>.</>,
               <><strong>Stripe</strong> processes subscription payments. Stripe's handling of your payment information is governed by the <a href="https://stripe.com/privacy" target="_blank" rel="noopener noreferrer" className="underline">Stripe Privacy Policy</a>.</>,
               <><strong>Vercel</strong> hosts the application and serves web pages.</>,
               <><strong>Resend</strong> delivers account emails (verification, sign-up codes, password resets), our practice emails (a welcome email, a weekly recap of your practice, and an occasional reminder when you haven't practiced in a while), and notifies us when a new account is created, including the new user's name and email.</>,
@@ -93,7 +94,7 @@ function PrivacyPage() {
               "Access and export your data by contacting us.",
               "Correct inaccurate information in your profile at any time.",
               "Turn off practice emails at any time with the unsubscribe link in any of them, or the Practice emails setting on your profile. Account emails such as sign-in codes still send.",
-              "Delete your account and your golf data instantly from your profile via Delete account, or by emailing us at the address below.",
+              "Delete your account and your golf data instantly with the Delete account button at the bottom of your Profile in the app.",
               "Cancel your Pro subscription at any time through the Manage subscription option on your profile, which opens the Stripe customer portal. Deleting your account also cancels any active subscription immediately.",
             ]} />
             If you are located in the European Economic Area (EEA), United Kingdom, or California,

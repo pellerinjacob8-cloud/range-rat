@@ -41,6 +41,7 @@ import { Route as ProWelcomeRouteImport } from './routes/pro-welcome'
 import { Route as CustomSessionRouteImport } from './routes/custom-session'
 import { Route as AuthConfirmRouteImport } from './routes/auth.confirm'
 import { Route as PrivacyRouteImport } from './routes/privacy'
+import { Route as SupportRouteImport } from './routes/support'
 import { Route as TermsRouteImport } from './routes/terms'
 
 const CombineRoute = CombineRouteImport.update({
@@ -203,6 +204,11 @@ const PrivacyRoute = PrivacyRouteImport.update({
   path: '/privacy',
   getParentRoute: () => rootRouteImport,
 } as any)
+const SupportRoute = SupportRouteImport.update({
+  id: '/support',
+  path: '/support',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const TermsRoute = TermsRouteImport.update({
   id: '/terms',
   path: '/terms',
@@ -241,6 +247,7 @@ export interface FileRoutesByFullPath {
   '/play/solo': typeof PlaySoloRoute
   '/auth/confirm': typeof AuthConfirmRoute
   '/privacy': typeof PrivacyRoute
+  '/support': typeof SupportRoute
   '/terms': typeof TermsRoute
 }
 export interface FileRoutesByTo {
@@ -275,6 +282,7 @@ export interface FileRoutesByTo {
   '/play/solo': typeof PlaySoloRoute
   '/auth/confirm': typeof AuthConfirmRoute
   '/privacy': typeof PrivacyRoute
+  '/support': typeof SupportRoute
   '/terms': typeof TermsRoute
 }
 export interface FileRoutesById {
@@ -310,6 +318,7 @@ export interface FileRoutesById {
   '/play/solo': typeof PlaySoloRoute
   '/auth/confirm': typeof AuthConfirmRoute
   '/privacy': typeof PrivacyRoute
+  '/support': typeof SupportRoute
   '/terms': typeof TermsRoute
 }
 export interface FileRouteTypes {
@@ -346,6 +355,7 @@ export interface FileRouteTypes {
     | '/play/solo'
     | '/auth/confirm'
     | '/privacy'
+    | '/support'
     | '/terms'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -380,6 +390,7 @@ export interface FileRouteTypes {
     | '/play/solo'
     | '/auth/confirm'
     | '/privacy'
+    | '/support'
     | '/terms'
   id:
     | '__root__'
@@ -414,6 +425,7 @@ export interface FileRouteTypes {
     | '/play/solo'
     | '/auth/confirm'
     | '/privacy'
+    | '/support'
     | '/terms'
   fileRoutesById: FileRoutesById
 }
@@ -444,6 +456,7 @@ export interface RootRouteChildren {
   CustomSessionRoute: typeof CustomSessionRoute
   AuthConfirmRoute: typeof AuthConfirmRoute
   PrivacyRoute: typeof PrivacyRoute
+  SupportRoute: typeof SupportRoute
   TermsRoute: typeof TermsRoute
 }
 
@@ -673,6 +686,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PrivacyRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/support': {
+      id: '/support'
+      path: '/support'
+      fullPath: '/support'
+      preLoaderRoute: typeof SupportRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/terms': {
       id: '/terms'
       path: '/terms'
@@ -737,6 +757,7 @@ const rootRouteChildren: RootRouteChildren = {
   CustomSessionRoute: CustomSessionRoute,
   AuthConfirmRoute: AuthConfirmRoute,
   PrivacyRoute: PrivacyRoute,
+  SupportRoute: SupportRoute,
   TermsRoute: TermsRoute,
 }
 export const routeTree = rootRouteImport

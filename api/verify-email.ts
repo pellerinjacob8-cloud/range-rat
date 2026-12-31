@@ -3,6 +3,7 @@ import { ensureSentry, Sentry } from "./_sentry.js";
 import { getStripe, getSupabaseAdmin } from "./_config.js";
 import { appUrl, escapeHtml, sendEmail, verifyTokenMatches, verifyUrl } from "./_email.js";
 import { verifyEmail } from "./_emailTemplates.js";
+import { clearUnprovenPassword, googleProvedEmail, hasGoogleIdentity } from "./_google.js";
 
 // Email verification for quick signups (profiles.email_verified_at).
 //
@@ -14,7 +15,7 @@ import { verifyEmail } from "./_emailTemplates.js";
 // From the app, as JSON with Authorization: Bearer <user token>:
 //   { action: "send" }            sends the verify email again
 //   { action: "change", email }   fixes a mistyped email, then sends to it
-//   { action: "sync" }            after a signup code: marks it verified
+//   { action: "sync" }            after a signup code or Google: marks it verified
 
 const RESEND_WAIT_MS = 60 * 1000;
 const MAX_SENDS = 10; // per account, so nobody can flood a stranger's inbox
@@ -60,7 +61,9 @@ async function handleLink(req: IncomingMessage, res: ServerResponse, supabase: A
     ? await supabase.auth.admin.getUserById(userId)
     : { data: null };
   const email = data?.user?.email;
-  if (!email || !verifyTokenMatches(userId, email, expires, token)) {
+  // Someone else's Google sign in is attached: never verify, same as sync
+  const otherGoogle = !!data?.user && hasGoogleIdentity(data.user) && !googleProvedEmail(data.user);
+  if (!email || otherGoogle || !verifyTokenMatches(userId, email, expires, token)) {
     page(res, 400, "Link not recognized", "This link is old or was replaced by a newer one. Open Range Rat and tap Verify your email to get a new one.", open);
     return;
   }
@@ -146,11 +149,15 @@ async function handleApp(req: IncomingMessage, res: ServerResponse, supabase: Ad
     const typedCode = !!user.email_confirmed_at
       && Date.parse(user.email_confirmed_at) - Date.parse(user.created_at) > 2000
       && user.app_metadata?.email_changed !== true;
-    if (typedCode) {
-      const { error: syncError } = await supabase.from("profiles").update({ email_verified_at: user.email_confirmed_at }).eq("id", user.id);
+    const google = googleProvedEmail(user);
+    if (typedCode || google) {
+      // Before marking it verified, so a failure here is tried again
+      if (!typedCode) await clearUnprovenPassword(supabase, user, token);
+      const verifiedAt = typedCode ? user.email_confirmed_at : new Date().toISOString();
+      const { error: syncError } = await supabase.from("profiles").update({ email_verified_at: verifiedAt }).eq("id", user.id);
       if (syncError) throw new Error(syncError.message);
     }
-    return json(200, { verified: typedCode });
+    return json(200, { verified: typedCode || google });
   }
 
   let email = user.email;
@@ -159,6 +166,9 @@ async function handleApp(req: IncomingMessage, res: ServerResponse, supabase: Ad
     newEmail = typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
     if (newEmail.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(newEmail)) return json(400, { error: "Enter a valid email address." });
     if (newEmail === email.toLowerCase()) newEmail = null;
+    // Google gave us the address, so there is no typo to fix, and the Google
+    // sign in would stay attached to an account under someone else's email
+    if (newEmail && hasGoogleIdentity(user)) return json(400, { error: "Your email comes from Google. Write to support@rangeratapp.com to change it." });
   } else if (body.action !== "send") {
     return json(400, { error: "Bad request" });
   }

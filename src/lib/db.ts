@@ -88,17 +88,24 @@ export interface Favorite {
 // ─── Profile ──────────────────────────────────────────────────────────────────
 
 export async function fetchProfile(): Promise<Profile | null> {
+  return fetchProfileOrThrow().catch(() => null);
+}
+
+// Same, but a failed read throws instead of looking like an account with no
+// profile. AuthGate needs to know which one it is.
+export async function fetchProfileOrThrow(): Promise<Profile | null> {
   const user = await getLocalUser();
   if (!user) return null;
 
   // maybeSingle: returns null (not a 406 error) when the profile row doesn't
   // exist yet, e.g. a new user mid-onboarding.
-  const { data } = await supabase
+  const { data, error } = await supabase
     .from("profiles")
     .select("*")
     .eq("id", user.id)
     .maybeSingle();
 
+  if (error) throw new Error(error.message);
   if (!data) return null;
 
   return {
@@ -136,6 +143,36 @@ export async function saveProfile(profile: Partial<Profile>): Promise<void> {
       lastName: profile.lastName ?? "",
       handedness: profile.handedness,
       createdDate: profile.createdDate ?? Date.now(),
+    }));
+  } catch {}
+}
+
+// The last signup step: writes only what was given, so nothing else saved on
+// the profile can be cleared by it. The row is made with the account.
+export async function saveSignupDetails(firstName: string, handicap: number | undefined): Promise<void> {
+  const user = await getLocalUser();
+  if (!user) throw new Error("No active session");
+  const { data, error } = await supabase
+    .from("profiles")
+    .update({
+      ...(firstName ? { first_name: firstName } : {}),
+      ...(handicap !== undefined ? { handicap } : {}),
+      updated_at: new Date().toISOString(),
+    })
+    .eq("id", user.id)
+    .select("first_name, last_name, handedness, created_date")
+    .maybeSingle();
+  if (error) throw new Error(error.message);
+  if (!data) {
+    await saveProfile({ firstName, ...(handicap !== undefined ? { handicap } : {}) });
+    return;
+  }
+  try {
+    localStorage.setItem("rangeRat_profile", JSON.stringify({
+      firstName: data.first_name ?? "",
+      lastName: data.last_name ?? "",
+      handedness: data.handedness ?? undefined,
+      createdDate: data.created_date ?? Date.now(),
     }));
   } catch {}
 }
