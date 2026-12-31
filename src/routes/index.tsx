@@ -19,7 +19,7 @@ import { loadTestAttempts, syncTestAttempts, type TestAttempt } from "@/lib/test
 import { queueInstallPrompt } from "@/lib/pwa";
 import { canRunAgain, usedForYouThisWeek, weekKey } from "@/lib/freeTaste";
 import { loadLastSession, type LastSession } from "@/lib/lastSession";
-import { MONTHLY_PRICE } from "@/lib/pricing";
+import { PRO_CARD_LINE, PRO_CARD_TITLE } from "@/components/ProPoints";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -259,11 +259,10 @@ function Home() {
           <div className="grid grid-cols-[2fr_3fr] gap-3">
             <div className="rounded-[22px] border border-border bg-card p-3 text-center flex flex-col justify-center">
               <Eyebrow>This week</Eyebrow>
-              <p className="mt-2 flex flex-wrap items-baseline justify-center gap-x-1.5 gap-y-1 text-muted-foreground type-label">
+              <p className="mt-2 flex flex-col items-center gap-1 text-muted-foreground type-label">
                 <span className="whitespace-nowrap">
                   <StatNum value={stats.sessions} size={26} /> {stats.sessions === 1 ? "session" : "sessions"}
                 </span>
-                <span aria-hidden>·</span>
                 <span className="whitespace-nowrap">
                   <StatNum value={stats.balls} size={26} /> {stats.balls === 1 ? "ball" : "balls"}
                 </span>
@@ -319,8 +318,8 @@ function Home() {
               <Zap className="h-4 w-4 text-gold" />
             </div>
             <div className="flex-1 min-w-0">
-              <p className="type-card-sm">Unlock Pro features</p>
-              <p className="text-[13px] text-muted-foreground mt-0.5">Test trends, round stat charts, unlimited saved sessions, and more. From {MONTHLY_PRICE}/mo.</p>
+              <p className="type-card-sm">{PRO_CARD_TITLE}</p>
+              <p className="text-[13px] text-muted-foreground mt-0.5">{PRO_CARD_LINE}</p>
             </div>
             <ChevronRight className="h-4 w-4 text-muted-foreground shrink-0" />
           </button>

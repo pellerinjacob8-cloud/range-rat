@@ -24,7 +24,7 @@ export function SimSwitch({ sim, onChange, full = false }: { sim: boolean; onCha
               : full ? "bg-primary text-primary-foreground shadow-sm" : "bg-background text-foreground shadow-sm",
           )}
         >
-          {on ? (full ? "Sim / launch monitor" : "Sim") : "Range"}
+          {on ? "Sim" : "Range"}
         </button>
       ))}
     </div>

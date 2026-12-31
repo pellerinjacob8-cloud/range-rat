@@ -66,7 +66,7 @@ const STAT_CONFIG: Record<StatKey, { label: string; short: string; fmt: (v: numb
   gir:        { label: "Greens in Regulation", short: "GIR",      fmt: v => `${v}%`,    betterDown: false },
   fairways:   { label: "Fairways Hit",         short: "Fairways", fmt: v => `${v}%`,    betterDown: false },
   putts:      { label: "Putts per Round",      short: "Putts",    fmt: v => String(v),  betterDown: true  },
-  upAndDowns: { label: "Up & Downs",           short: "Up & Dn",  fmt: v => String(v),  betterDown: false },
+  upAndDowns: { label: "Up and Downs",         short: "Up and downs", fmt: v => String(v),  betterDown: false },
 };
 
 /** Golf convention: a handicap better than scratch is shown as "+2.1", not "-2.1". */
@@ -407,9 +407,8 @@ function StatsPage() {
                       )}
                       {removingRound === entry.id ? (
                         <div className="flex items-center gap-2 shrink-0">
-                          <span className="text-[13px] font-semibold text-muted-foreground">Remove?</span>
-                          <button type="button" onClick={() => removeSnapshot(entry.id)} className="rounded-full bg-destructive px-3 py-1 text-[13px] font-bold text-white transition active:opacity-80">Yes</button>
-                          <button type="button" onClick={() => setRemovingRound(null)} className="rounded-full border border-border px-3 py-1 text-[13px] font-bold text-muted-foreground transition active:bg-muted">No</button>
+                          <button type="button" onClick={() => removeSnapshot(entry.id)} className="rounded-full bg-destructive px-3 py-1.5 text-white type-chip transition active:opacity-80">Remove</button>
+                          <button type="button" onClick={() => setRemovingRound(null)} className="rounded-full border border-border px-3 py-1.5 text-muted-foreground type-chip transition active:bg-muted">Keep</button>
                         </div>
                       ) : (
                         <button type="button" onClick={() => setRemovingRound(entry.id)} aria-label={entry.kind === "round" ? "Delete round" : "Delete index update"} className="text-muted-foreground p-1 -m-1">
@@ -420,16 +419,16 @@ function StatsPage() {
                   </div>
                   {entry.kind === "round" && (
                     <div
-                      className={cn("grid gap-1 border-t border-border pt-[10px]", entry.roundType === "sim" ? "grid-cols-3" : "grid-cols-4")}
+                      className={cn("grid gap-1 border-t border-border pt-[10px]", entry.roundType === "sim" ? "grid-cols-[1fr_1fr_auto]" : "grid-cols-[1fr_1fr_1fr_auto]")}
                     >
                       {[
                         { label: "GIR", value: entry.gir !== undefined ? `${entry.gir}%` : "–" },
                         { label: "FWY", value: entry.fairways !== undefined ? `${entry.fairways}%` : "–" },
                         ...(entry.roundType === "sim" ? [] : [{ label: "PUTTS", value: entry.putts !== undefined ? String(entry.putts) : "–" }]),
-                        { label: "U & D", value: entry.upAndDowns !== undefined ? String(entry.upAndDowns) : "–" },
+                        { label: "Up and downs", value: entry.upAndDowns !== undefined ? String(entry.upAndDowns) : "–" },
                       ].map(({ label, value }) => (
                         <div key={label} className="text-center">
-                          <p className="text-muted-foreground type-tag">{label}</p>
+                          <p className="whitespace-nowrap text-muted-foreground type-tag">{label}</p>
                           <p className="mt-[3px] font-stats text-[20px] text-foreground leading-none">{value}</p>
                         </div>
                       ))}
@@ -673,7 +672,7 @@ function StatsPage() {
       {/* ── Log Round Sheet ── */}
       {logOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center px-4" onClick={() => setLogOpen(false)}>
-          <div className="absolute inset-0 bg-black/[0.44]" />
+          <div className="absolute inset-0 bg-black/40 backdrop-blur-[6px]" />
           <div className="relative w-full max-w-[430px] max-h-[90dvh] overflow-y-auto overflow-x-hidden rounded-[28px] bg-background p-6 shadow-2xl" onClick={e => e.stopPropagation()}>
             <div className="flex items-start justify-between mb-[18px]">
               <div>
@@ -741,7 +740,7 @@ function StatsPage() {
                 { key: "gir" as const, label: "GIR", placeholder: "48 or 11/18", percent: true },
                 { key: "fairways" as const, label: "Fairways", placeholder: "40 or 8/14", percent: true },
                 { key: "putts" as const, label: "Putts / Round", placeholder: "31", percent: false },
-                { key: "upAndDowns" as const, label: "Up & Downs", placeholder: "2", percent: false },
+                { key: "upAndDowns" as const, label: "Up and downs", placeholder: "2", percent: false },
               ].filter(({ key }) => !(isSim && key === "putts")).map(({ key, label, placeholder, percent }) => {
                 const raw = roundInputs[key];
                 const computed = percent && /[/]|of/i.test(raw) ? parsePercentEntry(raw) : null;
@@ -783,7 +782,7 @@ function StatsPage() {
       {/* ── Update Index Sheet ── */}
       {indexOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center px-4" onClick={() => setIndexOpen(false)}>
-          <div className="absolute inset-0 bg-black/[0.44]" />
+          <div className="absolute inset-0 bg-black/40 backdrop-blur-[6px]" />
           <div className="relative w-full max-w-[430px] rounded-[28px] bg-background p-6 shadow-2xl" onClick={e => e.stopPropagation()}>
             <div className="flex items-start justify-between mb-[18px]">
               <div>
@@ -793,7 +792,7 @@ function StatsPage() {
                   value={indexInputs.date}
                   max={localToday()}
                   onChange={e => setIndexInputs(p => ({ ...p, date: e.target.value }))}
-                  className="mt-1 text-[13px] text-muted-foreground bg-transparent outline-none"
+                  className="mt-1 text-[16px] text-muted-foreground bg-transparent outline-none"
                 />
               </div>
               <button type="button" onClick={() => setIndexOpen(false)} aria-label="Close" className="text-muted-foreground mt-0.5">
@@ -918,7 +917,7 @@ function ChartTitle({ title, note }: { title: string; note?: string }) {
 }
 
 function EmptyCard({ text, action, onAction, to }: { text: string; action: string; onAction?: () => void; to?: "/practice" | "/tests" }) {
-  const cls = "mt-3 inline-flex h-10 items-center justify-center gap-1.5 rounded-[12px] bg-primary px-4 text-[13px] font-bold text-primary-foreground active:opacity-90";
+  const cls = "mt-3 inline-flex h-10 items-center justify-center gap-1.5 rounded-[12px] bg-primary px-4 type-chip text-primary-foreground active:opacity-90";
   return (
     <div className="py-4 text-center">
       <p className="mx-auto max-w-[260px] text-[15px] text-muted-foreground leading-snug">{text}</p>
@@ -1090,11 +1089,11 @@ function RoundsPane({ isPro, playedRounds, courseRounds, indexCount, onLog, onIn
       {/* Two equal actions: the index is what golfers share, rounds feed the calendar and stats */}
       <div className="grid grid-cols-2 gap-2">
         <button type="button" onClick={onLog}
-          className="h-10 flex items-center justify-center gap-1.5 border border-border rounded-[10px] bg-muted text-[13px] font-bold text-primary active:bg-border/60">
+          className="h-10 flex items-center justify-center gap-1.5 border border-border rounded-[12px] bg-muted type-chip text-primary active:bg-border/60">
           <Plus className="h-3.5 w-3.5" /> Log a round
         </button>
         <button type="button" onClick={onIndex}
-          className="h-10 flex items-center justify-center gap-1.5 border border-border rounded-[10px] bg-muted text-[13px] font-bold text-primary active:bg-border/60">
+          className="h-10 flex items-center justify-center gap-1.5 border border-border rounded-[12px] bg-muted type-chip text-primary active:bg-border/60">
           <Pencil className="h-3.5 w-3.5" /> Update index
         </button>
       </div>
@@ -1373,7 +1372,7 @@ function StatDetailSheet({ statKey, history, onClose }: {
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center px-4" onClick={onClose}>
-      <div className="absolute inset-0 bg-black/[0.44]" />
+      <div className="absolute inset-0 bg-black/40 backdrop-blur-[6px]" />
       <div className="relative w-full max-w-[430px] max-h-[90dvh] overflow-y-auto overflow-x-hidden rounded-[28px] bg-background p-6 shadow-2xl" onClick={e => e.stopPropagation()}>
         <div className="flex items-start justify-between mb-[18px]">
           <div>
@@ -1395,7 +1394,7 @@ function StatDetailSheet({ statKey, history, onClose }: {
             { label: "Best", value: best },
           ].map(({ label, value }) => (
             <div key={label} className="rounded-[13px] border border-border bg-muted p-[10px_12px] text-center">
-              <p className="text-muted-foreground type-tag">{label}</p>
+              <p className="whitespace-nowrap text-muted-foreground type-tag">{label}</p>
               <p className="mt-1 font-stats text-[26px] text-primary leading-none">
                 {value !== undefined ? cfg.fmt(value) : "–"}
               </p>

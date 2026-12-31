@@ -2,7 +2,7 @@ import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { track, useTrackOnce } from "@/lib/trackEvent";
 import { useEffect, useState } from "react";
 import { saveActiveMarker, clearActiveSession } from "@/lib/active-session";
-import { Check, Flag, RotateCcw, Trophy, X } from "lucide-react";
+import { Check, ChevronLeft, Flag, RotateCcw, Trophy, X } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { HowToButton } from "@/components/HowTo";
 import { Button } from "@/components/ui/button";
@@ -178,7 +178,7 @@ function SoloPage() {
           onClick={() => navigate({ to: "/play" })}
           className="text-white/70 flex items-center gap-1.5 type-button"
         >
-          ← Back
+          <ChevronLeft className="h-5 w-5" /> Back
         </button>
         <span className="text-white type-label">Range Rat</span>
         <div className="flex w-16 justify-end">

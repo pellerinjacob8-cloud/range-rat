@@ -111,15 +111,15 @@ function YardagesPage() {
                   <RoundingToggle />
                 </div>
                 <div className="mt-4 rounded-2xl border border-border bg-card overflow-hidden">
-                  <div className="grid items-center px-4 py-2.5 border-b border-border bg-muted/40" style={{ gridTemplateColumns: `1fr repeat(${cols.length}, 4.25rem)` }}>
+                  <div className="grid items-center px-4 py-2.5 border-b border-border bg-muted/40" style={{ gridTemplateColumns: `minmax(0, 1fr) repeat(${cols.length}, 3.1rem)` }}>
                     <span className="text-muted-foreground type-label">Club</span>
                     {cols.map((col) => (
                       <span key={col.key} className="text-right text-muted-foreground type-label">{col.label}</span>
                     ))}
                   </div>
                   {filled.map((c) => (
-                    <div key={c.id} className="grid items-center px-4 py-3 border-b border-border last:border-0" style={{ gridTemplateColumns: `1fr repeat(${cols.length}, 4.25rem)` }}>
-                      <span className="text-[17px] font-semibold truncate pr-2">{c.name}</span>
+                    <div key={c.id} className="grid items-center px-4 py-3 border-b border-border last:border-0" style={{ gridTemplateColumns: `minmax(0, 1fr) repeat(${cols.length}, 3.1rem)` }}>
+                      <span className="text-[17px] font-semibold leading-tight break-words pr-2">{c.name}</span>
                       {cols.map((col) => {
                         const v = value(c.id, col.key);
                         return (

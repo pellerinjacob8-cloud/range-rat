@@ -191,7 +191,7 @@ function CodeEntryScreen({
       {verifying && (
         <p className="text-[13px] text-muted-foreground mb-4 flex items-center justify-center gap-2">
           <span className="h-3.5 w-3.5 rounded-full border-2 border-muted-foreground border-t-transparent animate-spin" />
-          Verifying...
+          Verifying…
         </p>
       )}
       {error && !verifying && (
@@ -215,7 +215,7 @@ function CodeEntryScreen({
         disabled={resending || cooldown > 0}
         className="text-[13px] text-muted-foreground disabled:opacity-50 p-2 -m-2 mb-2"
       >
-        {resending ? "Sending..." : cooldown > 0 ? `Resend in ${cooldown}s` : "Didn't get it? Resend code"}
+        {resending ? "Sending…" : cooldown > 0 ? `Resend in ${cooldown}s` : "Didn't get it? Resend code"}
       </button>
 
       <button onClick={onBack} className="text-[13px] text-muted-foreground p-2 -m-2">

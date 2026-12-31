@@ -135,8 +135,8 @@ export function ProModal({ open, onClose, reason, feature }: ProModalProps) {
           </button>
           <p className="text-[11px] leading-snug text-muted-foreground">
             By subscribing you agree to our{" "}
-            <Link to="/terms" className="underline">Terms</Link>{" "}and{" "}
-            <Link to="/privacy" className="underline">Privacy Policy</Link>.
+            <Link to="/terms" className="text-primary font-semibold">Terms</Link>{" "}and{" "}
+            <Link to="/privacy" className="text-primary font-semibold">Privacy Policy</Link>.
           </p>
         </div>
       </div>

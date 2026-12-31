@@ -203,12 +203,12 @@ function CombineLobby({ onStart, isPro, monitor, onMonitorChange }: { onStart: (
         <div className="mt-6">
           <p className="text-muted-foreground mb-2 type-label">Where are you hitting?</p>
           <div className="grid grid-cols-2 gap-2">
-            <PillBtn active={!monitor} onClick={() => onMonitorChange(false)}>At the range</PillBtn>
-            <PillBtn active={monitor} onClick={() => onMonitorChange(true)}>Launch monitor or sim</PillBtn>
+            <PillBtn active={!monitor} onClick={() => onMonitorChange(false)}>Range</PillBtn>
+            <PillBtn active={monitor} onClick={() => onMonitorChange(true)}>Sim</PillBtn>
           </div>
           <p className="mt-2 text-[13px] text-muted-foreground">
             {monitor
-              ? "Same shots and taps. Each button shows the yards to read off your monitor."
+              ? "Same shots and taps. Each button shows the yards to read off your sim or launch monitor."
               : "Judge each shot by eye against your target."}
           </p>
         </div>
@@ -444,7 +444,7 @@ function ShotFlow({ scored, onScored, onBack, onQuit, restoredInput, monitor = f
         <div className="h-full bg-primary transition-all duration-500" style={{ width: `${progressPct}%` }} />
       </div>
 
-      <div className="pt-5 pb-28">
+      <div className="pt-5 pb-36">
         {/* Header */}
         <div className="flex items-center justify-between">
           <p className="text-muted-foreground type-label">
@@ -537,7 +537,7 @@ function ShotFlow({ scored, onScored, onBack, onQuit, restoredInput, monitor = f
       </div>
 
       {/* Bottom controls */}
-      <div className="fixed inset-x-0 z-40 bg-gradient-to-t from-background via-background/95 to-transparent"
+      <div className="fixed inset-x-0 z-40 bg-background before:pointer-events-none before:absolute before:inset-x-0 before:bottom-full before:h-6 before:bg-gradient-to-t before:from-background before:to-transparent after:absolute after:inset-x-0 after:top-full after:h-[calc(68px+env(safe-area-inset-bottom))] after:bg-background"
            style={{ bottom: "calc(68px + env(safe-area-inset-bottom))" }}>
         <div className="mx-auto w-full max-w-[430px] px-4 pt-4 pb-4 space-y-2">
           {/* Moved-on confirmation: the shot's score, just before the next shot */}
@@ -827,7 +827,7 @@ function PillBtn({ active, onClick, children, sub }: { active: boolean; onClick:
 function MonitorBadge({ className }: { className?: string }) {
   return (
     <span className={cn("inline-flex items-center rounded-full border border-primary/30 bg-primary/10 px-2 py-0.5 text-primary align-middle type-chip", className)}>
-      Monitor
+      Sim
     </span>
   );
 }

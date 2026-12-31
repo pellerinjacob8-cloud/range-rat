@@ -1,9 +1,13 @@
 import { Check } from "lucide-react";
+import { MONTHLY_PRICE } from "@/lib/pricing";
 import { cn } from "@/lib/utils";
 
 // The pitch, shared by the upgrade page and the Pro pop-up.
 export const PRO_HEADLINE = "See if your game is actually getting better.";
 export const PRO_SUBLINE = "Free shows you today. Pro shows you the trend.";
+// The upgrade card on Home and Profile.
+export const PRO_CARD_TITLE = "Unlock Pro features";
+export const PRO_CARD_LINE = `Test trends, round stat charts, unlimited saved sessions, and more. From ${MONTHLY_PRICE}/mo.`;
 
 // Keep these true to what Pro really unlocks (Free vs Pro in CLAUDE.md).
 const PRO_POINTS = [

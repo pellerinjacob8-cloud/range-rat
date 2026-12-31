@@ -1,6 +1,7 @@
 import { createFileRoute, useNavigate, Link } from "@tanstack/react-router";
 import { trackSettled } from "@/lib/trackEvent";
 import { ProModal } from "@/components/ProModal";
+import { PRO_CARD_LINE, PRO_CARD_TITLE } from "@/components/ProPoints";
 import { useMemo, useState, useEffect, useRef } from "react";
 import { toast } from "sonner";
 import { BarChart2, Briefcase, ChevronDown, ChevronLeft, ChevronRight, CircleHelp, Compass, Crown, Flag, LogOut, Mail, MailCheck, Moon, Pencil, Plus, Ruler, Settings, Sun, Trash2, Zap } from "lucide-react";
@@ -238,7 +239,7 @@ function ProfilePage() {
                   <button type="button" onMouseDown={e => { e.preventDefault(); saveName(); }} disabled={!firstInput.trim()}
                     className="flex-1 h-10 rounded-[12px] bg-primary text-primary-foreground disabled:opacity-40 type-chip">Save</button>
                   <button type="button" onMouseDown={e => { e.preventDefault(); cancelEdit(); }}
-                    className="h-10 px-4 rounded-[12px] border border-border text-[13px] font-bold text-muted-foreground">Cancel</button>
+                    className="h-10 px-4 rounded-[12px] border border-border text-muted-foreground type-chip">Cancel</button>
                 </div>
               </div>
             ) : (
@@ -295,9 +296,9 @@ function ProfilePage() {
           <SetupRow icon={theme === "dark" ? Moon : Sun} label="Appearance" subtitle="Tap to change" detail={theme === "dark" ? "Dark" : "Light"} onPress={toggleTheme} chevron={false} />
           {emailVerified === false && (
             <>
+              <div className="h-px bg-border mx-4" />
               <SetupRow icon={MailCheck} label="Verify your email" subtitle={user?.email} onPress={() => setVerifyOpen((o) => !o)} chevron={false} />
               {verifyOpen && <VerifyEmailPanel className="px-4 pb-4" />}
-              <div className="h-px bg-border mx-4" />
             </>
           )}
           {emailsEnabled !== null && (
@@ -328,7 +329,7 @@ function ProfilePage() {
               <div className="flex-1 min-w-0">
                 <p className="type-item text-foreground">Range Rat Pro</p>
                 <p className="text-[13px] text-muted-foreground mt-0.5">
-                  {portalLoading ? "Opening..." : "Manage subscription"}
+                  {portalLoading ? "Opening…" : "Manage subscription"}
                 </p>
               </div>
               <ChevronRight className="h-4 w-4 text-muted-foreground shrink-0" />
@@ -344,8 +345,8 @@ function ProfilePage() {
               <Zap className="h-5 w-5 text-gold" />
             </div>
             <div className="flex-1 min-w-0">
-              <p className="type-item">Upgrade to Pro</p>
-              <p className="text-[13px] text-muted-foreground mt-0.5">Turn your round stats into practice sessions, plus Combine & more.</p>
+              <p className="type-item">{PRO_CARD_TITLE}</p>
+              <p className="text-[13px] text-muted-foreground mt-0.5">{PRO_CARD_LINE}</p>
             </div>
             <ChevronRight className="h-4 w-4 text-muted-foreground shrink-0" />
           </button>
@@ -353,7 +354,7 @@ function ProfilePage() {
 
         {/* ── Sign out ── */}
         <button type="button" onClick={handleSignOut}
-          className="mt-4 h-14 w-full rounded-[22px] border border-border bg-card text-foreground active:bg-muted transition-colors type-button">
+          className="mt-4 h-14 w-full rounded-[14px] border border-border bg-card text-foreground active:bg-muted transition-colors type-button">
           Sign Out
         </button>
 
@@ -376,8 +377,8 @@ function ProfilePage() {
 
       {/* Delete account confirmation */}
       {deleteOpen && (
-        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/50 px-4" onClick={() => !deleting && setDeleteOpen(false)}>
-          <div className="w-full max-w-sm rounded-[22px] bg-background border border-border p-6 mb-4 sm:mb-0" onClick={e => e.stopPropagation()}>
+        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/40 backdrop-blur-[6px] px-4" onClick={() => !deleting && setDeleteOpen(false)}>
+          <div className="w-full max-w-sm rounded-[28px] bg-background p-6 mb-4 shadow-2xl sm:mb-0" onClick={e => e.stopPropagation()}>
             <div className="flex h-12 w-12 items-center justify-center rounded-full bg-destructive/10 mb-4">
               <Trash2 className="h-6 w-6 text-destructive" />
             </div>
@@ -770,14 +771,14 @@ function BagSection() {
                         onChange={(e) => setEditDraft({ ...editDraft, name: e.target.value })}
                         onKeyDown={(e) => { if (e.key === "Enter") saveEdit(); if (e.key === "Escape") cancelEdit(); }}
                         placeholder="Club name"
-                        className="w-full rounded-[14px] border border-border bg-background px-4 py-2.5 text-[15px] font-semibold outline-none focus:border-primary"
+                        className="w-full rounded-[14px] border border-border bg-background px-4 py-2.5 text-[16px] font-semibold outline-none focus:border-primary"
                       />
                       <div className="grid grid-cols-2 gap-2">
                         <input value={editDraft.brand} onChange={(e) => setEditDraft({ ...editDraft, brand: e.target.value })}
-                          placeholder="Brand" className="rounded-[14px] border border-border bg-background px-3 py-2.5 text-[15px] font-semibold outline-none focus:border-primary" />
+                          placeholder="Brand" className="rounded-[14px] border border-border bg-background px-3 py-2.5 text-[16px] font-semibold outline-none focus:border-primary" />
                         <input value={editDraft.model} onChange={(e) => setEditDraft({ ...editDraft, model: e.target.value })}
                           onKeyDown={(e) => { if (e.key === "Enter") saveEdit(); }}
-                          placeholder="Model" className="rounded-[14px] border border-border bg-background px-3 py-2.5 text-[15px] font-semibold outline-none focus:border-primary" />
+                          placeholder="Model" className="rounded-[14px] border border-border bg-background px-3 py-2.5 text-[16px] font-semibold outline-none focus:border-primary" />
                       </div>
                       <div className="flex flex-wrap gap-2">
                         {ADD_TYPES.filter((t) => t.value !== "iron-set").map((ct) => (
@@ -806,9 +807,8 @@ function BagSection() {
                       </div>
                       {isRemoving ? (
                         <div className="flex items-center gap-2 shrink-0">
-                          <span className="text-[13px] font-semibold text-muted-foreground">Remove?</span>
-                          <button type="button" onClick={() => removeClub(club.id)} className="rounded-full bg-destructive px-3 py-1 text-[13px] font-bold text-white transition active:opacity-80">Yes</button>
-                          <button type="button" onClick={() => setRemoving(null)} className="rounded-full border border-border px-3 py-1 text-[13px] font-bold text-muted-foreground transition active:bg-muted">No</button>
+                          <button type="button" onClick={() => removeClub(club.id)} className="rounded-full bg-destructive px-3 py-1.5 text-white type-chip transition active:opacity-80">Remove</button>
+                          <button type="button" onClick={() => setRemoving(null)} className="rounded-full border border-border px-3 py-1.5 text-muted-foreground type-chip transition active:bg-muted">Keep</button>
                         </div>
                       ) : (
                         <div className="flex items-center gap-0.5 shrink-0">
@@ -837,10 +837,10 @@ function BagSection() {
                       <p className="text-muted-foreground type-label">Edit Iron Set</p>
                       <div className="grid grid-cols-2 gap-2">
                         <input autoFocus value={editDraft.brand} onChange={(e) => setEditDraft({ ...editDraft, brand: e.target.value })}
-                          placeholder="Brand" className="rounded-[14px] border border-border bg-background px-3 py-2.5 text-[15px] font-semibold outline-none focus:border-primary" />
+                          placeholder="Brand" className="rounded-[14px] border border-border bg-background px-3 py-2.5 text-[16px] font-semibold outline-none focus:border-primary" />
                         <input value={editDraft.model} onChange={(e) => setEditDraft({ ...editDraft, model: e.target.value })}
                           onKeyDown={(e) => { if (e.key === "Enter") saveEdit(); }}
-                          placeholder="Model" className="rounded-[14px] border border-border bg-background px-3 py-2.5 text-[15px] font-semibold outline-none focus:border-primary" />
+                          placeholder="Model" className="rounded-[14px] border border-border bg-background px-3 py-2.5 text-[16px] font-semibold outline-none focus:border-primary" />
                       </div>
                       <div className="flex gap-2 pt-1">
                         <button type="button" onClick={cancelEdit} className="type-button flex-1 rounded-[14px] border border-border py-3 text-muted-foreground transition active:bg-muted">Cancel</button>
@@ -873,9 +873,8 @@ function BagSection() {
                       {/* Edit / Delete buttons, independent of toggle */}
                       {isHdrRemoving ? (
                         <div className="flex items-center gap-2 shrink-0">
-                          <span className="text-[13px] font-semibold text-muted-foreground">Remove set?</span>
-                          <button type="button" onClick={() => removeClub(header.id)} className="rounded-full bg-destructive px-3 py-1 text-[13px] font-bold text-white transition active:opacity-80">Yes</button>
-                          <button type="button" onClick={() => setRemoving(null)} className="rounded-full border border-border px-3 py-1 text-[13px] font-bold text-muted-foreground transition active:bg-muted">No</button>
+                          <button type="button" onClick={() => removeClub(header.id)} className="rounded-full bg-destructive px-3 py-1.5 text-white type-chip transition active:opacity-80">Remove set</button>
+                          <button type="button" onClick={() => setRemoving(null)} className="rounded-full border border-border px-3 py-1.5 text-muted-foreground type-chip transition active:bg-muted">Keep</button>
                         </div>
                       ) : (
                         <div className="flex items-center gap-0.5 shrink-0">
@@ -907,7 +906,7 @@ function BagSection() {
                                 onChange={(e) => setEditDraft({ ...editDraft, name: e.target.value })}
                                 onKeyDown={(e) => { if (e.key === "Enter") saveEdit(); if (e.key === "Escape") cancelEdit(); }}
                                 placeholder="Iron name"
-                                className="w-full rounded-[14px] border border-border bg-background px-4 py-2.5 text-[15px] font-semibold outline-none focus:border-primary"
+                                className="w-full rounded-[14px] border border-border bg-background px-4 py-2.5 text-[16px] font-semibold outline-none focus:border-primary"
                               />
                               <div className="flex gap-2 pt-1">
                                 <button type="button" onClick={cancelEdit} className="type-button flex-1 rounded-[14px] border border-border py-3 text-muted-foreground transition active:bg-muted">Cancel</button>
@@ -919,9 +918,8 @@ function BagSection() {
                               <p className="flex-1 min-w-0 text-[15px] font-semibold leading-none">{child.name}</p>
                               {isChildRemoving ? (
                                 <div className="flex items-center gap-2 shrink-0">
-                                  <span className="text-[13px] font-semibold text-muted-foreground">Remove?</span>
-                                  <button type="button" onClick={() => removeClub(child.id)} className="rounded-full bg-destructive px-3 py-1 text-[13px] font-bold text-white transition active:opacity-80">Yes</button>
-                                  <button type="button" onClick={() => setRemoving(null)} className="rounded-full border border-border px-3 py-1 text-[13px] font-bold text-muted-foreground transition active:bg-muted">No</button>
+                                  <button type="button" onClick={() => removeClub(child.id)} className="rounded-full bg-destructive px-3 py-1.5 text-white type-chip transition active:opacity-80">Remove</button>
+                                  <button type="button" onClick={() => setRemoving(null)} className="rounded-full border border-border px-3 py-1.5 text-muted-foreground type-chip transition active:bg-muted">Keep</button>
                                 </div>
                               ) : (
                                 <div className="flex items-center gap-0.5 shrink-0">
@@ -973,13 +971,13 @@ function BagSection() {
                   value={addDraft.brand}
                   onChange={(e) => setAddDraft({ ...addDraft, brand: e.target.value })}
                   placeholder="Brand (optional)"
-                  className="rounded-[14px] border border-border bg-background px-3 py-3 text-[15px] font-semibold outline-none focus:border-primary"
+                  className="rounded-[14px] border border-border bg-background px-3 py-3 text-[16px] font-semibold outline-none focus:border-primary"
                 />
                 <input
                   value={addDraft.model}
                   onChange={(e) => setAddDraft({ ...addDraft, model: e.target.value })}
                   placeholder="Model (optional)"
-                  className="rounded-[14px] border border-border bg-background px-3 py-3 text-[15px] font-semibold outline-none focus:border-primary"
+                  className="rounded-[14px] border border-border bg-background px-3 py-3 text-[16px] font-semibold outline-none focus:border-primary"
                 />
               </div>
 
@@ -1034,20 +1032,20 @@ function BagSection() {
                 onChange={(e) => setAddDraft({ ...addDraft, name: e.target.value })}
                 onKeyDown={(e) => { if (e.key === "Enter") addClub(); if (e.key === "Escape") { setShowForm(false); setAddDraft(EMPTY_DRAFT); } }}
                 placeholder="Club name (e.g. 3 Wood)"
-                className="w-full rounded-[14px] border border-border bg-background px-4 py-3 text-[15px] font-semibold outline-none focus:border-primary"
+                className="w-full rounded-[14px] border border-border bg-background px-4 py-3 text-[16px] font-semibold outline-none focus:border-primary"
               />
               <div className="grid grid-cols-2 gap-2">
                 <input
                   value={addDraft.brand}
                   onChange={(e) => setAddDraft({ ...addDraft, brand: e.target.value })}
                   placeholder="Brand (optional)"
-                  className="rounded-[14px] border border-border bg-background px-3 py-3 text-[15px] font-semibold outline-none focus:border-primary"
+                  className="rounded-[14px] border border-border bg-background px-3 py-3 text-[16px] font-semibold outline-none focus:border-primary"
                 />
                 <input
                   value={addDraft.model}
                   onChange={(e) => setAddDraft({ ...addDraft, model: e.target.value })}
                   placeholder="Model (optional)"
-                  className="rounded-[14px] border border-border bg-background px-3 py-3 text-[15px] font-semibold outline-none focus:border-primary"
+                  className="rounded-[14px] border border-border bg-background px-3 py-3 text-[16px] font-semibold outline-none focus:border-primary"
                 />
               </div>
             </>
@@ -1239,7 +1237,7 @@ function YardageCell({
       onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); }}
       placeholder="–"
       className={cn(
-        "h-11 w-full min-w-[68px] rounded-[14px] border text-center text-[15px] font-bold outline-none transition",
+        "h-11 w-full min-w-[68px] rounded-[14px] border text-center text-[16px] font-bold outline-none transition",
         error
           ? "border-destructive bg-destructive/10 text-destructive placeholder:text-destructive/40"
           : "border-border bg-background text-foreground placeholder:text-muted-foreground/40 focus:border-primary",

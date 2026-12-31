@@ -1170,7 +1170,7 @@ function PracticePage() {
             <button
               type="button"
               onClick={() => setAreaView("putting")}
-              className="mt-3 inline-flex h-10 items-center gap-1 rounded-full bg-primary px-4 text-[13px] font-bold text-primary-foreground active:opacity-90"
+              className="mt-3 inline-flex h-10 items-center gap-1 rounded-full bg-primary px-4 type-chip text-primary-foreground active:opacity-90"
             >
               Go to Putting Green <ChevronRight className="h-4 w-4" />
             </button>
@@ -1435,7 +1435,7 @@ function PracticePage() {
                     placeholder={`${MIN_TARGET_BALLS} to ${MAX_TARGET_BALLS}`}
                     value={ballsOtherStr}
                     onChange={(e) => setBallsOtherStr(e.target.value)}
-                    className="h-11 w-28 rounded-[14px] border border-border bg-background px-4 text-[15px] font-semibold tabular-nums outline-none focus:border-primary"
+                    className="h-11 w-28 rounded-[14px] border border-border bg-background px-4 text-[16px] font-semibold tabular-nums outline-none focus:border-primary"
                   />
                   <span className="text-[13px] text-muted-foreground">
                     {ballsOtherStr && otherBalls === null ? `Pick ${MIN_TARGET_BALLS} to ${MAX_TARGET_BALLS}` : "balls"}
@@ -2136,7 +2136,7 @@ function PuttingBuilder({
                 placeholder="Custom"
                 min={1}
                 max={30}
-                className="w-16 bg-transparent text-[15px] font-bold outline-none placeholder:font-semibold placeholder:text-muted-foreground"
+                className="w-16 bg-transparent text-[16px] font-bold outline-none placeholder:font-semibold placeholder:text-muted-foreground"
               />
             </div>
           </div>
@@ -2444,14 +2444,14 @@ function MySessionsView({ tab, onTab, onBack, saved, loaded, recent, scoreHistor
           <button
             type="button"
             onClick={() => { onDelete(fav.id); setConfirmDelete(null); }}
-            className="rounded-full bg-destructive px-3 py-1 text-[13px] font-bold text-white active:opacity-80"
+            className="rounded-full bg-destructive px-3 py-1.5 text-white type-chip active:opacity-80"
           >
             Delete
           </button>
           <button
             type="button"
             onClick={() => setConfirmDelete(null)}
-            className="rounded-full border border-border px-3 py-1 text-[13px] font-bold text-muted-foreground active:bg-muted"
+            className="rounded-full border border-border px-3 py-1.5 text-muted-foreground type-chip active:bg-muted"
           >
             Keep
           </button>
@@ -2589,7 +2589,7 @@ function SaveSessionDialog({ open, onClose, name, blocks, onSaved }: {
           maxLength={80}
           onChange={(e) => setText(e.target.value)}
           onKeyDown={(e) => { if (e.key === "Enter") save(); }}
-          className="w-full rounded-[14px] border border-border bg-background px-4 py-3 text-[15px] font-semibold outline-none focus:border-primary"
+          className="w-full rounded-[14px] border border-border bg-background px-4 py-3 text-[16px] font-semibold outline-none focus:border-primary"
         />
         <div className="flex gap-2 pt-1">
           <button
@@ -2703,14 +2703,14 @@ function RenameField({ fav, onRenamed, onDone }: { fav: Favorite; onRenamed: (na
         onKeyDown={(e) => { if (e.key === "Enter") save(); if (e.key === "Escape") onDone(); }}
         maxLength={80}
         autoFocus
-        className="h-10 w-full rounded-[10px] border-2 border-primary bg-background px-3 text-[15px] font-semibold outline-none"
+        className="h-10 w-full rounded-[10px] border-2 border-primary bg-background px-3 text-[16px] font-semibold outline-none"
       />
       <div className="mt-2 flex gap-2">
         <button
           type="button"
           onClick={save}
           disabled={blank || saving}
-          className="rounded-full bg-primary px-3.5 py-1 text-[13px] font-bold text-primary-foreground disabled:opacity-50 active:opacity-80"
+          className="rounded-full bg-primary px-3.5 py-1.5 text-primary-foreground type-chip disabled:opacity-50 active:opacity-80"
         >
           Save
         </button>
@@ -2718,7 +2718,7 @@ function RenameField({ fav, onRenamed, onDone }: { fav: Favorite; onRenamed: (na
           type="button"
           onClick={onDone}
           disabled={saving}
-          className="rounded-full border border-border px-3.5 py-1 text-[13px] font-bold text-muted-foreground active:bg-muted"
+          className="rounded-full border border-border px-3.5 py-1.5 text-muted-foreground type-chip active:bg-muted"
         >
           Cancel
         </button>

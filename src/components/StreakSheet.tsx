@@ -22,9 +22,9 @@ export function streakLine(s: StreakInfo): string {
 export function StreakSheet({ open, onClose, streak, events, isPro, onLocked }: StreakSheetProps) {
   if (!open) return null;
   return (
-    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/50 px-4" onClick={onClose}>
+    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/40 backdrop-blur-[6px] px-4" onClick={onClose}>
       <div
-        className="w-full max-w-sm max-h-[88vh] overflow-y-auto rounded-[22px] bg-background border border-border p-5 mb-4 sm:mb-0"
+        className="w-full max-w-sm max-h-[88vh] overflow-y-auto rounded-[28px] bg-background shadow-2xl p-5 mb-4 sm:mb-0"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-start justify-between">

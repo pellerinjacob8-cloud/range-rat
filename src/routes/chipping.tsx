@@ -756,7 +756,7 @@ function UpDownSetup({ initialPlayers, onBack, onStart }: { initialPlayers: numb
                 value={f}
                 onChange={(e) => setFriends((fs) => fs.map((x, j) => (j === i ? e.target.value.slice(0, 20) : x)))}
                 placeholder={`Player ${i + 2} name`}
-                className="h-12 min-w-0 flex-1 rounded-[14px] border border-border bg-card px-4 text-[15px] outline-none focus:border-primary"
+                className="h-12 min-w-0 flex-1 rounded-[14px] border border-border bg-card px-4 text-[16px] outline-none focus:border-primary"
               />
               <button
                 type="button"
@@ -1117,7 +1117,7 @@ function QuitSheet({ title, body, keepLabel, endLabel, onKeep, onEnd }: {
   title: string; body: string; keepLabel: string; endLabel: string; onKeep: () => void; onEnd: () => void;
 }) {
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 px-4 pb-8" onClick={(e) => { if (e.target === e.currentTarget) onKeep(); }}>
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 backdrop-blur-[6px] px-4 pb-8" onClick={(e) => { if (e.target === e.currentTarget) onKeep(); }}>
       <div className="w-full max-w-[430px] rounded-[28px] bg-background p-6 shadow-2xl">
         <div className="flex items-start justify-between">
           <p className="type-card">{title}</p>
@@ -1135,7 +1135,7 @@ function QuitSheet({ title, body, keepLabel, endLabel, onKeep, onEnd }: {
 
 function BottomBar({ children }: { children: React.ReactNode }) {
   return (
-    <div className="fixed inset-x-0 z-40 bg-gradient-to-t from-background via-background/95 to-transparent"
+    <div className="fixed inset-x-0 z-40 bg-background before:pointer-events-none before:absolute before:inset-x-0 before:bottom-full before:h-6 before:bg-gradient-to-t before:from-background before:to-transparent after:absolute after:inset-x-0 after:top-full after:h-[calc(68px+env(safe-area-inset-bottom))] after:bg-background"
          style={{ bottom: "calc(68px + env(safe-area-inset-bottom))" }}>
       <div className="mx-auto w-full max-w-[430px] px-4 pt-5 pb-4">{children}</div>
     </div>

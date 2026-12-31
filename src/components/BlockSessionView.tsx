@@ -968,7 +968,7 @@ function ChecklistView({
                       aria-label={`Hits on block ${i + 1}`}
                       placeholder="-"
                       className={cn(
-                        "h-10 w-12 rounded-[10px] border bg-background text-center text-[15px] font-bold text-foreground outline-none focus:border-primary",
+                        "h-10 w-12 rounded-[10px] border bg-background text-center text-[16px] font-bold text-foreground outline-none focus:border-primary",
                         tally.status === "passed" ? "border-ok" : tally.status === "missed" ? "border-destructive/50" : "border-border",
                       )}
                     />

@@ -27,7 +27,7 @@ function LibraryPage() {
   const admin = useIsAdmin();
 
   if (admin === null) {
-    return <AppShell showBack><p className="pt-10 text-center text-[15px] text-muted-foreground">Loading...</p></AppShell>;
+    return <AppShell showBack><p className="pt-10 text-center text-[15px] text-muted-foreground">Loading…</p></AppShell>;
   }
   if (!admin) {
     return (
@@ -75,7 +75,7 @@ function LibraryList() {
         {failed && (
           <p className="mt-6 text-[15px] text-destructive">Couldn't load the library. Check your connection and try again.</p>
         )}
-        {entries === null && !failed && <p className="mt-6 text-[15px] text-muted-foreground">Loading...</p>}
+        {entries === null && !failed && <p className="mt-6 text-[15px] text-muted-foreground">Loading…</p>}
         {entries?.length === 0 && (
           <p className="mt-6 text-[15px] text-muted-foreground">Nothing saved yet.</p>
         )}
@@ -101,10 +101,10 @@ function LibraryList() {
                 <div className="flex shrink-0 items-center gap-1">
                   {confirmRemove === e.id ? (
                     <>
-                      <button type="button" onClick={() => remove(e.id)} className="rounded-full bg-destructive px-3 py-1 text-[13px] font-bold text-white active:opacity-80">
+                      <button type="button" onClick={() => remove(e.id)} className="rounded-full bg-destructive px-3 py-1.5 text-white type-chip active:opacity-80">
                         Remove
                       </button>
-                      <button type="button" onClick={() => setConfirmRemove(null)} className="rounded-full border border-border px-3 py-1 text-[13px] font-bold text-muted-foreground active:bg-muted">
+                      <button type="button" onClick={() => setConfirmRemove(null)} className="rounded-full border border-border px-3 py-1.5 text-muted-foreground type-chip active:bg-muted">
                         Keep
                       </button>
                     </>
