@@ -1,6 +1,6 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { Eye, EyeOff, KeyRound } from "lucide-react";
+import { ChevronLeft, Eye, EyeOff, KeyRound } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import { useForceLightMode } from "@/hooks/useForceLightMode";
 import { useTurnstile } from "@/components/Turnstile";
@@ -34,7 +34,7 @@ function PasswordInput({
         value={value}
         onChange={e => onChange(e.target.value)}
         onKeyDown={onKeyDown}
-        className="h-[52px] w-full rounded-[14px] border border-border bg-card px-4 pr-12 text-[15px] outline-none focus:border-primary transition-colors"
+        className="h-[52px] w-full rounded-[14px] border border-border bg-card px-4 pr-12 text-[16px] outline-none focus:border-primary transition-colors"
       />
       <button
         type="button"
@@ -92,8 +92,8 @@ function ForgotPasswordScreen({ onBack }: { onBack: () => void }) {
     <div className="min-h-screen bg-background flex flex-col px-6">
       <div className="h-14" />
       <div className="flex-1 flex flex-col justify-center max-w-sm mx-auto w-full">
-        <button onClick={onBack} className="self-start text-[13px] text-muted-foreground mb-8 flex items-center gap-1">
-          ← Back to sign in
+        <button onClick={onBack} className="self-start text-[13px] text-muted-foreground -ml-1 mb-8 flex items-center gap-1">
+          <ChevronLeft className="h-5 w-5" /> Back to sign in
         </button>
 
         <h1 className="type-title mb-2">
@@ -110,7 +110,7 @@ function ForgotPasswordScreen({ onBack }: { onBack: () => void }) {
           value={email}
           onChange={e => setEmail(e.target.value)}
           onKeyDown={e => { if (e.key === "Enter") submit(); }}
-          className="h-[52px] w-full rounded-[14px] border border-border bg-card px-4 text-[15px] outline-none focus:border-primary transition-colors"
+          className="h-[52px] w-full rounded-[14px] border border-border bg-card px-4 text-[16px] outline-none focus:border-primary transition-colors"
         />
 
         {error && (
@@ -197,7 +197,7 @@ function LoginPage() {
             value={email}
             onChange={e => setEmail(e.target.value)}
             onKeyDown={e => { if (e.key === "Enter") submit(); }}
-            className="h-[52px] w-full rounded-[14px] border border-border bg-card px-4 text-[15px] outline-none focus:border-primary transition-colors"
+            className="h-[52px] w-full rounded-[14px] border border-border bg-card px-4 text-[16px] outline-none focus:border-primary transition-colors"
           />
           <PasswordInput
             value={password}

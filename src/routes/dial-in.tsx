@@ -489,7 +489,7 @@ function ClubView({ club, index, total, swing, yardages, dialIns, nextClub, onSw
           disabled={result.stock === null || saving}
           className="type-button mt-4 h-14 w-full rounded-[14px] bg-primary text-primary-foreground active:opacity-90 disabled:opacity-40"
         >
-          {saving ? "Saving..." : result.stock !== null ? `Save ${roundYds(result.stock)} yds to my bag` : `Save after ${MIN_SHOTS} shots`}
+          {saving ? "Saving…" : result.stock !== null ? `Save ${roundYds(result.stock)} yds to my bag` : `Save after ${MIN_SHOTS} shots`}
         </button>
 
         {/* Over time: Pro */}

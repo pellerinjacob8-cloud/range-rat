@@ -63,7 +63,7 @@ export function LibraryForm({
           value={fields.name}
           maxLength={80}
           onChange={(e) => setFields((f) => ({ ...f, name: e.target.value }))}
-          className="-mt-2 w-full rounded-[14px] border border-border bg-background px-4 py-3 text-[15px] font-semibold outline-none focus:border-primary"
+          className="-mt-2 w-full rounded-[14px] border border-border bg-background px-4 py-3 text-[16px] font-semibold outline-none focus:border-primary"
         />
 
         <p className="text-muted-foreground type-label">Skill (pick any)</p>
@@ -96,7 +96,7 @@ export function LibraryForm({
           maxLength={MAX_LIBRARY_DESCRIPTION}
           rows={3}
           onChange={(e) => setFields((f) => ({ ...f, description: e.target.value }))}
-          className="-mt-2 w-full resize-none rounded-[14px] border border-border bg-background px-4 py-3 text-[15px] outline-none focus:border-primary"
+          className="-mt-2 w-full resize-none rounded-[14px] border border-border bg-background px-4 py-3 text-[16px] outline-none focus:border-primary"
         />
 
         <div className="flex gap-2 pt-1">
@@ -113,7 +113,7 @@ export function LibraryForm({
             disabled={!canSave}
             className="type-button flex-1 rounded-[14px] bg-primary py-3 text-primary-foreground disabled:opacity-40 active:opacity-90"
           >
-            {saving ? "Saving..." : saveLabel}
+            {saving ? "Saving…" : saveLabel}
           </button>
         </div>
       </DialogContent>

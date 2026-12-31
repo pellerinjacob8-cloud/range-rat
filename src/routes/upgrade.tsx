@@ -47,7 +47,7 @@ function UpgradePage() {
         <div className="w-16 h-16 rounded-full bg-gold-bg border border-gold-border flex items-center justify-center mb-5">
           <Zap className="h-8 w-8 text-gold" />
         </div>
-        <h1 className="type-title mb-3">You're Pro!</h1>
+        <h1 className="type-title mb-3">You're Pro</h1>
         <p className="text-[15px] text-muted-foreground max-w-xs mb-8">
           You have full access to all Range Rat Pro features.
         </p>
@@ -201,8 +201,8 @@ function UpgradePage() {
           )}
           <p className="mt-2 text-center text-[11px] leading-relaxed text-muted-foreground">
             By subscribing you agree to our{" "}
-            <Link to="/terms" className="underline">Terms</Link>{" "}and{" "}
-            <Link to="/privacy" className="underline">Privacy Policy</Link>.
+            <Link to="/terms" className="text-primary font-semibold">Terms</Link>{" "}and{" "}
+            <Link to="/privacy" className="text-primary font-semibold">Privacy Policy</Link>.
           </p>
         </div>
       </div>

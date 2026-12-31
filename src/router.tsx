@@ -7,7 +7,7 @@ function DefaultErrorComponent({ error, reset }: { error: Error; reset: () => vo
   Sentry.captureException(error);
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-background px-4">
+    <div className="flex min-h-screen items-center justify-center bg-background px-6">
       <div className="max-w-md text-center">
         <div className="mx-auto mb-6 flex h-16 w-16 items-center justify-center rounded-full bg-destructive/10">
           <svg
@@ -25,7 +25,7 @@ function DefaultErrorComponent({ error, reset }: { error: Error; reset: () => vo
             />
           </svg>
         </div>
-        <h1 className="type-title text-foreground">Something went wrong</h1>
+        <h1 className="type-card text-foreground">Something went wrong</h1>
         <p className="mt-2 text-[15px] text-muted-foreground">
           An unexpected error occurred. Please try again.
         </p>
@@ -40,13 +40,13 @@ function DefaultErrorComponent({ error, reset }: { error: Error; reset: () => vo
               router.invalidate();
               reset();
             }}
-            className="inline-flex items-center justify-center rounded-md bg-primary px-4 py-2 text-[15px] font-medium text-primary-foreground transition-colors hover:bg-primary/90"
+            className="inline-flex h-14 flex-1 items-center justify-center rounded-[14px] bg-primary px-4 text-primary-foreground transition-opacity active:opacity-90 type-button"
           >
             Try again
           </button>
           <a
             href="/"
-            className="inline-flex items-center justify-center rounded-md border border-input bg-background px-4 py-2 text-[15px] font-medium text-foreground transition-colors hover:bg-accent"
+            className="inline-flex h-14 flex-1 items-center justify-center rounded-[14px] border border-border bg-card px-4 text-foreground transition-colors active:bg-muted type-button"
           >
             Go home
           </a>

@@ -774,7 +774,7 @@ function TestCard({ def, attempts, tag, onPreview, onPick, onRunAgain }: {
       { label: c.testId === "fairway" ? "Fairway" : "Window", value: c.testId === "fairway" ? `${c.window} yds wide` : `Within ${c.window} yds` },
       { label: "Balls", value: String(balls) },
       { label: "Pass", value: `${passMark(def, balls)} of ${balls}` },
-      { label: "Entry", value: c.monitor ? "Launch monitor" : "Range" },
+      { label: "Entry", value: c.monitor ? "Sim" : "Range" },
       { label: "Time", value: minutesLabel(roughMinutes([{ balls }])) },
     );
     onPreview({
@@ -912,8 +912,8 @@ function CustomTestCard({ test, attempts, tag, onPreview, onStart, onDelete }: {
         <div className="flex shrink-0 items-center">
           {confirm ? (
             <div className="flex gap-1">
-              <button type="button" onClick={() => { setConfirm(false); onDelete(); }} className="rounded-full bg-destructive px-3 py-1 text-[13px] font-bold text-white active:opacity-80">Remove</button>
-              <button type="button" onClick={() => setConfirm(false)} className="rounded-full border border-border px-3 py-1 text-[13px] font-bold text-muted-foreground active:bg-muted">Keep</button>
+              <button type="button" onClick={() => { setConfirm(false); onDelete(); }} className="rounded-full bg-destructive px-3 py-1.5 text-white type-chip active:opacity-80">Remove</button>
+              <button type="button" onClick={() => setConfirm(false)} className="rounded-full border border-border px-3 py-1.5 text-muted-foreground type-chip active:bg-muted">Keep</button>
             </div>
           ) : (
             <>
@@ -1292,12 +1292,12 @@ function SetupView({ testId, onBack, onStart }: { testId: TestId; onBack: () => 
 
         <Section label="Where are you hitting?">
           <div className="grid grid-cols-2 gap-2">
-            <PillBtn active={!monitor} onClick={() => chooseMonitor(false)} block>At the range</PillBtn>
-            <PillBtn active={monitor} onClick={() => chooseMonitor(true)} block>Launch monitor</PillBtn>
+            <PillBtn active={!monitor} onClick={() => chooseMonitor(false)} block>Range</PillBtn>
+            <PillBtn active={monitor} onClick={() => chooseMonitor(true)} block>Sim</PillBtn>
           </div>
           <p className="mt-2 text-[13px] text-muted-foreground">
             {monitor
-              ? `Type carry${testId === "fairway" ? " (optional)" : ""} and offline for each ball. You also get carry spread and bias.`
+              ? `Type carry${testId === "fairway" ? " (optional)" : ""} and offline from your sim or launch monitor for each ball. You also get carry spread and bias.`
               : "Tap where each ball finished. One tap per ball."}
           </p>
         </Section>
@@ -1493,7 +1493,7 @@ function RunView({ initial, onFinish, onQuit }: { initial: ActiveRun; onFinish: 
       </BottomBar>
 
       {confirmQuit && (
-        <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 px-4 pb-8" onClick={(e) => { if (e.target === e.currentTarget) setConfirmQuit(false); }}>
+        <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 backdrop-blur-[6px] px-4 pb-8" onClick={(e) => { if (e.target === e.currentTarget) setConfirmQuit(false); }}>
           <div className="w-full max-w-[430px] rounded-[28px] bg-background p-6 shadow-2xl">
             <p className="type-card">End this test?</p>
             <p className="mt-2 text-[15px] text-muted-foreground">
@@ -2005,7 +2005,7 @@ function TrendChart({ points, pass, invert = false, short }: { points: number[];
 
 function BottomBar({ children }: { children: React.ReactNode }) {
   return (
-    <div className="fixed inset-x-0 z-40 bg-gradient-to-t from-background via-background/95 to-transparent"
+    <div className="fixed inset-x-0 z-40 bg-background before:pointer-events-none before:absolute before:inset-x-0 before:bottom-full before:h-6 before:bg-gradient-to-t before:from-background before:to-transparent"
          style={{ bottom: "calc(68px + env(safe-area-inset-bottom))" }}>
       <div className="mx-auto w-full max-w-[430px] px-4 pt-5 pb-4">{children}</div>
     </div>

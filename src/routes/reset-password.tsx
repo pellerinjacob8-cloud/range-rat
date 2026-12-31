@@ -29,7 +29,7 @@ function PasswordInput({
         placeholder={placeholder}
         value={value}
         onChange={e => onChange(e.target.value)}
-        className="h-[52px] w-full rounded-[14px] border border-border bg-card px-4 pr-12 text-[15px] outline-none focus:border-primary transition-colors"
+        className="h-[52px] w-full rounded-[14px] border border-border bg-card px-4 pr-12 text-[16px] outline-none focus:border-primary transition-colors"
       />
       <button
         type="button"
@@ -148,7 +148,7 @@ function ResetPasswordPage() {
     return (
       <div className="min-h-screen bg-background flex flex-col items-center justify-center">
         <div className="h-8 w-8 rounded-full border-2 border-primary border-t-transparent animate-spin mb-4" />
-        <p className="text-[15px] text-muted-foreground">Verifying reset link...</p>
+        <p className="text-[15px] text-muted-foreground">Verifying reset link…</p>
       </div>
     );
   }

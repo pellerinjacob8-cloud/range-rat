@@ -29,14 +29,15 @@ function SupportPage() {
         <h1 className="mt-4 type-title">Support</h1>
         <p className="mt-2 text-[15px] text-muted-foreground">Question, problem or idea? Send us an email.</p>
 
-        <a href={`mailto:${EMAIL}`} className="mt-6 flex h-14 w-full items-center justify-center gap-2 rounded-[14px] bg-primary text-[16px] font-semibold text-primary-foreground">
+        <a href={`mailto:${EMAIL}`} className="mt-6 flex h-14 w-full items-center justify-center gap-2 rounded-[14px] bg-primary text-primary-foreground active:opacity-90 type-button">
           <Mail className="h-5 w-5" aria-hidden="true" />
-          {EMAIL}
+          Email support
         </a>
+        <p className="mt-2 text-center text-[13px] text-muted-foreground">{EMAIL}</p>
 
         <div className="mt-10 space-y-7 text-[15px] leading-relaxed">
           <Answer title="Can't sign in">
-            Tap Forgot password on the <Link to="/login" className="underline">sign in screen</Link> to
+            Tap Forgot password on the <Link to="/login" className="text-primary font-semibold">sign in screen</Link> to
             set a new one. If you signed up with Google, use Continue with Google.
           </Answer>
           <Answer title="Cancel or change Pro">
@@ -49,8 +50,8 @@ function SupportPage() {
         </div>
 
         <p className="mt-10 text-[13px] text-muted-foreground">
-          <Link to="/privacy" className="underline">Privacy Policy</Link>{" "}and{" "}
-          <Link to="/terms" className="underline">Terms of Service</Link>
+          <Link to="/privacy" className="text-primary font-semibold">Privacy Policy</Link>{" "}and{" "}
+          <Link to="/terms" className="text-primary font-semibold">Terms of Service</Link>
         </p>
       </div>
     </div>

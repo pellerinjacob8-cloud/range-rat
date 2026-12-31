@@ -113,7 +113,7 @@ function AuthConfirm() {
       {status === "loading" && (
         <>
           <div className="h-12 w-12 rounded-full border-2 border-border border-t-primary animate-spin mb-4" />
-          <h1 className="type-title">Verifying...</h1>
+          <h1 className="type-title">Verifying…</h1>
           <p className="text-muted-foreground mt-2">Please wait while we confirm your email.</p>
         </>
       )}
@@ -125,8 +125,8 @@ function AuthConfirm() {
               <polyline points="20 6 9 17 4 12" />
             </svg>
           </div>
-          <h1 className="type-title">Email verified!</h1>
-          <p className="text-muted-foreground mt-2">Welcome to Range Rat. Taking you to the app...</p>
+          <h1 className="type-title">Email verified</h1>
+          <p className="text-muted-foreground mt-2">Welcome to Range Rat. Taking you to the app…</p>
         </>
       )}
 
@@ -156,7 +156,7 @@ function AuthConfirm() {
             disabled={resending || cooldown > 0}
             className="text-[13px] text-muted-foreground disabled:opacity-50 p-2 -m-2 mb-6"
           >
-            {resending ? "Sending..." : cooldown > 0 ? `Resend in ${cooldown}s` : "Didn't get it? Resend email"}
+            {resending ? "Sending…" : cooldown > 0 ? `Resend in ${cooldown}s` : "Didn't get it? Resend email"}
           </button>
           <button
             onClick={handleSignOut}

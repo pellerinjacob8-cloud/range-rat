@@ -203,12 +203,12 @@ function CombineLobby({ onStart, isPro, monitor, onMonitorChange }: { onStart: (
         <div className="mt-6">
           <p className="text-muted-foreground mb-2 type-label">Where are you hitting?</p>
           <div className="grid grid-cols-2 gap-2">
-            <PillBtn active={!monitor} onClick={() => onMonitorChange(false)}>At the range</PillBtn>
-            <PillBtn active={monitor} onClick={() => onMonitorChange(true)}>Launch monitor or sim</PillBtn>
+            <PillBtn active={!monitor} onClick={() => onMonitorChange(false)}>Range</PillBtn>
+            <PillBtn active={monitor} onClick={() => onMonitorChange(true)}>Sim</PillBtn>
           </div>
           <p className="mt-2 text-[13px] text-muted-foreground">
             {monitor
-              ? "Same shots and taps. Each button shows the yards to read off your monitor."
+              ? "Same shots and taps. Each button shows the yards to read off your sim or launch monitor."
               : "Judge each shot by eye against your target."}
           </p>
         </div>
@@ -537,7 +537,7 @@ function ShotFlow({ scored, onScored, onBack, onQuit, restoredInput, monitor = f
       </div>
 
       {/* Bottom controls */}
-      <div className="fixed inset-x-0 z-40 bg-gradient-to-t from-background via-background/95 to-transparent"
+      <div className="fixed inset-x-0 z-40 bg-background before:pointer-events-none before:absolute before:inset-x-0 before:bottom-full before:h-6 before:bg-gradient-to-t before:from-background before:to-transparent"
            style={{ bottom: "calc(68px + env(safe-area-inset-bottom))" }}>
         <div className="mx-auto w-full max-w-[430px] px-4 pt-4 pb-4 space-y-2">
           {/* Moved-on confirmation: the shot's score, just before the next shot */}

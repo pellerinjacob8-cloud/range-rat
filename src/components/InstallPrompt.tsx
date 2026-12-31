@@ -80,9 +80,9 @@ export function InstallPrompt() {
   const arrow = safari ? "left-1/2 -translate-x-1/2" : null;
 
   return (
-    <div className="fixed inset-0 z-[60] flex items-end justify-center bg-black/50 px-4" onClick={close}>
+    <div className="fixed inset-0 z-[60] flex items-end justify-center bg-black/40 backdrop-blur-[6px] px-4" onClick={close}>
       <div
-        className={`w-full max-w-sm rounded-[22px] bg-background border border-border p-6 ${arrow ? "mb-24" : "mb-4"}`}
+        className={`w-full max-w-sm rounded-[28px] bg-background shadow-2xl p-6 ${arrow ? "mb-24" : "mb-4"}`}
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-start justify-between gap-3">

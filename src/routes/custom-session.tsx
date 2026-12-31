@@ -920,7 +920,7 @@ function ModeSwitch({ sim, onChange }: { sim: boolean; onChange: (on: boolean) =
       <SimSwitch full sim={sim} onChange={onChange} />
       <p className="mt-1.5 px-1 text-[13px] text-muted-foreground">
         {sim
-          ? "Scored full swing blocks ask for carry and offline from your sim. Hit or miss is worked out for you, and the end screen shows where your misses went. You can switch any time."
+          ? "Scored full swing blocks ask for carry and offline from your sim or launch monitor. Hit or miss is worked out for you, and the end screen shows where your misses went. You can switch any time."
           : "Tap Hit or Miss on scored blocks. Switch to Sim any time you hit into a launch monitor."}
       </p>
     </div>
@@ -2439,7 +2439,7 @@ function MoreFields({
     setPanel("none");
   };
 
-  const input = "w-full rounded-[10px] border border-border bg-background px-3 text-[15px] outline-none focus:border-primary placeholder:text-muted-foreground/50";
+  const input = "w-full rounded-[10px] border border-border bg-background px-3 text-[16px] outline-none focus:border-primary placeholder:text-muted-foreground/50";
 
   return (
     <div className={alwaysOpen ? undefined : "mt-3"}>
@@ -2471,7 +2471,7 @@ function MoreFields({
             placeholder="Tip: how to do it, or what to feel"
             rows={3}
             maxLength={600}
-            className={cn(input, "resize-y py-2 text-[15px] leading-snug")}
+            className={cn(input, "resize-y py-2 leading-snug")}
           />
           {scored && (
             <input
@@ -2537,13 +2537,13 @@ function MoreFields({
                   onKeyDown={(e) => { if (e.key === "Enter") saveNewAid(); }}
                   placeholder="New aid, e.g. Alignment sticks"
                   maxLength={MAX_AID_LENGTH}
-                  className="h-9 min-w-0 flex-1 rounded-[10px] border border-border bg-card px-3 text-[15px] outline-none focus:border-primary"
+                  className="h-9 min-w-0 flex-1 rounded-[12px] border border-border bg-card px-3 text-[16px] outline-none focus:border-primary"
                 />
                 <button
                   type="button"
                   onClick={saveNewAid}
                   disabled={!newAid.trim()}
-                  className="h-9 shrink-0 rounded-[10px] bg-primary px-3 text-[13px] font-bold text-primary-foreground disabled:opacity-40"
+                  className="h-9 shrink-0 rounded-[12px] bg-primary px-3 type-chip text-primary-foreground disabled:opacity-40"
                 >
                   Add
                 </button>
@@ -2580,7 +2580,7 @@ function DrillBrowser({ onPick, onClose }: { onPick: (d: LibraryDrill) => void; 
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           placeholder="Search drills"
-          className="h-9 min-w-0 flex-1 bg-transparent text-[15px] outline-none"
+          className="h-9 min-w-0 flex-1 bg-transparent text-[16px] outline-none"
         />
         <button type="button" aria-label="Close drills" onClick={onClose} className="p-1 text-muted-foreground">
           <X className="h-4 w-4" />
