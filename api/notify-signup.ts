@@ -271,6 +271,11 @@ async function sendWelcome(supabase: Admin, record: SignupRecord, user: User): P
     .eq("id", record.id)
     .maybeSingle();
   if (!flagsError && (flags?.welcome_sent_at || flags?.emails_enabled === false)) return;
+  // App users can edit their own profile row, welcome_sent_at included. Only
+  // the server can change app_metadata, so this is what really keeps it to one.
+  if (user.app_metadata?.welcome_sent === true) return;
+  const { error: markError } = await supabase.auth.admin.updateUserById(user.id, { app_metadata: { welcome_sent: true } });
+  if (markError) throw new Error(`Welcome not marked: ${markError.message}`);
 
   // Confirmed the moment it was created means Confirm email is off in
   // Supabase, so nobody typed a code: this email carries the verify button.
@@ -290,7 +295,7 @@ async function sendWelcome(supabase: Admin, record: SignupRecord, user: User): P
     userId: record.id,
     email,
     // Closed the app before the name step: Google may still have given one
-    firstName: (record.first_name ?? "").trim() || googleFirstName(user),
+    firstName: (record.first_name ?? "").trim().slice(0, 40) || googleFirstName(user),
     isPro: !!record.is_pro,
     unsubscribe: unsubscribeUrl(record.id),
   }, record.is_pro ? null : await loadPitch(), verifyLink));

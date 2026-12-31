@@ -32,6 +32,13 @@ function OnboardingName() {
     });
   }, [navigate]);
 
+  // Swiping back after leaving can bring this screen back mid save: start fresh
+  useEffect(() => {
+    const reload = (e: PageTransitionEvent) => { if (e.persisted) window.location.reload(); };
+    window.addEventListener("pageshow", reload);
+    return () => window.removeEventListener("pageshow", reload);
+  }, []);
+
   const save = async (name: string, handicapValue: number | undefined) => {
     setSaving(true);
     setError(null);

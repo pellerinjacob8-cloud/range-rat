@@ -1,5 +1,5 @@
 import type { User } from "@supabase/supabase-js";
-import { saveHandicapSnapshot, saveProfile } from "@/lib/db";
+import { saveHandicapSnapshot, saveSignupDetails } from "@/lib/db";
 import { supabase } from "@/lib/supabase";
 import { takeLandingPath, takeReferralSource } from "@/lib/combineShare";
 import { trackBeforeLeaving } from "@/lib/trackEvent";
@@ -38,12 +38,7 @@ export async function finishSignup(firstName: string, handicap: number | undefin
   const { data: { session } } = await supabase.auth.getSession();
   if (!session) throw new Error("Session expired. Please sign in again.");
 
-  await saveProfile({
-    firstName: firstName.trim(),
-    lastName: "",
-    createdDate: Date.now(),
-    ...(handicap !== undefined ? { handicap } : {}),
-  });
+  await saveSignupDetails(firstName.trim(), handicap);
   if (!firstName.trim()) {
     const { error } = await supabase.auth.updateUser({ data: { name_skipped: true } });
     if (error) throw new Error(error.message);

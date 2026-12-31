@@ -3,7 +3,7 @@ import { ensureSentry, Sentry } from "./_sentry.js";
 import { getStripe, getSupabaseAdmin } from "./_config.js";
 import { appUrl, escapeHtml, sendEmail, verifyTokenMatches, verifyUrl } from "./_email.js";
 import { verifyEmail } from "./_emailTemplates.js";
-import { clearUnprovenPassword, googleProvedEmail } from "./_google.js";
+import { clearUnprovenPassword, googleProvedEmail, hasGoogleIdentity } from "./_google.js";
 
 // Email verification for quick signups (profiles.email_verified_at).
 //
@@ -164,6 +164,9 @@ async function handleApp(req: IncomingMessage, res: ServerResponse, supabase: Ad
     newEmail = typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
     if (newEmail.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(newEmail)) return json(400, { error: "Enter a valid email address." });
     if (newEmail === email.toLowerCase()) newEmail = null;
+    // Google gave us the address, so there is no typo to fix, and the Google
+    // sign in would stay attached to an account under someone else's email
+    if (newEmail && hasGoogleIdentity(user)) return json(400, { error: "Your email comes from Google. Write to support@rangeratapp.com to change it." });
   } else if (body.action !== "send") {
     return json(400, { error: "Bad request" });
   }

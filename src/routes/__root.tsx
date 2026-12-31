@@ -2,7 +2,7 @@ import { Component, useEffect, useRef, useState } from "react";
 import type { ErrorInfo, ReactNode } from "react";
 import { Outlet, Link, createRootRoute, useNavigate, useLocation } from "@tanstack/react-router";
 import { AuthProvider, useAuth } from "@/context/AuthContext";
-import { fetchProfile } from "@/lib/db";
+import { fetchProfileOrThrow } from "@/lib/db";
 import { supabase } from "@/lib/supabase";
 import { track } from "@/lib/trackEvent";
 import { rememberEmailLanding, takeLandingPath } from "@/lib/combineShare";
@@ -44,6 +44,9 @@ function AuthGate() {
   const navigate = useNavigate();
   const { pathname } = useLocation();
   const [hasProfile, setHasProfile] = useState<boolean | null>(null);
+  // The profile couldn't be read, so we don't know if signup is finished
+  const [profileFailed, setProfileFailed] = useState(false);
+  const [profileTry, setProfileTry] = useState(0);
   const [minTimeElapsed, setMinTimeElapsed] = useState(false);
   const [slowSwing] = useState(isFirstOpenToday);
 
@@ -63,7 +66,9 @@ function AuthGate() {
   }, [pathname, loading]);
 
   useEffect(() => {
+    setProfileFailed(false);
     if (!session) { setHasProfile(null); return; }
+    let live = true;
     const uid = session.user.id;
     try {
       const cachedUid = localStorage.getItem("rangeRat_profile_uid");
@@ -82,11 +87,12 @@ function AuthGate() {
         }
       }
     } catch {}
-    fetchProfile().then((p) => {
+    fetchProfileOrThrow().then((p) => {
+      if (!live) return;
       const has = !!(p?.firstName?.trim()) || skippedName(session.user);
       if (has) {
         try {
-          localStorage.setItem("rangeRat_profile", JSON.stringify(p));
+          if (p) localStorage.setItem("rangeRat_profile", JSON.stringify(p));
           localStorage.setItem("rangeRat_profile_uid", uid);
           // Existing Supabase profile means onboarding was completed previously
           localStorage.setItem("rangeRat_onboarding_complete", "true");
@@ -99,8 +105,14 @@ function AuthGate() {
         } catch {}
       }
       setHasProfile(has);
+    }).catch(() => {
+      if (!live) return;
+      // Never treat this as "no name": that would ask a member to sign up again
+      if (skippedName(session.user)) setHasProfile(true);
+      else setProfileFailed(true);
     });
-  }, [session]);
+    return () => { live = false; };
+  }, [session, profileTry]);
 
   useEffect(() => {
     if (loading) return;
@@ -168,9 +180,18 @@ function AuthGate() {
     return (
       <div className="min-h-screen bg-background flex flex-col items-center justify-center text-center px-8 relative">
         <LogoSwing className="h-28 w-28" slow={slowSwing} />
-        <div className="absolute bottom-12 left-0 right-0 flex justify-center">
-          <div className="h-6 w-6 rounded-full border-[2.5px] border-border border-t-primary animate-spin" />
-        </div>
+        {profileFailed && hasProfile === null ? (
+          <div role="alert" className="absolute bottom-12 left-0 right-0 px-8">
+            <p className="text-[15px] text-muted-foreground">We couldn't load your account. Check your connection.</p>
+            <button type="button" onClick={() => setProfileTry((n) => n + 1)} className="mt-4 h-14 w-full max-w-xs rounded-[14px] bg-primary text-primary-foreground type-button">
+              Try again
+            </button>
+          </div>
+        ) : (
+          <div className="absolute bottom-12 left-0 right-0 flex justify-center">
+            <div className="h-6 w-6 rounded-full border-[2.5px] border-border border-t-primary animate-spin" />
+          </div>
+        )}
       </div>
     );
   }

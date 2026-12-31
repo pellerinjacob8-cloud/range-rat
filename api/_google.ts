@@ -1,20 +1,24 @@
 import { randomBytes } from "crypto";
 import type { SupabaseClient, User } from "@supabase/supabase-js";
 
+export function hasGoogleIdentity(user: User): boolean {
+  return (user.identities ?? []).some((i) => i.provider === "google");
+}
+
 // True when the account's email is one Google has checked: a Google sign in is
-// attached and it is for this same address.
+// attached and it is for this same address. Every attached Google sign in has
+// to match, or someone else's could still open the account.
 export function googleProvedEmail(user: User): boolean {
   const email = user.email?.toLowerCase();
-  return !!email && (user.identities ?? []).some((i) =>
-    i.provider === "google"
-    && i.identity_data?.email_verified === true
-    && String(i.identity_data?.email ?? "").toLowerCase() === email);
+  return !!email && hasGoogleIdentity(user) && (user.identities ?? []).every((i) =>
+    i.provider !== "google"
+    || (i.identity_data?.email_verified === true && String(i.identity_data?.email ?? "").toLowerCase() === email));
 }
 
 // First name from the Google account, for the welcome email to someone who
 // never finished the name step.
 export function googleFirstName(user: User): string {
-  if (!(user.identities ?? []).some((i) => i.provider === "google")) return "";
+  if (!hasGoogleIdentity(user)) return "";
   const meta = user.user_metadata ?? {};
   const name = [meta.given_name, meta.full_name, meta.name].find((n) => typeof n === "string" && n.trim());
   return name ? String(name).trim().split(/\s+/)[0].slice(0, 40) : "";
