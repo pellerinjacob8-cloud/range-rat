@@ -61,7 +61,9 @@ async function handleLink(req: IncomingMessage, res: ServerResponse, supabase: A
     ? await supabase.auth.admin.getUserById(userId)
     : { data: null };
   const email = data?.user?.email;
-  if (!email || !verifyTokenMatches(userId, email, expires, token)) {
+  // Someone else's Google sign in is attached: never verify, same as sync
+  const otherGoogle = !!data?.user && hasGoogleIdentity(data.user) && !googleProvedEmail(data.user);
+  if (!email || otherGoogle || !verifyTokenMatches(userId, email, expires, token)) {
     page(res, 400, "Link not recognized", "This link is old or was replaced by a newer one. Open Range Rat and tap Verify your email to get a new one.", open);
     return;
   }

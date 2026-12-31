@@ -108,8 +108,12 @@ function AuthGate() {
     }).catch(() => {
       if (!live) return;
       // Never treat this as "no name": that would ask a member to sign up again
-      if (skippedName(session.user)) setHasProfile(true);
-      else setProfileFailed(true);
+      if (!skippedName(session.user)) { setProfileFailed(true); return; }
+      try {
+        localStorage.setItem("rangeRat_profile_uid", uid);
+        localStorage.setItem("rangeRat_onboarding_complete", "true");
+      } catch {}
+      setHasProfile(true);
     });
     return () => { live = false; };
   }, [session, profileTry]);
