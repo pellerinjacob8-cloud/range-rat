@@ -1,6 +1,7 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { toast } from "sonner";
 import { useAuth } from "@/context/AuthContext";
+import { BuildRow } from "@/components/BuildRow";
 import { ProModal } from "@/components/ProModal";
 import { useMemo, useState, useEffect, useRef } from "react";
 import { BlockSessionView } from "@/components/BlockSessionView";
@@ -2505,6 +2506,12 @@ function MySessionsView({ tab, onTab, onBack, saved, loaded, recent, scoreHistor
         </div>
 
         <div className="mt-5 space-y-2.5">
+          {/* Always opens the builder. The free limit only shows on Save. */}
+          <BuildRow
+            label="Build a new session"
+            sub="Pick the clubs and balls for each block, in the order you want to hit them."
+            onClick={() => navigate({ to: "/custom-session" })}
+          />
           {!loaded && <div aria-hidden className={cn("h-[68px]", CARD_SURFACE)} />}
           {tab === "favorites" ? (
             <>
@@ -2533,14 +2540,6 @@ function MySessionsView({ tab, onTab, onBack, saved, loaded, recent, scoreHistor
               )}
             </>
           )}
-          {/* Always opens the builder. The free limit only shows on Save. */}
-          <button
-            type="button"
-            onClick={() => navigate({ to: "/custom-session" })}
-            className="flex h-14 w-full items-center justify-center gap-2 rounded-[14px] border border-border bg-card text-primary type-button active:bg-muted"
-          >
-            <Plus className="h-4 w-4" /> Build a new session
-          </button>
           <LibraryLink />
         </div>
       </div>
