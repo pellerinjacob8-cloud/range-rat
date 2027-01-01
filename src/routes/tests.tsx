@@ -5,6 +5,7 @@ import {
   ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Check, ChevronDown, ChevronRight, CircleDot, ClipboardCheck, Crosshair,
   Lock, Minus, Play, Plus, RotateCcw, Share, Target, Trash2, TrendingUp, Trophy, Undo2, Zap,
 } from "lucide-react";
+import { BuildRow } from "@/components/BuildRow";
 import { BlockSessionView } from "@/components/BlockSessionView";
 import { DispersionTarget, FairwayTarget } from "@/components/DispersionCircle";
 import { takeTestTake, testShareUrl } from "@/lib/testShare";
@@ -837,6 +838,14 @@ function YourTests({ custom, isPro, onPreview }: { custom: CustomProps; isPro: b
   const locked = !isPro && atFreeTestLimit(custom.tests);
   return (
     <div className="space-y-3">
+      <BuildRow
+        label="Build a test"
+        locked={locked}
+        onClick={() => (locked ? setProOpen(true) : navigate({ to: "/custom-session", search: { mode: "test" } }))}
+        sub={custom.tests.length === 0
+          ? "Make your own combine: pick the clubs, balls and pass mark for each block. Track it over time and challenge friends."
+          : isPro ? "Build as many as you want." : `Free accounts build ${FREE_TEST_LIMIT} test. Pro is unlimited.`}
+      />
       {custom.tests.map((t) => (
         <CustomTestCard
           key={t.id}
@@ -848,21 +857,6 @@ function YourTests({ custom, isPro, onPreview }: { custom: CustomProps; isPro: b
           onDelete={() => custom.onDelete(t.id)}
         />
       ))}
-      <button
-        type="button"
-        onClick={() => (locked ? setProOpen(true) : navigate({ to: "/custom-session", search: { mode: "test" } }))}
-        className="w-full rounded-[22px] border-2 border-dashed border-border px-4 py-4 text-left active:bg-muted"
-      >
-        <span className="flex items-center gap-2 type-item">
-          {locked ? <Zap className="h-4 w-4 text-gold" /> : <Plus className="h-4 w-4 text-primary" />}
-          Build a test
-        </span>
-        <span className="mt-1 block text-[13px] leading-snug text-muted-foreground">
-          {custom.tests.length === 0
-            ? "Make your own combine: pick the clubs, balls and pass mark for each block. Track it over time and challenge friends."
-            : isPro ? "Build as many as you want." : `Free accounts build ${FREE_TEST_LIMIT} test. Pro is unlimited.`}
-        </span>
-      </button>
       <ProModal
         open={proOpen}
         onClose={() => setProOpen(false)}
